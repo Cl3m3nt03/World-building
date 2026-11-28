@@ -579,6 +579,84 @@ test("dragged at day zoom, a year's item lands on a day of the calendar, shown w
   expect(screen.queryByTestId("drag-guide")).toBeNull();
 });
 
+test("the axis view moves up and down: Shift + wheel, a drag, the arrows; the wheel still pans time (#633)", async () => {
+  // jsdom has no pointer capture.
+  HTMLElement.prototype.setPointerCapture = () => {};
+  await renderAt("/world/demo/world/timeline/tl1");
+  const view = await screen.findByRole("application", { name: "Frise Histoire de Westeros" });
+  const bubble = within(view).getByRole("button", { name: /^Rébellion de Robert/ });
+  const top = () => Number.parseFloat(bubble.style.top);
+  const left = () => Number.parseFloat(bubble.style.left);
+  const first = { top: top(), left: left() };
+
+  // The wheel alone: time goes by, nothing moves up or down.
+  fireEvent.wheel(view, { deltaY: 100 });
+  expect(left()).toBeLessThan(first.left);
+  expect(top()).toBe(first.top);
+  const panned = left();
+  // Shift + wheel: down the drawing (it moves up), time stays.
+  fireEvent.wheel(view, { deltaY: 100, shiftKey: true });
+  expect(top()).toBe(first.top - 100);
+  expect(left()).toBe(panned);
+  // Windows sends Shift + wheel sideways: the same.
+  fireEvent.wheel(view, { deltaX: -40, shiftKey: true });
+  expect(top()).toBe(first.top - 60);
+  // No further than the axis in the middle of the view: 400 px high, the
+  // axis (232 px down, its graduation 64 px below) reaches 30 % of it.
+  fireEvent.wheel(view, { deltaY: 5000, shiftKey: true });
+  expect(top()).toBe(first.top - (232 + 64 - 120));
+  // A drag on the background, downwards: the drawing follows.
+  fireEvent.pointerDown(view, { button: 0, clientX: 500, clientY: 200, pointerId: 1 });
+  fireEvent.pointerMove(view, { clientX: 500, clientY: 260, pointerId: 1 });
+  fireEvent.pointerUp(view, { clientX: 500, clientY: 260, pointerId: 1 });
+  expect(top()).toBe(first.top - (232 + 64 - 120) + 60);
+  expect(left()).toBe(panned);
+  // ↑: up by 15 % of the view.
+  act(() => view.focus());
+  fireEvent.keyDown(view, { key: "ArrowUp" });
+  expect(top()).toBe(first.top - (232 + 64 - 120) + 60 + 60);
+});
+
+test("the track view opens with its tracks centred, and room above and below them (#633)", async () => {
+  // The box the tracks scroll in is 400 px high.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        const box =
+          target.getAttribute("role") === "application" ||
+          target.classList.contains("overflow-y-auto");
+        if (!box) return;
+        this.callback(
+          [{ target, contentRect: { width: 1000, height: 400 } } as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  await renderAt("/world/demo/world/timeline/tl1");
+  await screen.findByRole("application", { name: "Frise Histoire de Westeros" });
+  showTracks();
+  const wars = await screen.findByRole("list", { name: "Guerres" });
+  const box = wars.closest(".overflow-y-auto") as HTMLElement;
+  // Half a view (200 px) above the first track and below the last.
+  const room = wars.previousElementSibling as HTMLElement;
+  expect(room.style.height).toBe("200px");
+  const kings = screen.getByRole("list", { name: "Rois" });
+  expect((kings.nextElementSibling as HTMLElement).style.height).toBe("200px");
+  // Centred under the ruler (48 px): 200 − (352 − tracks) / 2.
+  const tracks = Number.parseFloat(wars.style.height) + Number.parseFloat(kings.style.height);
+  await waitFor(() => expect(box.scrollTop).toBe(Math.max(0, 200 - (352 - tracks) / 2)));
+  const centred = box.scrollTop;
+  // Shift + wheel scrolls the box.
+  const view = screen.getByRole("application", { name: "Frise Histoire de Westeros" });
+  fireEvent.wheel(view, { deltaY: 50, shiftKey: true });
+  expect(box.scrollTop).toBe(centred + 50);
+});
+
 test("the keys zoom and frame the timeline again", async () => {
   await renderAt("/world/demo/world/timeline/tl1");
   const view = await screen.findByRole("application", { name: "Frise Histoire de Westeros" });
