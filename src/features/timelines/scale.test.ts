@@ -5,6 +5,7 @@ import {
   boundDays,
   centerOn,
   constrain,
+  context,
   dayAt,
   eraBands,
   extent,
@@ -131,10 +132,92 @@ test("tick labels never run into each other, the major ones win", () => {
   ];
   // Ten pixels a day: the month's name covers the next days.
   expect([...labelled(graduation, (day) => day * 10)].sort((a, b) => a - b)).toEqual([0, 20]);
+  // Centred on their ticks (the axis view), labels reach back as far as forward (#630):
+  // « 1er mois 298 DC » (117 px) runs into « 5 » 4 days (40 px) before it,
+  // and no longer into « 15 » after it.
+  const centred = [
+    { day: 0, label: "5", major: false },
+    { day: 4, label: "1er mois 298 DC", major: true },
+    { day: 14, label: "15", major: false },
+  ];
+  expect([...labelled(centred, (day) => day * 10)].sort((a, b) => a - b)).toEqual([0, 4]);
+  expect([...labelled(centred, (day) => day * 10, "center")].sort((a, b) => a - b)).toEqual([
+    4, 14,
+  ]);
+});
+
+/** Ten named months of 36 days, two eras: a world of the tester's (#589). */
+const tenMonths: WorldCalendar = {
+  eras: [{ name: "Âge de l'Aube", abbreviation: "AdA", startYear: 0 }],
+  months: [
+    "Givre",
+    "Brume",
+    "Sève",
+    "Fleur",
+    "Soleil",
+    "Moisson",
+    "Braise",
+    "Cendre",
+    "Ombre",
+    "Nuit",
+  ].map((name) => ({ name, days: 36 })),
+};
+
+test("each zoom level of the graduation follows the world's calendar (#630)", () => {
+  const year = 360;
+  const at = (scale: number, width = 1000) =>
+    ticks(tenMonths, { start: toDays(tenMonths, { year: 303 }), scale }, width, words);
+  // A year 200 px wide: the years, and the months between them, unlabelled.
+  const years = at(200 / year);
+  expect(
+    years
+      .filter((tick) => tick.label)
+      .map((tick) => tick.label)
+      .slice(0, 3),
+  ).toEqual(["303 AdA", "304 AdA", "305 AdA"]);
+  const minor = years.filter((tick) => !tick.label).map((tick) => tick.day);
+  expect(minor.slice(0, 9)).toEqual(
+    Array.from({ length: 9 }, (_, index) => 303 * year + (index + 1) * 36),
+  );
+  // Months, by name, with their year on the first.
+  const months = at(3);
+  expect(months.slice(0, 2).map((tick) => tick.label)).toEqual(["Givre 303 AdA", "Brume"]);
+  // Days every 5 (a month of 36 days ends with 35, not 30), and every day between them.
+  const days = at(12);
+  const labels = days.filter((tick) => tick.label).map((tick) => tick.label);
+  expect(labels.slice(0, 9)).toEqual([
+    "Givre 303 AdA",
+    "5",
+    "10",
+    "15",
+    "20",
+    "25",
+    "30",
+    "35",
+    "Brume 303 AdA",
+  ]);
+  expect(days.slice(0, 37).map((tick) => tick.day)).toEqual(
+    Array.from({ length: 37 }, (_, index) => 303 * year + index),
+  );
+  // Minor ticks are never written.
+  expect(
+    [...labelled(days, (day) => (day - 303 * year) * 12)].every(
+      (day) => days.find((tick) => tick.day === day)?.label,
+    ),
+  ).toBe(true);
+});
+
+test("at month and day zoom, the year and month left out by the ticks are told (#630)", () => {
+  // The middle of the view tells: 29 Brume on the left, 600 px wide.
+  const start = toDays(tenMonths, { year: 303, month: 2, day: 29 });
+  expect(context(tenMonths, { start, scale: 0.5 }, 600, words)).toBeNull();
+  expect(context(tenMonths, { start, scale: 3 }, 600, words)).toBe("303 AdA");
+  expect(context(tenMonths, { start, scale: 30 }, 600, words)).toBe("Sève 303 AdA");
+  expect(context(tenMonths, { start, scale: 120 }, 600, words)).toBe("Brume 303 AdA");
 });
 
 /** Ten months of 36 days: a year of 360 days, named months (#623). */
-const tenMonths: WorldCalendar = {
+const lunes: WorldCalendar = {
   eras: [],
   months: Array.from({ length: 10 }, (_, index) => ({ name: `Lune ${index + 1}`, days: 36 })),
 };
@@ -152,26 +235,26 @@ const event = (id: string, start: number, end: number | null = null): TimelineIt
 });
 
 test("bounds name their first and last days, a year's or a month's last when less precise", () => {
-  expect(boundDays(tenMonths, null)).toEqual({ from: null, to: null });
+  expect(boundDays(lunes, null)).toEqual({ from: null, to: null });
   expect(
-    boundDays(tenMonths, {
+    boundDays(lunes, {
       from: { days: 100 * 360, precision: "year" },
       to: { days: 900 * 360, precision: "year" },
     }),
   ).toEqual({ from: 100 * 360, to: 901 * 360 - 1 });
   expect(
-    boundDays(tenMonths, { from: null, to: { days: 900 * 360 + 36, precision: "month" } }),
+    boundDays(lunes, { from: null, to: { days: 900 * 360 + 36, precision: "month" } }),
   ).toEqual({ from: null, to: 900 * 360 + 71 });
 });
 
 test("a timeline is framed on its bounds where set, on its items elsewhere", () => {
   const items = [event("a", 300 * 360), event("b", 400 * 360)];
   // No bounds: the items, as before.
-  expect(framed(tenMonths, { items, bounds: null })).toEqual(extent(tenMonths, items));
-  expect(framed(tenMonths, { items: [], bounds: { from: null, to: null } })).toBeNull();
+  expect(framed(lunes, { items, bounds: null })).toEqual(extent(lunes, items));
+  expect(framed(lunes, { items: [], bounds: { from: null, to: null } })).toBeNull();
   // Both.
   expect(
-    framed(tenMonths, {
+    framed(lunes, {
       items,
       bounds: {
         from: { days: 100 * 360, precision: "year" },
@@ -181,17 +264,17 @@ test("a timeline is framed on its bounds where set, on its items elsewhere", () 
   ).toEqual({ from: 100 * 360, to: 901 * 360 - 1 });
   // One: the other side is the items'.
   expect(
-    framed(tenMonths, { items, bounds: { from: { days: 0, precision: "year" }, to: null } }),
+    framed(lunes, { items, bounds: { from: { days: 0, precision: "year" }, to: null } }),
   ).toEqual({ from: 0, to: 400 * 360 });
   // One, with no item beyond it: a century.
   expect(
-    framed(tenMonths, {
+    framed(lunes, {
       items: [],
       bounds: { from: { days: 1000 * 360, precision: "year" }, to: null },
     }),
   ).toEqual({ from: 1000 * 360, to: 1100 * 360 - 1 });
   expect(
-    framed(tenMonths, {
+    framed(lunes, {
       items,
       bounds: { from: null, to: { days: 100 * 360, precision: "year" } },
     }),
@@ -200,15 +283,15 @@ test("a timeline is framed on its bounds where set, on its items elsewhere", () 
 
 test("the reach of a timeline is its bounds, widened to the items outside them", () => {
   const items = [event("early", -50), event("late", 500 * 360)];
-  expect(reach(tenMonths, { items, bounds: null })).toBeNull();
+  expect(reach(lunes, { items, bounds: null })).toBeNull();
   expect(
-    reach(tenMonths, {
+    reach(lunes, {
       items,
       bounds: { from: { days: 0, precision: "year" }, to: null },
     }),
   ).toEqual({ from: -50, to: null });
   expect(
-    reach(tenMonths, {
+    reach(lunes, {
       items,
       bounds: {
         from: { days: 0, precision: "year" },

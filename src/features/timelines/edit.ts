@@ -1,15 +1,20 @@
 import type { DatePrecision, TimelineItem, WorldCalendar } from "@/lib/bindings";
-import { fromDays, toDays } from "./calendar";
+import { fromDays, lastDay, toDays } from "./calendar";
 
 /**
  * Editing a timeline's items (docs/features/09-frise.md, 11.4): moves and
- * stretches go by whole units (years, months or days), so a date keeps its
- * month and day when it moves by years.
+ * stretches go by whole units of the world's calendar (years, months or
+ * days), so a date keeps its month and day when it moves by years. An item
+ * less precise than the visible unit becomes that precise as it moves
+ * (#630), so it can be placed on a day by zooming in.
  */
 
 const RANK: Record<DatePrecision, number> = { year: 0, month: 1, day: 2 };
 
-/** The unit a drag moves an item by: the visible one, never finer than the item's date. */
+/**
+ * The unit Alt + an arrow moves an item by: the visible one, never finer
+ * than the item's date (its date fields make it more precise).
+ */
 export function stepOf(visible: DatePrecision, precision: DatePrecision): DatePrecision {
   return RANK[visible] < RANK[precision] ? visible : precision;
 }
@@ -65,17 +70,91 @@ export function stretchItem(
   return end < item.start ? item : { ...item, end };
 }
 
-/** How many whole units a drag of `pixels` covers at `scale` pixels a day. */
-export function unitsIn(
+/** The rank of the unit holding `day`: its year, its month counted from the year 0, or the day. */
+export function unitIndex(calendar: WorldCalendar, day: number, unit: DatePrecision): number {
+  if (unit === "day") return Math.floor(day);
+  const date = fromDays(calendar, Math.floor(day));
+  if (unit === "year") return date.year;
+  return date.year * Math.max(1, calendar.months.length) + date.month - 1;
+}
+
+/**
+ * How many whole units a date moves when dragged `pixels` at `scale` pixels
+ * a day: from the unit holding it to the unit under its middle once moved,
+ * counted on the calendar (months of uneven lengths are each their own).
+ */
+export function unitsMoved(
   calendar: WorldCalendar,
+  day: number,
   pixels: number,
   scale: number,
   unit: DatePrecision,
 ): number {
-  const year = calendar.months.reduce((sum, month) => sum + month.days, 0) || 1;
-  const days =
-    unit === "day" ? 1 : unit === "month" ? year / Math.max(1, calendar.months.length) : year;
-  return Math.round(pixels / scale / days);
+  const first = snapDay(calendar, day, unit);
+  const last = lastDay(calendar, fromDays(calendar, first), unit);
+  const middle = (first + last + 1) / 2;
+  return unitIndex(calendar, middle + pixels / scale, unit) - unitIndex(calendar, middle, unit);
+}
+
+/**
+ * The item made as precise as `unit` (unchanged when it already is): its
+ * start stays, its end becomes the start of the last `unit` it covered, so
+ * a period keeps its span.
+ */
+export function refineItem(
+  calendar: WorldCalendar,
+  item: TimelineItem,
+  unit: DatePrecision,
+): TimelineItem {
+  if (RANK[unit] <= RANK[item.precision]) return item;
+  const end =
+    item.end === null
+      ? null
+      : snapDay(calendar, lastDay(calendar, fromDays(calendar, item.end), item.precision), unit);
+  return { ...item, precision: unit, end };
+}
+
+/**
+ * The item moved (or stretched by an edge) by `count` units of the visible
+ * unit: a drag, or Alt + an arrow. An item less precise than that unit
+ * becomes as precise; nothing changes for no move, nor for a stretch that
+ * would end a period before it starts.
+ */
+export function shiftItem(
+  calendar: WorldCalendar,
+  item: TimelineItem,
+  edge: "move" | "start" | "end",
+  visible: DatePrecision,
+  count: number,
+): TimelineItem {
+  if (count === 0) return item;
+  const refined = refineItem(calendar, item, visible);
+  if (edge === "move") return moveItem(calendar, refined, visible, count);
+  const stretched = stretchItem(calendar, refined, edge, visible, count);
+  return stretched === refined ? item : stretched;
+}
+
+/**
+ * The item dragged `pixels` at `scale` by `edge`: the units are counted
+ * from the date the pointer holds (the start, or the end for its edge).
+ */
+export function dragItem(
+  calendar: WorldCalendar,
+  item: TimelineItem,
+  edge: "move" | "start" | "end",
+  visible: DatePrecision,
+  pixels: number,
+  scale: number,
+): TimelineItem {
+  const refined = refineItem(calendar, item, visible);
+  const held = edge === "end" && refined.end !== null ? refined.end : refined.start;
+  return shiftItem(
+    calendar,
+    item,
+    edge,
+    visible,
+    unitsMoved(calendar, held, pixels, scale, visible),
+  );
 }
 
 /** The first day of the unit holding `day` (where a new item lands). */

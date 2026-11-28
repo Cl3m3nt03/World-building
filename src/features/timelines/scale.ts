@@ -168,6 +168,7 @@ export function constrain(
   return start === view.start && scale === view.scale ? view : { scale, start };
 }
 
+/** A tick of the graduation; a minor one (between labelled ticks) has no label. */
 export type Tick = { day: number; label: string; major: boolean };
 
 /** Steps of the graduation in years, the smallest first. */
@@ -178,6 +179,9 @@ const DAY_STEPS = [1, 2, 5, 10];
 const MIN_GAP = 84;
 /** No graduation draws more ticks than this. */
 const MAX_TICKS = 400;
+/** Unlabelled ticks need this much room between them, in pixels: months in a year, then days. */
+const MINOR_GAP = 8;
+const MINOR_DAY = 6;
 
 /** The unit the graduation counts in at this scale: also what a drag snaps to. */
 export type TickUnit =
@@ -225,6 +229,10 @@ export function ticks(
   };
   if (unit.kind === "year") {
     const big = unit.step * 5;
+    // Year by year, the months between them, when there is room (#630).
+    const months =
+      unit.step === 1 &&
+      (yearLength(calendar) / Math.max(1, calendar.months.length)) * view.scale >= MINOR_GAP;
     for (
       let year = Math.floor(first.year / unit.step) * unit.step;
       year <= last.year;
@@ -232,14 +240,22 @@ export function ticks(
     ) {
       const day = toDays(calendar, { year });
       push({ day, label: formatDate(calendar, day, "year", words), major: year % big === 0 });
+      if (!months) continue;
+      for (let month = 2; month <= calendar.months.length; month++) {
+        const at = toDays(calendar, { year, month });
+        if (at >= from - 1 && at <= to + 1) push({ day: at, label: "", major: false });
+      }
     }
     return result;
   }
+  // Days between the labelled ones, when there is room.
+  const everyDay = view.scale >= MINOR_DAY;
   for (let year = first.year; year <= last.year; year++) {
     for (let month = 1; month <= calendar.months.length; month++) {
       const day = toDays(calendar, { year, month });
+      const days = calendar.months[month - 1]?.days ?? 1;
       if (unit.kind === "month") {
-        if (day + (calendar.months[month - 1]?.days ?? 1) < from || day > to) continue;
+        if (day + days < from || day > to) continue;
         push({
           day,
           label:
@@ -248,20 +264,28 @@ export function ticks(
               : monthName(calendar, month, words),
           major: month === 1,
         });
+        if (!everyDay) continue;
+        for (let date = 2; date <= days; date++) {
+          const at = day + date - 1;
+          if (at >= from - 1 && at <= to + 1) push({ day: at, label: "", major: false });
+        }
         continue;
       }
-      const days = calendar.months[month - 1]?.days ?? 1;
       if (day + days < from || day > to) continue;
-      for (
-        let date = 1;
-        date <= days;
-        date += date === 1 && unit.step > 1 ? unit.step - 1 : unit.step
-      ) {
+      // Labelled: the 1st, then every `step` days (1, 5, 10, 15…).
+      const shown = (date: number) => date === 1 || date % unit.step === 0;
+      for (let date = 1; date <= days; date++) {
+        const labelledDay = shown(date);
+        if (!labelledDay && !everyDay) continue;
         const at = day + date - 1;
         if (at < from - 1 || at > to + 1) continue;
         push({
           day: at,
-          label: date === 1 ? formatDate(calendar, at, "month", words) : String(date),
+          label: !labelledDay
+            ? ""
+            : date === 1
+              ? formatDate(calendar, at, "month", words)
+              : String(date),
           major: date === 1,
         });
       }
@@ -270,20 +294,45 @@ export function ticks(
   return result;
 }
 
+/**
+ * What the graduation's ticks leave out at month and day zoom, written at
+ * the left of the view (#630): the year, or the month and its year, of the
+ * day in the middle of the view. Null when the ticks are years.
+ */
+export function context(
+  calendar: WorldCalendar,
+  view: Viewport,
+  width: number,
+  words: CalendarWords,
+): string | null {
+  const unit = tickUnit(calendar, view.scale);
+  if (unit.kind === "year") return null;
+  const day = Math.floor(dayAt(view, width / 2));
+  return formatDate(calendar, day, unit.kind === "day" ? "month" : "year", words);
+}
+
 /** Roughly how wide a tick's label is drawn, in pixels. */
 const labelWidth = (label: string) => label.length * 7 + 12;
 
 /**
  * The ticks whose label can be written without running into another: the
- * major ones first, then the others in the gaps left.
+ * major ones first, then the others in the gaps left. Labels start at their
+ * tick (the track view's ruler) or are centred on it (the axis view).
  */
-export function labelled(graduation: readonly Tick[], x: (day: number) => number): Set<number> {
+export function labelled(
+  graduation: readonly Tick[],
+  x: (day: number) => number,
+  align: "start" | "center" = "start",
+): Set<number> {
   const taken: { left: number; right: number }[] = [];
   const kept = new Set<number>();
   const order = [...graduation].sort((a, b) => Number(b.major) - Number(a.major));
   for (const tick of order) {
-    const left = x(tick.day);
-    const right = left + labelWidth(tick.label);
+    // Minor ticks are never written.
+    if (!tick.label) continue;
+    const width = labelWidth(tick.label);
+    const left = x(tick.day) - (align === "center" ? width / 2 : 0);
+    const right = left + width;
     if (taken.some((span) => left < span.right && right > span.left)) continue;
     taken.push({ left, right });
     kept.add(tick.day);

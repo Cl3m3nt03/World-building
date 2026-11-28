@@ -24,12 +24,13 @@ import {
 } from "@/lib/cardDrop";
 import { cn } from "@/lib/utils";
 import { type CalendarWords, formatDate } from "../calendar";
-import { moveItem, snapDay, stepOf, stretchItem, unitsIn } from "../edit";
+import { dragItem, moveItem, snapDay, stepOf, stretchItem } from "../edit";
 import {
   boundDays,
   centerOn,
   clampScale,
   constrain,
+  context,
   dayAt,
   eraBands,
   frame,
@@ -405,6 +406,8 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
   // Items are dragged (moved, or a period stretched by an edge), across tracks too.
   const visibleUnit = unitPrecision(tickUnit(calendar, view?.scale ?? 1));
   const [draft, setDraft] = useState<TimelineItem | null>(null);
+  // The edge held while dragging: where the guide stands.
+  const [draftEdge, setDraftEdge] = useState<"move" | "start" | "end">("move");
   const itemDrag = useRef<ItemDrag | null>(null);
   const skipClick = useRef(false);
   const latest = useRef({ calendar, view, visibleUnit, onChange });
@@ -413,13 +416,9 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
   const onItemPointerDown = (event: PointerEvent<HTMLElement>, item: TimelineItem) => {
     if (event.button !== 0 || !onChange) return;
     const handle = (event.target as Element).closest<HTMLElement>("[data-edge]")?.dataset.edge;
-    itemDrag.current = {
-      item,
-      edge: handle === "start" || handle === "end" ? handle : "move",
-      x: event.clientX,
-      y: event.clientY,
-      moved: false,
-    };
+    const edge = handle === "start" || handle === "end" ? handle : "move";
+    itemDrag.current = { item, edge, x: event.clientX, y: event.clientY, moved: false };
+    setDraftEdge(edge);
     let landing: TimelineItem | null = null;
     const onMove = (move: globalThis.PointerEvent) => {
       const current = itemDrag.current;
@@ -430,12 +429,9 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
       const dy = current.edge === "move" ? move.clientY - current.y : 0;
       if (!current.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
       current.moved = true;
-      const step = stepOf(unit, current.item.precision);
-      const count = unitsIn(cal, dx, shown.scale, step);
-      let next =
-        current.edge === "move"
-          ? moveItem(cal, current.item, step, count)
-          : stretchItem(cal, current.item, current.edge, step, count);
+      // Counted in the calendar's units under the pointer; a less precise
+      // item becomes as precise as the visible unit (#630).
+      let next = dragItem(cal, current.item, current.edge, unit, dx, shown.scale);
       if (current.edge === "move") {
         const row = document
           .elementsFromPoint?.(move.clientX, move.clientY)
@@ -460,6 +456,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
         landing &&
         (landing.start !== current.item.start ||
           landing.end !== current.item.end ||
+          landing.precision !== current.item.precision ||
           landing.trackId !== current.item.trackId)
       ) {
         latest.current.onChange?.(landing);
@@ -606,6 +603,35 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
       </div>
     ) : null;
 
+  // While an item is dragged: where it lands, in the world's calendar (#630).
+  const dragGuide =
+    draft && view
+      ? (() => {
+          const start = formatDate(calendar, draft.start, draft.precision, words);
+          const end =
+            draft.end === null ? null : formatDate(calendar, draft.end, draft.precision, words);
+          const day = draftEdge === "end" ? itemEnd(calendar, draft) + 1 : draft.start;
+          const text =
+            draftEdge === "end"
+              ? (end ?? start)
+              : draftEdge === "start" || end === null
+                ? start
+                : `${start} – ${end}`;
+          return (
+            <div
+              aria-hidden
+              data-testid="drag-guide"
+              className="pointer-events-none absolute inset-y-0 z-[15] border-l-2 border-dashed border-primary"
+              style={{ left: Math.min(Math.max(xOf(view, day), -BLEED), width + BLEED) }}
+            >
+              <span className="absolute top-2 left-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground shadow">
+                {text}
+              </span>
+            </div>
+          );
+        })()
+      : null;
+
   // A focused item out of sight (Tab) comes into the middle.
   const reveal = (item: TimelineItem) => {
     if (area.current) area.current.scrollLeft = 0;
@@ -655,9 +681,14 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
   );
 
   const written = useMemo(
-    () => (view ? labelled(graduation, (day) => xOf(view, day)) : new Set<number>()),
-    [graduation, view],
+    () =>
+      view
+        ? labelled(graduation, (day) => xOf(view, day), mode === "axis" ? "center" : "start")
+        : new Set<number>(),
+    [graduation, view, mode],
   );
+  // At month and day zoom: the year (and month) the ticks leave out.
+  const where = view && width > 0 ? context(calendar, view, width, words) : null;
 
   // Lanes only change with the scale (positions relative to day 0).
   // The item being dragged shows where it would land.
@@ -812,8 +843,12 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
                   <div key={tick.day} className="absolute" style={{ left: xOf(view, tick.day) }}>
                     <div
                       className={cn(
-                        "absolute -top-1 w-px",
-                        tick.major ? "h-3 bg-foreground/55" : "h-2 bg-foreground/35",
+                        "absolute w-px",
+                        tick.major
+                          ? "-top-1 h-3 bg-foreground/55"
+                          : tick.label
+                            ? "-top-1 h-2 bg-foreground/35"
+                            : "-top-0.5 h-1 bg-foreground/25",
                       )}
                     />
                     {written.has(tick.day) && (
@@ -828,6 +863,14 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
                     )}
                   </div>
                 ))}
+                {where && (
+                  <span
+                    data-testid="timeline-context"
+                    className="absolute top-10 left-2 rounded-full bg-background/80 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground"
+                  >
+                    {where}
+                  </span>
+                )}
               </div>
 
               <Arrows
@@ -866,6 +909,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
             </>
           )}
           {dropGuide}
+          {dragGuide}
           {timeline.items.length === 0 && (
             <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-sm text-muted-foreground">
               {t("timelines.empty")}
@@ -932,7 +976,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
                     key={tick.day}
                     className={cn(
                       "absolute inset-y-0 w-px",
-                      tick.major ? "bg-border" : "bg-border/50",
+                      tick.major ? "bg-border" : tick.label ? "bg-border/50" : "bg-border/20",
                     )}
                     style={{ left: xOf(view, tick.day) }}
                   />
@@ -977,6 +1021,14 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
                     </span>
                   );
                 })}
+                {where && (
+                  <span
+                    data-testid="timeline-context"
+                    className="absolute right-2 bottom-1.5 rounded-full bg-background/80 px-2 text-xs font-medium whitespace-nowrap text-foreground"
+                  >
+                    {where}
+                  </span>
+                )}
               </div>
 
               <Arrows
@@ -1025,6 +1077,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
             </>
           )}
           {dropGuide}
+          {dragGuide}
           {timeline.items.length === 0 && (
             <p className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-muted-foreground">
               {t("timelines.empty")}

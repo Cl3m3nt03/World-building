@@ -550,6 +550,35 @@ test("the settings set the timeline's dates: the view frames them and stops at t
   await waitFor(() => expect(screen.queryByTestId("timeline-after")).toBeNull());
 });
 
+test("dragged at day zoom, a year's item lands on a day of the calendar, shown while dragged (#630)", async () => {
+  await renderAt("/world/demo/world/timeline/tl1");
+  const view = await screen.findByRole("application", { name: "Frise Histoire de Westeros" });
+  const bubble = () => within(view).getByRole("button", { name: /^Rébellion de Robert/ });
+  // Ctrl + wheel on the Rebellion (282 AC, dated to the year), down to the days.
+  const at = Number.parseFloat(bubble().style.left);
+  for (let turn = 0; turn < 8; turn++) {
+    fireEvent.wheel(view, { deltaY: -1000, ctrlKey: true, clientX: at });
+  }
+  expect(screen.getByTestId("timeline-context").textContent).toBe("12e mois 281 AC");
+
+  fireEvent.pointerDown(bubble(), { button: 0, clientX: 500, clientY: 100 });
+  // 120 px a day at most: four days and a bit to the right.
+  fireEvent.pointerMove(window, { clientX: 500 + 4.2 * 120, clientY: 100 });
+  expect(screen.getByTestId("drag-guide").textContent).toBe(
+    "5 du 1er mois 282 AC – 4 du 1er mois 284 AC",
+  );
+  fireEvent.pointerUp(window, { clientX: 500 + 4.2 * 120, clientY: 100 });
+  await waitFor(() =>
+    expect(stored?.items.find((item) => item.id === "rebellion")).toMatchObject({
+      precision: "day",
+      start: 282 * YEAR + 4,
+      // The period keeps its span: it ended with the last day of 283.
+      end: 284 * YEAR - 1 + 4,
+    }),
+  );
+  expect(screen.queryByTestId("drag-guide")).toBeNull();
+});
+
 test("the keys zoom and frame the timeline again", async () => {
   await renderAt("/world/demo/world/timeline/tl1");
   const view = await screen.findByRole("application", { name: "Frise Histoire de Westeros" });
