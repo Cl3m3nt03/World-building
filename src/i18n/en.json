@@ -1866,5 +1866,8 @@
   "home.typeCards.properties": "Properties shown",
   "home.typeCards.noProperties": "This type has no property",
   "home.typeCards.propertiesMax": "Four properties at most",
-  "home.sort.name": "By name"
+  "home.sort.name": "By name",
+  "home.documentUpdated": "modified {{when}}",
+  "home.documentCreated": "created {{when}}",
+  "home.documentsNone": "No document yet."
 }

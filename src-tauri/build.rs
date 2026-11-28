@@ -166,6 +166,7 @@ const COMMANDS: &[&str] = &[
     "get_home_layout",
     "set_home_layout",
     "recent_chapters",
+    "home_documents",
     "create_world",
     "open_world",
     "close_world",

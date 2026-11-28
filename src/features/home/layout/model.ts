@@ -47,6 +47,7 @@ export const MAX_COUNT = 24;
 export const LIST_OPTIONS: Partial<
   Record<HomeBlockKind, { sorts: readonly HomeSort[]; counts: readonly number[]; count: number }>
 > = {
+  recent: { sorts: ["opened", "updated", "newest", "oldest"], counts: [4, 8, 12, 24], count: 8 },
   chapters: { sorts: ["updated", "newest", "oldest"], counts: [3, 4, 6, 8, 12], count: 6 },
   typeCards: { sorts: ["name", "updated", "newest", "oldest"], counts: [4, 8, 12, 24], count: 8 },
 };
