@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", layer_id, points, label, label_style, card_id, fill_color,\n                  opacity, pattern\n           FROM map_zones WHERE map_id = ? ORDER BY sort_order",
+  "query": "SELECT id AS \"id!\", layer_id, points, label, label_style, card_id, fill_color,\n                  opacity, pattern, pattern_scale\n           FROM map_zones WHERE map_id = ? ORDER BY sort_order",
   "describe": {
     "columns": [
       {
@@ -101,6 +101,17 @@
             "name": "pattern"
           }
         }
+      },
+      {
+        "name": "pattern_scale",
+        "ordinal": 9,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "map_zones",
+            "name": "pattern_scale"
+          }
+        }
       }
     ],
     "parameters": {
@@ -115,8 +126,9 @@
       true,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "410d477be553acc6c65f627d6f380845d78d68d35ee34f885478f9904685cf60"
+  "hash": "e5677950e68099c9ec00dfbb50e5ed86fd4122307c69d9e58170f9d9ef4d924f"
 }

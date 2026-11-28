@@ -201,6 +201,26 @@ describe("M4: the map", () => {
     await $('//*[@role="option"][contains(normalize-space(), "Gondor")]').click();
     await $("a*=Gondor").waitForDisplayed();
     await browser.waitUntil(async () => (await drawn()).includes("Zone Mordor"));
+
+    // Hatches, twice as large (#625).
+    await $('//*[@role="radio"][normalize-space()="Hachures"]').click();
+    const scale = await $("input[type=range][id$=-pattern-scale]");
+    await browser.execute((input) => {
+      const element = input as unknown as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(element, "200");
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    }, scale);
+    await $("label*=Échelle du motif : 200").waitForDisplayed();
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() =>
+          [...document.querySelectorAll("pattern")].some(
+            (pattern) => pattern.getAttribute("patternTransform") === "scale(2)",
+          ),
+        ),
+      { timeoutMsg: "the pattern is not drawn twice as large" },
+    );
   });
 
   it("adds a vertex with a click on an edge of the selected zone (#622)", async () => {

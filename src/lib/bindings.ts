@@ -1025,6 +1025,11 @@ export type MapZone = {
 	fillColor: string,
 	opacity: number | null,
 	pattern: ZonePattern,
+	/**
+	 *  Scale of the fill pattern's tile, from 0.5 to 4 (`MIN_PATTERN_SCALE`,
+	 *  `MAX_PATTERN_SCALE`); 1 is the tile drawn before it could change (#625).
+	 */
+	patternScale: number | null,
 };
 
 /**  Material of the panels (ADR 0015): its `--bz-*` tokens, light and dark. */

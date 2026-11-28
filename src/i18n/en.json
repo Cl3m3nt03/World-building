@@ -1293,6 +1293,7 @@
   "maps.zones.color": "Colour",
   "maps.zones.opacity": "Opacity: {{value}} %",
   "maps.zones.patternLabel": "Pattern",
+  "maps.zones.patternScale": "Pattern scale: {{value}} %",
   "maps.zones.pattern.solid": "Solid",
   "maps.zones.pattern.hatch": "Hatching",
   "maps.zones.pattern.dots": "Dots",

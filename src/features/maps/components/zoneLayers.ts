@@ -1,6 +1,13 @@
 import L from "leaflet";
 import { typeColor } from "@/features/card-types";
 import type { MapZone, ZonePattern } from "@/lib/bindings";
+import {
+  PATTERN_SCALE,
+  PATTERN_TILE,
+  patternKey,
+  patternScaleOf,
+  patternShapes,
+} from "../patterns";
 import { centroid, hitZone, type Point, withVertexAfter, withVertexAt } from "../zones";
 
 /**
@@ -29,31 +36,36 @@ function patternDefs(): SVGDefsElement {
 }
 
 /**
- * Id of the fill pattern `pattern` in `color`, created on first use. A free
- * colour (`#rrggbb`) loses its `#`, which would end the `url(#…)` reference.
+ * Id of the fill pattern `pattern` in `color` at `scale` (#625), created on
+ * first use: a tile of {@link PATTERN_TILE} px scaled by `scale`.
  */
-export function patternId(pattern: Exclude<ZonePattern, "solid">, color: string): string {
-  const id = `bz-pattern-${pattern}-${color.replace(/[^a-z0-9-]/gi, "")}`;
+export function patternId(
+  pattern: Exclude<ZonePattern, "solid">,
+  color: string,
+  scale: number = PATTERN_SCALE.default,
+): string {
+  const id = patternKey(pattern, color, scale);
   if (document.getElementById(id)) return id;
   const element = document.createElementNS(SVG_NS, "pattern");
   element.setAttribute("id", id);
   element.setAttribute("patternUnits", "userSpaceOnUse");
-  element.setAttribute("width", "10");
-  element.setAttribute("height", "10");
-  const shape = (name: string, attributes: Record<string, string>) => {
-    const child = document.createElementNS(SVG_NS, name);
-    for (const [key, value] of Object.entries(attributes)) child.setAttribute(key, value);
+  element.setAttribute("width", String(PATTERN_TILE));
+  element.setAttribute("height", String(PATTERN_TILE));
+  if (scale !== 1) element.setAttribute("patternTransform", `scale(${scale})`);
+  for (const shape of patternShapes(pattern)) {
+    const child = document.createElementNS(SVG_NS, shape.tag);
+    if (shape.tag === "path") {
+      child.setAttribute("d", shape.d);
+      child.setAttribute("stroke-width", String(shape.strokeWidth));
+    } else {
+      child.setAttribute("cx", String(shape.cx));
+      child.setAttribute("cy", String(shape.cy));
+      child.setAttribute("r", String(shape.r));
+    }
     child.style.stroke = typeColor(color);
     child.style.fill = typeColor(color);
     element.appendChild(child);
-  };
-  if (pattern === "hatch" || pattern === "cross") {
-    shape("path", { d: "M-1,1 l2,-2 M0,10 l10,-10 M9,11 l2,-2", "stroke-width": "1.5" });
   }
-  if (pattern === "cross") {
-    shape("path", { d: "M-1,9 l2,2 M0,0 l10,10 M9,-1 l2,2", "stroke-width": "1.5" });
-  }
-  if (pattern === "dots") shape("circle", { cx: "5", cy: "5", r: "1.6" });
   patternDefs().appendChild(element);
   return id;
 }
@@ -68,7 +80,9 @@ function paint(polygon: L.Polygon, zone: MapZone, selected: boolean) {
   path.style.strokeDasharray = selected ? "6 4" : "";
   path.style.fillOpacity = String(zone.opacity ?? 0.35);
   path.style.fill =
-    zone.pattern === "solid" ? color : `url(#${patternId(zone.pattern, zone.fillColor)})`;
+    zone.pattern === "solid"
+      ? color
+      : `url(#${patternId(zone.pattern, zone.fillColor, patternScaleOf(zone))})`;
 }
 
 export type ZoneHandlers = {

@@ -79,6 +79,7 @@ fn zone(id: &str, layer: &str, card: Option<&str>, vertices: usize) -> MapZone {
         fill_color: "#7a1f1f".into(),
         opacity: 0.4,
         pattern: ZonePattern::Hatch,
+        pattern_scale: 2.5,
     }
 }
 
@@ -148,6 +149,35 @@ async fn a_map_and_its_content_read_back_the_same() {
 }
 
 #[tokio::test]
+async fn a_zone_saved_before_the_pattern_scale_reads_at_scale_one() {
+    let fx = Fixture::new().await;
+    let map = create(fx.pool(), "Arda", &fx.image("arda").await, "Calque")
+        .await
+        .unwrap();
+    let layer = map.content.layers[0].id.clone();
+    // A row as written before #625: no pattern_scale given.
+    sqlx::query(
+        "INSERT INTO map_zones (id, map_id, layer_id, points, label, label_style, card_id,
+                                fill_color, opacity, pattern, sort_order)
+         VALUES ('old', ?, ?, '[[0.1,0.1],[0.5,0.1],[0.3,0.4]]', '',
+                 '{\"font\":\"serif\",\"size\":18}', NULL, 'blue', 0.35, 'dots', 0)",
+    )
+    .bind(&map.id)
+    .bind(&layer)
+    .execute(fx.pool())
+    .await
+    .unwrap();
+    let read = get(fx.pool(), &map.id).await.unwrap();
+    assert_eq!(read.content.zones[0].pattern_scale, 1.0);
+    // The bounds are kept on save too.
+    let mut content = read.content.clone();
+    content.zones[0].pattern_scale = MAX_PATTERN_SCALE;
+    save(fx.pool(), &map.id, &content).await.unwrap();
+    let saved = get(fx.pool(), &map.id).await.unwrap();
+    assert_eq!(saved.content.zones[0].pattern_scale, MAX_PATTERN_SCALE);
+}
+
+#[tokio::test]
 async fn pins_and_zones_tied_to_cards_are_backlinks() {
     let fx = Fixture::new().await;
     let gondor = fx.card("Gondor").await;
@@ -203,6 +233,16 @@ async fn bad_contents_are_refused() {
         with(&|c| {
             c.pins.push(pin("same", &layer, None));
             c.texts.push(text("same", &layer));
+        }),
+        with(&|c| {
+            let mut fine = zone("z", &layer, None, 3);
+            fine.pattern_scale = 0.2;
+            c.zones.push(fine);
+        }),
+        with(&|c| {
+            let mut coarse = zone("z", &layer, None, 3);
+            coarse.pattern_scale = 4.5;
+            c.zones.push(coarse);
         }),
         with(&|c| {
             let mut bent = text("t", &layer);

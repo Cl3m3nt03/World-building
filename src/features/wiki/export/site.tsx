@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { typeColor } from "@/features/card-types";
 import { type Block, rows, statsRules } from "@/features/cards";
+import { PATTERN_TILE, patternKey, patternScaleOf, patternShapes } from "@/features/maps/patterns";
 import { formatDate } from "@/features/timelines/calendar";
 import {
   eraBands,
@@ -488,6 +489,7 @@ function MapDrawing({ ctx, map }: { ctx: SiteContext; map: WorldMap }) {
   const { content } = map;
   const hidden = new Set(content.layers.filter((layer) => !layer.visible).map((layer) => layer.id));
   const pins = content.pins.filter((pin) => !hidden.has(pin.layerId));
+  const zones = content.zones.filter((zone) => !hidden.has(zone.layerId));
   const at = (x: number | null, y: number | null): CSSProperties => ({
     left: `${(x ?? 0) * 100}%`,
     top: `${(y ?? 0) * 100}%`,
@@ -495,21 +497,25 @@ function MapDrawing({ ctx, map }: { ctx: SiteContext; map: WorldMap }) {
   return (
     <div className="map" style={{ aspectRatio: `${map.width} / ${map.height}` }}>
       {map.backgroundAssetId && <img src={asset(ctx, map.backgroundAssetId)} alt="" />}
-      <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-        {content.zones
-          .filter((zone) => !hidden.has(zone.layerId))
-          .map((zone) => (
-            <polygon
-              key={zone.id}
-              points={zone.points.map(([x, y]) => `${x ?? 0},${y ?? 0}`).join(" ")}
-              style={{
-                fill: typeColor(zone.fillColor),
-                fillOpacity: zone.opacity ?? 0.35,
-                stroke: typeColor(zone.fillColor),
-              }}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+      <svg viewBox={`0 0 ${map.width} ${map.height}`} preserveAspectRatio="none" aria-hidden="true">
+        <ZonePatterns map={map} zones={zones} />
+        {zones.map((zone) => (
+          <polygon
+            key={zone.id}
+            points={zone.points
+              .map(([x, y]) => `${(x ?? 0) * map.width},${(y ?? 0) * map.height}`)
+              .join(" ")}
+            style={{
+              fill:
+                zone.pattern === "solid"
+                  ? typeColor(zone.fillColor)
+                  : `url(#${patternKey(zone.pattern, zone.fillColor, patternScaleOf(zone))})`,
+              fillOpacity: zone.opacity ?? 0.35,
+              stroke: typeColor(zone.fillColor),
+            }}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
       </svg>
       {content.zones
         .filter((zone) => !hidden.has(zone.layerId) && zone.label)
@@ -544,6 +550,62 @@ function MapDrawing({ ctx, map }: { ctx: SiteContext; map: WorldMap }) {
         <MapPinView key={pin.id} ctx={ctx} pin={pin} style={at(pin.x, pin.y)} />
       ))}
     </div>
+  );
+}
+
+/** The map's width the patterns are sized for in the site: a tile looks as in the app at this width. */
+const PATTERN_REFERENCE_WIDTH = 1000;
+
+/**
+ * The fill patterns of the zones (#625), in the map's image units: a tile
+ * of the app's size and the zone's scale, for a map shown about
+ * {@link PATTERN_REFERENCE_WIDTH} px wide.
+ */
+function ZonePatterns({ map, zones }: { map: WorldMap; zones: WorldMap["content"]["zones"] }) {
+  const unit = map.width / PATTERN_REFERENCE_WIDTH;
+  const patterns = new Map<string, { zone: (typeof zones)[number]; scale: number }>();
+  for (const zone of zones) {
+    if (zone.pattern === "solid") continue;
+    const scale = patternScaleOf(zone);
+    patterns.set(patternKey(zone.pattern, zone.fillColor, scale), { zone, scale });
+  }
+  if (patterns.size === 0) return null;
+  return (
+    <defs>
+      {[...patterns].map(([id, { zone, scale }]) => {
+        const color = typeColor(zone.fillColor);
+        return (
+          <pattern
+            key={id}
+            id={id}
+            patternUnits="userSpaceOnUse"
+            width={PATTERN_TILE}
+            height={PATTERN_TILE}
+            patternTransform={`scale(${Number((scale * unit).toFixed(4))})`}
+          >
+            {zone.pattern !== "solid" &&
+              patternShapes(zone.pattern).map((shape) =>
+                shape.tag === "path" ? (
+                  <path
+                    key={shape.d}
+                    d={shape.d}
+                    strokeWidth={shape.strokeWidth}
+                    style={{ stroke: color, fill: color }}
+                  />
+                ) : (
+                  <circle
+                    key="dot"
+                    cx={shape.cx}
+                    cy={shape.cy}
+                    r={shape.r}
+                    style={{ stroke: color, fill: color }}
+                  />
+                ),
+              )}
+          </pattern>
+        );
+      })}
+    </defs>
   );
 }
 

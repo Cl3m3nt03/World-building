@@ -427,6 +427,7 @@ test("a zone is selected, styled, linked to a card and its tool toggles tracing"
           fillColor: "red",
           opacity: 0.4,
           pattern: "solid",
+          patternScale: 1,
         },
       ],
     },

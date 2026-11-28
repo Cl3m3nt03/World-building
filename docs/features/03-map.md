@@ -39,7 +39,7 @@ On crée une map depuis l'espace World, comme les autres documents, en important
 - **Label** : texte, police, taille.
 - **Carte liée** : la région entière pointe vers une carte.
 - **Forme** : on déplace un sommet (la zone suit en direct), on en ajoute un en cliquant sur un bord, on en supprime un par clic droit.
-- **Apparence** : couleur, opacité et **motif de remplissage** (plein, hachures, points, croisillons).
+- **Apparence** : couleur, opacité et **motif de remplissage** (plein, hachures, points, croisillons), avec son **échelle**.
 - **Calque** d'appartenance.
 
 ## Calques
@@ -90,6 +90,8 @@ La map est **sauvegardée automatiquement** : chaque modification est persistée
 
 **Ajouté après les retours de test (#622)** : l'édition des sommets d'une zone sélectionnée est plus fluide. Un sommet se saisit dans un rayon de 10 px autour de son disque ; pendant le glissé, la zone et son label se redessinent à chaque image (directement sur la carte, sans recalculer la page), et le relâchement fait une seule étape d'annulation. Les petits points au milieu des bords disparaissent : au survol d'un bord (à 6 px près), le curseur « + » (`copy`) et un sommet fantôme montrent où le clic ajoutera un sommet, qu'on peut glisser aussitôt sans relâcher (ajout et déplacement font une seule étape). Un sommet survolé ou glissé s'entoure d'un léger halo (couleur `--primary`, les deux thèmes), avec le curseur « main ». `Échap` pendant un glissé remet la forme comme avant. Un pin ou un texte posé sur un bord garde ses clics ; les sommets passent au-dessus. Les outils Zone et Texte, en attente d'un clic, gardent la main.
 
+**Ajouté après les retours de test (#625)** : quand le motif n'est pas « Plein », le panneau de la zone montre un curseur « Échelle du motif » de 50 % à 400 % (pas de 10 %, 100 % par défaut, l'aspect d'avant) ; glisser le curseur fait une seule étape d'annulation. L'échelle est enregistrée avec la zone (colonne `pattern_scale`, migration 0027, 1 pour les zones existantes, bornée de 0,5 à 4 côté Rust). Elle s'applique sur la carte (éditeur, bloc d'une fiche, wiki de l'app), où la tuile garde sa taille à l'écran quel que soit le zoom, et dans le **site exporté**, qui dessine désormais les motifs (il remplissait tout en plein) : la tuile y est calculée pour une carte affichée sur environ 1 000 px de large.
+
 **Réalisé en M4 (4.3)** : une image de fond de plus de 8 000 px de côté est découpée par le Rust en tuiles JPEG de 256 px (pyramide de niveaux, de la taille réelle jusqu'à une seule tuile), dans `tiles/<map>/` du dossier du monde, à la création de la map et à chaque changement de fond (la création ou le changement attend la fin du découpage ; si l'attente dure, une fenêtre « Préparation de la carte… » le signale). La map charge alors seulement les tuiles visibles, à la résolution du zoom. Les tuiles d'une map supprimée pour de bon sont retirées à la réouverture du monde.
 
 ## Modèle de données (indicatif)
@@ -97,7 +99,7 @@ La map est **sauvegardée automatiquement** : chaque modification est persistée
 - `maps` : document_id, background_asset_id, width, height, tiles_path
 - `map_layers` : id, map_id, name, visible, sort_order
 - `map_pins` : id, map_id, layer_id, card_id (nullable), x, y, icon, color, label, size
-- `map_zones` : id, map_id, layer_id, points (JSON), label, label_style (JSON), card_id, fill_color, opacity, pattern
+- `map_zones` : id, map_id, layer_id, points (JSON), label, label_style (JSON), card_id, fill_color, opacity, pattern, pattern_scale
 - `map_texts` : id, map_id, layer_id, x, y, text, style (JSON : font, size, spacing, arc, scale_with_zoom)
 
 ## Critères d'acceptation

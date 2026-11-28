@@ -1,4 +1,5 @@
 import type { MapContent, MapZone, ZonePattern } from "@/lib/bindings";
+import { PATTERN_SCALE } from "./patterns";
 import { clamp01 } from "./pins";
 
 /**
@@ -24,6 +25,7 @@ export function newZone(layerId: string, points: Point[], label = ""): MapZone {
     fillColor: "blue",
     opacity: 0.35,
     pattern: "solid",
+    patternScale: PATTERN_SCALE.default,
   };
 }
 
