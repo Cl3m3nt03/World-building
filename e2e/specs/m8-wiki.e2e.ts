@@ -192,6 +192,30 @@ describe("M8: the wiki", () => {
     expect(await invoke<string>("get_card_content", { id: cards.Alvar })).toContain("Dit en hâte.");
   });
 
+  it("reframes a card's image from the keyboard and keeps it (#637)", async () => {
+    // Alvar's 2×2 image fills a 3:4 frame: it overflows across.
+    await openPage("Alvar");
+    await $("button=Ajuster le cadrage").click();
+    const layer = await $("aria/Partie visible de l'image");
+    await layer.waitForDisplayed();
+    await browser.keys("ArrowLeft");
+    await browser.keys("ArrowLeft");
+    await browser.keys("Enter");
+    await layer.waitForExist({ reverse: true });
+    await browser.waitUntil(
+      async () =>
+        (await invoke<{ imageFocus: { x: number; y: number } }>("get_card", { id: cards.Alvar }))
+          .imageFocus.x === 40,
+      { timeoutMsg: "the chosen part of the image was not saved" },
+    );
+    const position = await browser.execute(
+      () =>
+        document.querySelector<HTMLImageElement>('article[aria-label="Alvar"] button img')?.style
+          .objectPosition,
+    );
+    expect(position).toBe("40% 50%");
+  });
+
   it("keeps the wiki's theme after a relaunch, without changing the app's", async () => {
     const appTheme = await browser.execute(() => document.documentElement.dataset.theme);
     await wikiTab().click();

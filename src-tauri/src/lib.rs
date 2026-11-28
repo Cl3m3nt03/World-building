@@ -63,6 +63,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::cards::get_card,
         commands::cards::set_card_type,
         commands::cards::set_card_image,
+        commands::cards::set_card_image_focus,
         commands::cards::set_card_aliases,
         commands::cards::get_card_content,
         commands::cards::set_card_content,
@@ -109,6 +110,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::quill::create_chapter,
         commands::quill::rename_chapter,
         commands::quill::set_chapter_header,
+        commands::quill::set_chapter_header_focus,
         commands::quill::move_chapter,
         commands::quill::delete_chapter,
         commands::quill::get_draft,
@@ -191,6 +193,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::world::set_world_storage_limit,
         closing::finish_close,
         commands::world::set_world_main_image,
+        commands::world::set_world_main_image_focus,
     ])
 }
 

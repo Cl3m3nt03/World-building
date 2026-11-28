@@ -22,7 +22,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { AssetImage } from "@/features/media";
+import { AssetImage, objectPosition } from "@/features/media";
 import type { WikiPage } from "@/lib/bindings";
 import { fold } from "@/lib/text";
 import { cn } from "@/lib/utils";
@@ -113,6 +113,7 @@ function TileContent({ page }: { page: WikiPage }) {
           alt=""
           draggable={false}
           className="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none"
+          style={{ objectPosition: objectPosition(page.imageFocus) }}
         />
       ) : (
         <span className="absolute inset-0 flex items-center justify-center pb-8">

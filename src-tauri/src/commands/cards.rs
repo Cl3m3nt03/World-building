@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 use tauri::State;
 
 use crate::domain::cards::{self, Card, TypeCount};
+use crate::domain::focus::ImageFocus;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -65,6 +66,17 @@ pub async fn set_card_image(
         asset_id.as_deref(),
     )
     .await
+}
+
+/// Sets the part of the card's image that shows where it is cropped (ADR 0019).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_card_image_focus(
+    state: State<'_, AppState>,
+    id: String,
+    focus: ImageFocus,
+) -> AppResult<Card> {
+    cards::set_image_focus(&pool(&state, "set_card_image_focus").await?, &id, focus).await
 }
 
 /// The card's content blocks, as JSON.

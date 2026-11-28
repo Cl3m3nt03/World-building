@@ -29,6 +29,7 @@ const WORLD = {
   tones: [],
   description: "",
   mainImage: null,
+  mainImageFocus: { x: 50, y: 50 },
   theme: { kind: "default" },
   preferences: { entityDetection: true, autoMentionLinks: true, animateNewLinks: true },
   calendar: {

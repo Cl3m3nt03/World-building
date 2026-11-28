@@ -23,6 +23,7 @@ const WORLD: WorldInfo = {
   tones: [],
   description: "",
   mainImage: null,
+  mainImageFocus: { x: 50, y: 50 },
   theme: { kind: "default" },
   preferences: { entityDetection: true, autoMentionLinks: true, animateNewLinks: true },
   calendar: { eras: [], months: Array.from({ length: 12 }, () => ({ name: "", days: 30 })) },
@@ -49,7 +50,15 @@ const SETTINGS: AppSettings = {
 };
 
 function page(id: string, image: string | null = null, aliases: string[] = []): WikiPage {
-  return { id, kind: "card", title: id, typeId: null, imageAssetId: image, aliases };
+  return {
+    id,
+    kind: "card",
+    title: id,
+    typeId: null,
+    imageFocus: { x: 50, y: 50 },
+    imageAssetId: image,
+    aliases,
+  };
 }
 
 let wiki: WikiSettings;

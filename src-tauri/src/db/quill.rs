@@ -33,6 +33,8 @@ pub struct ChapterRow {
     pub sort_order: i64,
     pub current_draft_id: Option<String>,
     pub header_asset_id: Option<String>,
+    pub header_focus_x: i64,
+    pub header_focus_y: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -156,14 +158,17 @@ pub async fn delete_story(ex: impl SqliteExecutor<'_>, id: &str) -> AppResult<bo
 pub async fn insert_chapter(ex: impl SqliteExecutor<'_>, row: &ChapterRow) -> AppResult<()> {
     sqlx::query!(
         "INSERT INTO chapters (id, story_id, title, sort_order, current_draft_id,
-                               header_asset_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                               header_asset_id, header_focus_x, header_focus_y,
+                               created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         row.id,
         row.story_id,
         row.title,
         row.sort_order,
         row.current_draft_id,
         row.header_asset_id,
+        row.header_focus_x,
+        row.header_focus_y,
         row.created_at,
         row.updated_at
     )
@@ -176,7 +181,7 @@ pub async fn chapters(ex: impl SqliteExecutor<'_>, story_id: &str) -> AppResult<
     Ok(sqlx::query_as!(
         ChapterRow,
         r#"SELECT id AS "id!", story_id, title, sort_order, current_draft_id, header_asset_id,
-                  created_at, updated_at
+                  header_focus_x, header_focus_y, created_at, updated_at
            FROM chapters WHERE story_id = ? ORDER BY sort_order, created_at"#,
         story_id
     )
@@ -188,7 +193,7 @@ pub async fn chapter(ex: impl SqliteExecutor<'_>, id: &str) -> AppResult<Option<
     Ok(sqlx::query_as!(
         ChapterRow,
         r#"SELECT id AS "id!", story_id, title, sort_order, current_draft_id, header_asset_id,
-                  created_at, updated_at
+                  header_focus_x, header_focus_y, created_at, updated_at
            FROM chapters WHERE id = ?"#,
         id
     )
@@ -226,9 +231,33 @@ pub async fn set_header(
     asset_id: Option<&str>,
     now: &str,
 ) -> AppResult<bool> {
+    // Another image starts from the centre; the same one keeps its focus.
     let done = sqlx::query!(
-        "UPDATE chapters SET header_asset_id = ?, updated_at = ? WHERE id = ?",
+        "UPDATE chapters
+         SET header_focus_x = CASE WHEN header_asset_id IS ?1 THEN header_focus_x ELSE 50 END,
+             header_focus_y = CASE WHEN header_asset_id IS ?1 THEN header_focus_y ELSE 50 END,
+             header_asset_id = ?1, updated_at = ?2
+         WHERE id = ?3",
         asset_id,
+        now,
+        id
+    )
+    .execute(ex)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+pub async fn set_header_focus(
+    ex: impl SqliteExecutor<'_>,
+    id: &str,
+    x: i64,
+    y: i64,
+    now: &str,
+) -> AppResult<bool> {
+    let done = sqlx::query!(
+        "UPDATE chapters SET header_focus_x = ?, header_focus_y = ?, updated_at = ? WHERE id = ?",
+        x,
+        y,
         now,
         id
     )

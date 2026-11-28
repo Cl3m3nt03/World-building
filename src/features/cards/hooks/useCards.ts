@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useToasts } from "@/app/stores/toasts";
 import { propertyKeys } from "@/features/properties";
-import { type Card, commands } from "@/lib/bindings";
+import { type Card, commands, type ImageFocus } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 import { cardKeys, documentKeys } from "./keys";
 
@@ -63,6 +63,15 @@ export function useSetCardImage(id: string) {
   const saved = useCardSaved();
   return useMutation({
     mutationFn: (assetId: string | null) => unwrap(commands.setCardImage(id, assetId)),
+    onSuccess: saved,
+  });
+}
+
+/** The part of the card's image that shows where it is cropped (ADR 0019). */
+export function useSetCardImageFocus(id: string) {
+  const saved = useCardSaved();
+  return useMutation({
+    mutationFn: (focus: ImageFocus) => unwrap(commands.setCardImageFocus(id, focus)),
     onSuccess: saved,
   });
 }

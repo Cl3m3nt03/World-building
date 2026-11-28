@@ -5,6 +5,7 @@ import { appKeys } from "@/features/settings";
 import {
   commands,
   type Genre,
+  type ImageFocus,
   type Tone,
   type WorldCalendar,
   type WorldInfo,
@@ -164,6 +165,15 @@ export function useSetWorldMainImage() {
       thumbnailsChanged();
       onWorldUpdated(queryClient, world);
     },
+  });
+}
+
+/** The part of the main image that shows on the Home's cover (ADR 0019). */
+export function useSetWorldMainImageFocus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (focus: ImageFocus) => unwrap(commands.setWorldMainImageFocus(focus)),
+    onSuccess: (world) => onWorldUpdated(queryClient, world),
   });
 }
 

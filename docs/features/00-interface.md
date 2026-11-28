@@ -197,6 +197,16 @@ C'est une fenêtre commune à tous les endroits où l'on choisit une image (imag
 
 Deux onglets (M3, 3.13) : **Ce monde** (la médiathèque du monde, par défaut) et **Bibliothèque Atlasaga** (les images partagées entre les mondes). Choisir une image de la bibliothèque la **copie dans le monde** (sans doublon si elle y est déjà), puis le monde l'utilise comme ses autres médias. Le sélecteur peut aussi servir à choisir **plusieurs images** (galerie d'un bloc image, 3.10) : on coche au clic ou avec Espace, puis « Ajouter N images ».
 
+### Cadrage des images (#637, retour de test de #587, ADR 0019)
+
+Une image qui remplit un cadre d'une autre forme est recadrée. Par défaut, c'est son centre qui se voit. Quatre images proposent de choisir la partie visible : la **couverture de la Home** (l'image principale du monde), la **bannière du wiki**, l'**image d'une fiche** et l'**en-tête d'un chapitre** de Quill.
+
+- Le bouton **« Ajuster le cadrage »** (à côté de « Changer la couverture » sur la Home, en haut à droite de la bannière du wiki et de l'en-tête au survol ou au focus, sous l'image d'une fiche) ouvre le mode de cadrage sur l'image : un liseré d'accent, « Faites glisser l'image » en haut, « Annuler » et « Terminé » en bas.
+- On **fait glisser l'image** : elle suit le pointeur (une fois par image au plus), seulement dans le sens où elle déborde de son cadre. Au **clavier**, le cadre a le focus : les flèches déplacent la partie visible de 5 % (Maj : 20 %), Entrée garde, Échap annule (sans fermer la fenêtre ni la page autour). Le lecteur d'écran entend « Partie visible de l’image, application », la consigne du clavier, puis la position à chaque pas (« Horizontal 40 %, vertical 25 % »).
+- **Terminé** enregistre une seule fois (rien si rien n'a bougé) ; **Annuler** remet le cadrage enregistré. Le focus revient au bouton. Sur la Home, le papier qui monte du bas et le texte s'effacent le temps du cadrage, pour voir toute l'image.
+- Le cadrage est un **point focal** (`object-position`, en pourcentage), gardé avec l'image : dans `world.json` pour la couverture (`mainImageFocus`, absent au centre), dans la base pour les trois autres (migration 0028). Changer d'image remet le centre ; reprendre la même image garde le cadrage. Les données existantes s'ouvrent centrées.
+- Il vaut partout où l'image est recadrée : la fiche dans World et dans le wiki, ses vignettes du canvas et des arbres, les tuiles et le diaporama de l'accueil du wiki, la lecture de Quill (en-tête en 3:1), et l'**export du wiki** (bannière, diaporama, tuiles). Les miniatures de la liste des mondes et les exports du livre (PDF, DOCX, ePub) gardent leur cadrage d'avant.
+
 ## Radio
 
 C'est un lecteur d'ambiance qui accompagne le travail. *Adaptation locale* : au lieu d'une bibliothèque en ligne, la radio lit les **pistes audio importées** par l'utilisateur, avec lecture/pause, piste suivante, volume et lecture en boucle ou aléatoire. La musique continue quand on change d'onglet.

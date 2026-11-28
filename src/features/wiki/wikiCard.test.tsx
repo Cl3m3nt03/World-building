@@ -25,6 +25,7 @@ const WORLD: WorldInfo = {
   tones: [],
   description: "",
   mainImage: null,
+  mainImageFocus: { x: 50, y: 50 },
   theme: { kind: "default" },
   preferences: { entityDetection: false, autoMentionLinks: false, animateNewLinks: false },
   calendar: { eras: [], months: Array.from({ length: 12 }, () => ({ name: "", days: 30 })) },
@@ -70,6 +71,7 @@ function card(id: string, title: string): Card {
     title,
     typeId: "character",
     imageAssetId: null,
+    imageFocus: { x: 50, y: 50 },
     aliases: [],
     createdAt: "2026-09-27T10:00:00Z",
     updatedAt: "2026-09-27T10:00:00Z",
@@ -86,6 +88,7 @@ function page(c: Card): WikiPage {
     title: c.title,
     typeId: c.typeId,
     imageAssetId: null,
+    imageFocus: { x: 50, y: 50 },
     aliases: [],
   };
 }

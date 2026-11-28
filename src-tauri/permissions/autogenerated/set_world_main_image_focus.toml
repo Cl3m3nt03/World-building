@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-world-main-image-focus"
+description = "Enables the set_world_main_image_focus command without any pre-configured scope."
+commands.allow = ["set_world_main_image_focus"]
+
+[[permission]]
+identifier = "deny-set-world-main-image-focus"
+description = "Denies the set_world_main_image_focus command without any pre-configured scope."
+commands.deny = ["set_world_main_image_focus"]

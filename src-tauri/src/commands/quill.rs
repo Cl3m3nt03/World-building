@@ -4,6 +4,7 @@ use sqlx::SqlitePool;
 use tauri::State;
 
 use crate::domain::book::{self, ExportChapter, ExportFormat};
+use crate::domain::focus::ImageFocus;
 use crate::domain::quill::{
     self, AudioCue, Chapter, CueKind, CuePatch, Draft, DraftInfo, NewStory, Note, ReaderSettings,
     Story, StoryNote, StoryOutline, StoryPatch,
@@ -99,6 +100,18 @@ pub async fn set_chapter_header(
         asset_id.as_deref(),
     )
     .await
+}
+
+/// Sets the part of the chapter's header image that shows (ADR 0019).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_chapter_header_focus(
+    state: State<'_, AppState>,
+    id: String,
+    focus: ImageFocus,
+) -> AppResult<Chapter> {
+    quill::set_chapter_header_focus(&pool(&state, "set_chapter_header_focus").await?, &id, focus)
+        .await
 }
 
 #[tauri::command]

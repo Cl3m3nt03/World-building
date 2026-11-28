@@ -3,7 +3,7 @@ import { Plus, UserRound } from "lucide-react";
 import { Fragment, memo } from "react";
 import { useTranslation } from "react-i18next";
 import { typeColor, typeIcon } from "@/features/card-types";
-import { AssetImage } from "@/features/media";
+import { AssetImage, objectPosition } from "@/features/media";
 import type { Card, CardType } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import { NODE_HEIGHT, NODE_WIDTH } from "../content";
@@ -72,7 +72,12 @@ export const PersonNode = memo(function PersonNode({
         )}
       >
         {card?.imageAssetId ? (
-          <AssetImage assetId={card.imageAssetId} alt="" className="size-full object-cover" />
+          <AssetImage
+            assetId={card.imageAssetId}
+            alt=""
+            className="size-full object-cover"
+            style={{ objectPosition: objectPosition(card.imageFocus) }}
+          />
         ) : (
           <Icon
             aria-hidden

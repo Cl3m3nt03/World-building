@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE cards\n         SET image_focus_x = CASE WHEN image_asset_id IS ?1 THEN image_focus_x ELSE 50 END,\n             image_focus_y = CASE WHEN image_asset_id IS ?1 THEN image_focus_y ELSE 50 END,\n             image_asset_id = ?1\n         WHERE document_id = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7444342f02b2bb89dc99d18d70a4a5da9ac96e8df1ae22813548391cee93ca83"
+}

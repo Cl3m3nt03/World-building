@@ -75,6 +75,7 @@ async fn settings_read_back_the_same_and_bad_ones_are_refused() {
         title: "Les Terres du Milieu".into(),
         description: "Un monde de légendes.".into(),
         banner_asset_id: Some("abc.png".into()),
+        banner_focus: ImageFocus { x: 20, y: 85 },
         featured: vec!["a".into(), "b".into()],
         theme: WikiTheme {
             preset: "night".into(),
@@ -101,6 +102,7 @@ async fn settings_read_back_the_same_and_bad_ones_are_refused() {
         bad(|s| s.theme.palette = Some(palette("red"))),
         bad(|s| s.theme.preset = "../x".into()),
         bad(|s| s.theme.saved_palettes[0].name = "  ".into()),
+        bad(|s| s.banner_focus = ImageFocus { x: 101, y: 0 }),
     ] {
         assert!(save_settings(&world.pool, &wrong).await.is_err());
     }

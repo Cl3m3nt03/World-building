@@ -12,6 +12,7 @@ use crate::db::documents as document_queries;
 use crate::db::links as link_queries;
 use crate::db::properties as property_queries;
 use crate::domain::documents::{self, DocumentKind, now};
+use crate::domain::focus::ImageFocus;
 use crate::domain::links::{self, LinkKind};
 use crate::domain::{card_types, content, tree};
 use crate::error::{AppError, AppResult};
@@ -32,6 +33,8 @@ pub struct Card {
     pub type_id: Option<String>,
     /// Asset id of the card's image.
     pub image_asset_id: Option<String>,
+    /// The part of the image that shows where it is cropped (ADR 0019).
+    pub image_focus: ImageFocus,
     /// Other names, used by search and mentions.
     pub aliases: Vec<String>,
     /// RFC 3339 dates.
@@ -49,6 +52,7 @@ impl From<CardRow> for Card {
             title: row.title,
             type_id: row.type_id,
             image_asset_id: row.image_asset_id,
+            image_focus: ImageFocus::from_columns(row.image_focus_x, row.image_focus_y),
             created_at: row.created_at,
             updated_at: row.updated_at,
             trashed_at: row.trashed_at,
@@ -133,6 +137,17 @@ pub async fn set_image(pool: &SqlitePool, id: &str, asset_id: Option<&str>) -> A
     }
     let mut tx = db::begin_write(pool).await?;
     queries::set_image(&mut tx, id, asset_id).await?;
+    document_queries::touch(&mut tx, id, &now()).await?;
+    tx.commit().await?;
+    get(pool, id).await
+}
+
+/// Sets the part of the card's image that shows where it is cropped.
+pub async fn set_image_focus(pool: &SqlitePool, id: &str, focus: ImageFocus) -> AppResult<Card> {
+    let focus = focus.checked()?;
+    get(pool, id).await?;
+    let mut tx = db::begin_write(pool).await?;
+    queries::set_image_focus(&mut tx, id, i64::from(focus.x), i64::from(focus.y)).await?;
     document_queries::touch(&mut tx, id, &now()).await?;
     tx.commit().await?;
     get(pool, id).await

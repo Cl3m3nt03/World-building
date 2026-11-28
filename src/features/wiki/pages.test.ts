@@ -18,7 +18,15 @@ import {
 } from "./theme";
 
 function page(id: string, aliases: string[] = []): WikiPage {
-  return { id, kind: "card", title: id, typeId: null, imageAssetId: null, aliases };
+  return {
+    id,
+    kind: "card",
+    title: id,
+    typeId: null,
+    imageFocus: { x: 50, y: 50 },
+    imageAssetId: null,
+    aliases,
+  };
 }
 
 const PAGES = [page("Aragorn", ["Grands-Pas"]), page("Arwen"), page("Éowyn"), page("Minas Tirith")];

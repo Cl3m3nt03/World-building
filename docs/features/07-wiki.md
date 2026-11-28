@@ -21,7 +21,7 @@ Le wiki n'est pas un site hébergé. Il prend deux formes :
 
 ## Page d'accueil
 
-- Un **titre**, une **description** complète et une **bannière** (image de la médiathèque).
+- Un **titre**, une **description** complète et une **bannière** (image de la médiathèque), dont on choisit la partie visible (« Ajuster le cadrage », #637, voir `00-interface.md`) ; l'export garde ce cadrage, comme celui des images des fiches dans le diaporama et les tuiles.
 - Une **recherche** parmi les pages du wiki.
 - Une **grille** de cartes mises en avant, qu'on choisit et réordonne à volonté.
 

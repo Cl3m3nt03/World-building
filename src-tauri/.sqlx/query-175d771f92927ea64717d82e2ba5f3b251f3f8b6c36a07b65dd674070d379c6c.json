@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO chapters (id, story_id, title, sort_order, current_draft_id,\n                               header_asset_id, header_focus_x, header_focus_y,\n                               created_at, updated_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "175d771f92927ea64717d82e2ba5f3b251f3f8b6c36a07b65dd674070d379c6c"
+}

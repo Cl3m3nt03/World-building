@@ -1,11 +1,18 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { BookOpen, ImagePlus, X } from "lucide-react";
+import { BookOpen, ImagePlus, Move, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
-import { AssetImage, ImagePickerDialog } from "@/features/media";
+import {
+  AssetImage,
+  CENTRE,
+  ImagePickerDialog,
+  objectPosition,
+  RepositionLayer,
+  useReposition,
+} from "@/features/media";
 import { useCurrentWorld } from "@/features/world";
-import type { WikiSettings } from "@/lib/bindings";
+import type { ImageFocus, WikiSettings } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import { useSaveWikiSettings, useWikiPages, useWikiSettings } from "../hooks/useWiki";
 import { featuredPages } from "../pages";
@@ -54,7 +61,16 @@ export function WikiHome() {
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto pr-1">
         <Banner
           assetId={current.bannerAssetId}
-          onChange={(bannerAssetId) => update({ bannerAssetId })}
+          focus={current.bannerFocus ?? CENTRE}
+          // Another image starts from the centre (as Rust does for the others).
+          onChange={(bannerAssetId) =>
+            update(
+              bannerAssetId === current.bannerAssetId
+                ? { bannerAssetId }
+                : { bannerAssetId, bannerFocus: CENTRE },
+            )
+          }
+          onFocus={(bannerFocus) => update({ bannerFocus })}
         />
         {save.error && <AppErrorMessage error={save.error} />}
         <div className="flex flex-col gap-2">
@@ -93,34 +109,50 @@ export function WikiHome() {
   );
 }
 
-/** The banner, chosen in the media library. */
+/** The banner, chosen in the media library, and the part of it that shows. */
 function Banner({
   assetId,
+  focus,
   onChange,
+  onFocus,
 }: {
   assetId: string | null;
+  focus: ImageFocus;
   onChange: (assetId: string | null) => void;
+  onFocus: (focus: ImageFocus) => void;
 }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
+  const reposition = useReposition(focus, onFocus);
+  const image = useRef<HTMLImageElement>(null);
   return (
     <div className="group relative aspect-[4/1] shrink-0 overflow-hidden rounded-lg bg-wiki-surface">
       {assetId ? (
         <AssetImage
+          ref={image}
           assetId={assetId}
           alt={t("wiki.home.banner")}
           className="size-full object-cover"
+          style={{ objectPosition: objectPosition(reposition.shown) }}
         />
       ) : (
         <div className="flex size-full items-center justify-center border border-dashed border-wiki-text/20 rounded-lg" />
       )}
+      <RepositionLayer state={reposition} image={image} className="rounded-lg" />
       <div
         className={cn(
           "absolute top-2 right-2 flex gap-1.5 transition",
           // Shown on hover or focus once there is a banner; always without one.
           assetId && "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
+          reposition.editing && "hidden",
         )}
       >
+        {assetId && (
+          <button type="button" className={WIKI_BUTTON} onClick={reposition.start}>
+            <Move aria-hidden />
+            {t("media.reposition.start")}
+          </button>
+        )}
         <button type="button" className={WIKI_BUTTON} onClick={() => setPicking(true)}>
           <ImagePlus aria-hidden />
           {t(assetId ? "wiki.home.changeBanner" : "wiki.home.addBanner")}

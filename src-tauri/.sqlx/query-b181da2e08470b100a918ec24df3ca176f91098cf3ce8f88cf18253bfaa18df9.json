@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE wiki_settings SET title = ?, description = ?, banner_asset_id = ?,\n                banner_focus_x = ?, banner_focus_y = ?, featured = ?, theme = ? WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "b181da2e08470b100a918ec24df3ca176f91098cf3ce8f88cf18253bfaa18df9"
+}

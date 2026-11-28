@@ -209,6 +209,37 @@ async fn chapters_are_added_moved_renamed_and_deleted() {
         .unwrap();
     assert_eq!(chapter.header_asset_id.as_deref(), Some(header.as_str()));
 
+    // Its focal point (ADR 0019) is kept with the same image, reset with another.
+    use crate::domain::focus::{CENTRE, ImageFocus};
+    assert_eq!(chapter.header_focus, CENTRE);
+    let low = ImageFocus { x: 50, y: 90 };
+    let focused = set_chapter_header_focus(&world.pool, &one, low)
+        .await
+        .unwrap();
+    assert_eq!(focused.header_focus, low);
+    assert!(
+        set_chapter_header_focus(&world.pool, &one, ImageFocus { x: 200, y: 0 })
+            .await
+            .is_err()
+    );
+    assert!(
+        set_chapter_header_focus(&world.pool, "missing", low)
+            .await
+            .is_err()
+    );
+    let same = set_chapter_header(&world.pool, &one, Some(&header))
+        .await
+        .unwrap();
+    assert_eq!(same.header_focus, low);
+    let other = format!("{}.png", "b".repeat(64));
+    let changed = set_chapter_header(&world.pool, &one, Some(&other))
+        .await
+        .unwrap();
+    assert_eq!(changed.header_focus, CENTRE);
+    let chapter = set_chapter_header(&world.pool, &one, Some(&header))
+        .await
+        .unwrap();
+
     save_draft(
         &world.pool,
         &chapter.current_draft_id,

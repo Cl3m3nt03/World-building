@@ -18,6 +18,7 @@ const WORLD: WorldInfo = {
   tones: [],
   description: "",
   mainImage: null,
+  mainImageFocus: { x: 50, y: 50 },
   theme: { kind: "default" },
   preferences: { entityDetection: true, autoMentionLinks: true, animateNewLinks: true },
   calendar: { eras: [], months: Array.from({ length: 12 }, () => ({ name: "", days: 30 })) },
@@ -65,6 +66,7 @@ function outline(of: Story): StoryOutline {
         title: "Chapitre 1",
         currentDraftId: "d1",
         headerAssetId: null,
+        headerFocus: { x: 50, y: 50 },
         wordCount: 0,
         drafts: [
           { id: "d1", name: "Brouillon 1", wordCount: 0, updatedAt: "" },

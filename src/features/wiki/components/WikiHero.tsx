@@ -2,7 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { BookOpen, Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AssetImage } from "@/features/media";
+import { AssetImage, objectPosition } from "@/features/media";
 import type { WikiPage } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import { pageRoute } from "../links";
@@ -71,6 +71,7 @@ export function WikiHero({ pages }: { pages: WikiPage[] }) {
             "absolute inset-0 size-full object-cover transition-opacity duration-700 motion-reduce:transition-none",
             page.id === current.id ? "opacity-100" : "opacity-0",
           )}
+          style={{ objectPosition: objectPosition(page.imageFocus) }}
         />
       ))}
       <div

@@ -8,6 +8,8 @@ pub struct SettingsRow {
     pub title: String,
     pub description: String,
     pub banner_asset_id: Option<String>,
+    pub banner_focus_x: i64,
+    pub banner_focus_y: i64,
     pub featured: String,
     pub theme: String,
 }
@@ -19,13 +21,16 @@ pub struct PageRow {
     pub title: String,
     pub type_id: Option<String>,
     pub image_asset_id: Option<String>,
+    pub image_focus_x: Option<i64>,
+    pub image_focus_y: Option<i64>,
     pub aliases: Option<String>,
 }
 
 pub async fn settings(pool: &SqlitePool) -> AppResult<SettingsRow> {
     Ok(sqlx::query_as!(
         SettingsRow,
-        "SELECT title, description, banner_asset_id, featured, theme FROM wiki_settings WHERE id = 1"
+        "SELECT title, description, banner_asset_id, banner_focus_x, banner_focus_y, featured, theme
+         FROM wiki_settings WHERE id = 1"
     )
     .fetch_one(pool)
     .await?)
@@ -33,11 +38,13 @@ pub async fn settings(pool: &SqlitePool) -> AppResult<SettingsRow> {
 
 pub async fn save_settings(pool: &SqlitePool, row: &SettingsRow) -> AppResult<()> {
     sqlx::query!(
-        "UPDATE wiki_settings SET title = ?, description = ?, banner_asset_id = ?, featured = ?,
-                theme = ? WHERE id = 1",
+        "UPDATE wiki_settings SET title = ?, description = ?, banner_asset_id = ?,
+                banner_focus_x = ?, banner_focus_y = ?, featured = ?, theme = ? WHERE id = 1",
         row.title,
         row.description,
         row.banner_asset_id,
+        row.banner_focus_x,
+        row.banner_focus_y,
         row.featured,
         row.theme
     )
@@ -64,7 +71,7 @@ pub async fn pages(pool: &SqlitePool) -> AppResult<Vec<PageRow>> {
     Ok(sqlx::query_as!(
         PageRow,
         r#"SELECT d.id AS "id!", d.kind AS "kind!", d.title AS "title!", c.type_id,
-                  c.image_asset_id, c.aliases
+                  c.image_asset_id, c.image_focus_x, c.image_focus_y, c.aliases
            FROM documents d LEFT JOIN cards c ON c.document_id = d.id
            WHERE d.wiki_visible = 1 AND d.trashed_at IS NULL
              AND d.kind IN ('card', 'map', 'timeline')

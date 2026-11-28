@@ -17,6 +17,7 @@ const WORLD: WorldInfo = {
   tones: [],
   description: "",
   mainImage: null,
+  mainImageFocus: { x: 50, y: 50 },
   theme: { kind: "default" },
   preferences: {
     entityDetection: true,
@@ -54,6 +55,7 @@ const CARD: Card = {
   title: "Aragorn",
   typeId: null,
   imageAssetId: null,
+  imageFocus: { x: 50, y: 50 },
   aliases: [],
   createdAt: "2026-09-29T10:00:00Z",
   updatedAt: "2026-09-29T10:00:00Z",

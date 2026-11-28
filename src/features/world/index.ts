@@ -14,6 +14,7 @@ export {
   usePreviewWorldTheme,
   useSetWorldCalendar,
   useSetWorldMainImage,
+  useSetWorldMainImageFocus,
   useSetWorldPreferences,
   useSetWorldTheme,
   useUpdateWorld,
