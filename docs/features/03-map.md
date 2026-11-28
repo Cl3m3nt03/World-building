@@ -38,7 +38,7 @@ On crée une map depuis l'espace World, comme les autres documents, en important
 
 - **Label** : texte, police, taille.
 - **Carte liée** : la région entière pointe vers une carte.
-- **Forme** : on déplace un sommet, on en ajoute un en cliquant sur un bord, on en supprime un par clic droit.
+- **Forme** : on déplace un sommet (la zone suit en direct), on en ajoute un en cliquant sur un bord, on en supprime un par clic droit.
 - **Apparence** : couleur, opacité et **motif de remplissage** (plein, hachures, points, croisillons).
 - **Calque** d'appartenance.
 
@@ -85,6 +85,8 @@ La map est **sauvegardée automatiquement** : chaque modification est persistée
 **Réalisé en M4 (4.10)** : le bloc **Map** d'une carte (menu des blocs ou « / ») choisit une map du monde, puis l'affiche en lecture : ses pins, zones et textes (calques visibles), déplacement en la glissant, zoom avec `+` / `-` (la molette fait défiler la carte), « Ouvrir la carte » et « Changer ». Sans map dans le monde, le bloc dit comment en créer une.
 
 **Ajouté à la recette M4 (#203)** : « Dupliquer » dans le menu d'une map de la sidebar, comme pour une carte : la copie (« … (copie) ») garde le fond, les calques, les pins, les zones et les textes, et se place juste après.
+
+**Ajouté après les retours de test (#622)** : l'édition des sommets d'une zone sélectionnée est plus fluide. Un sommet se saisit dans un rayon de 10 px autour de son disque ; pendant le glissé, la zone et son label se redessinent à chaque image (directement sur la carte, sans recalculer la page), et le relâchement fait une seule étape d'annulation. Les petits points au milieu des bords disparaissent : au survol d'un bord (à 6 px près), le curseur « + » (`copy`) et un sommet fantôme montrent où le clic ajoutera un sommet, qu'on peut glisser aussitôt sans relâcher (ajout et déplacement font une seule étape). Un sommet survolé ou glissé s'entoure d'un léger halo (couleur `--primary`, les deux thèmes), avec le curseur « main ». `Échap` pendant un glissé remet la forme comme avant. Un pin ou un texte posé sur un bord garde ses clics ; les sommets passent au-dessus. Les outils Zone et Texte, en attente d'un clic, gardent la main.
 
 **Réalisé en M4 (4.3)** : une image de fond de plus de 8 000 px de côté est découpée par le Rust en tuiles JPEG de 256 px (pyramide de niveaux, de la taille réelle jusqu'à une seule tuile), dans `tiles/<map>/` du dossier du monde, à la création de la map et à chaque changement de fond (la création ou le changement attend la fin du découpage ; si l'attente dure, une fenêtre « Préparation de la carte… » le signale). La map charge alors seulement les tuiles visibles, à la résolution du zoom. Les tuiles d'une map supprimée pour de bon sont retirées à la réouverture du monde.
 

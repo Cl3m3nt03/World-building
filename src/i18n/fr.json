@@ -1296,7 +1296,7 @@
   "maps.zones.pattern.dots": "Points",
   "maps.zones.pattern.cross": "Croisillons",
   "maps.zones.delete": "Supprimer la zone",
-  "maps.zones.editHint": "Sur la carte : glisser un sommet le déplace, un clic sur le milieu d'un bord en ajoute un, un clic droit sur un sommet le retire (3 au minimum).",
+  "maps.zones.editHint": "Sur la carte : glisser un sommet le déplace, un clic sur un bord y ajoute un sommet (« + » au survol), un clic droit sur un sommet le retire (3 au minimum).",
   "maps.zones.ariaLabel": "Zone {{name}}",
   "maps.fonts.serif": "Avec empattements",
   "maps.fonts.sans": "Sans empattements",

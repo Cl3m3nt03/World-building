@@ -212,6 +212,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       toLatLng,
       toRelative,
       () => handlers.current.zoneHandlers,
+      // A tool waiting for a click (Zone, Text) takes the clicks.
+      () => !readOnly && !tracing.current && !handlers.current.onPlace,
     );
     created.on("click", (event: L.LeafletMouseEvent) => {
       const point = toRelative(event.latlng);

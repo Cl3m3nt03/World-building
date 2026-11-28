@@ -453,22 +453,42 @@ h1[tabindex="-1"]:focus {
 .bz-map-pin:focus-visible > div > div:first-child {
   box-shadow: 0 0 0 3px var(--ring);
 }
+/* A vertex of the selected zone (#622): a halo when it can be grabbed or is dragged. */
 .bz-map-vertex {
   background: var(--background);
   border: 2px solid var(--primary);
   border-radius: 9999px;
-  cursor: move;
+  transition: box-shadow var(--bz-duration-fast) var(--bz-ease-out);
+}
+.bz-map-vertex.bz-hover,
+.bz-map-vertex.bz-active {
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--primary) 35%, transparent),
+    0 0 12px 3px color-mix(in oklab, var(--primary) 45%, transparent);
+}
+/* Where a click on the edge would add a vertex. */
+.bz-map-vertex.bz-map-vertex-ghost {
+  background: color-mix(in oklab, var(--primary) 55%, var(--background));
+  border-color: var(--background);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent);
+  opacity: 0.9;
+}
+/* The pointer over the selected zone: grab a vertex, add one on an edge. */
+.leaflet-container.bz-zone-vertex-hover,
+.leaflet-container.bz-zone-vertex-hover .leaflet-interactive {
+  cursor: grab;
+}
+.leaflet-container.bz-zone-edge-hover,
+.leaflet-container.bz-zone-edge-hover .leaflet-interactive {
+  cursor: copy;
+}
+.leaflet-container.bz-zone-dragging,
+.leaflet-container.bz-zone-dragging .leaflet-interactive {
+  cursor: grabbing;
 }
 /* leaflet.css paints the container light grey: the theme's colour instead. */
 div.leaflet-container {
   background: var(--muted);
-}
-.leaflet-interactive.bz-map-edge-middle {
-  fill: var(--background);
-  fill-opacity: 1;
-  stroke: var(--primary);
-  stroke-width: 1.5;
-  cursor: copy;
 }
 .bz-map-trace {
   stroke: var(--primary);

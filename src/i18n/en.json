@@ -1296,7 +1296,7 @@
   "maps.zones.pattern.dots": "Dots",
   "maps.zones.pattern.cross": "Cross-hatching",
   "maps.zones.delete": "Delete the zone",
-  "maps.zones.editHint": "On the map: drag a vertex to move it, click the middle of an edge to add one, right-click a vertex to remove it (3 at least).",
+  "maps.zones.editHint": "On the map: drag a vertex to move it, click an edge to add one there (\"+\" on hover), right-click a vertex to remove it (3 at least).",
   "maps.zones.ariaLabel": "Zone {{name}}",
   "maps.fonts.serif": "Serif",
   "maps.fonts.sans": "Sans serif",
