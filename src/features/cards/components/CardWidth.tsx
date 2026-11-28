@@ -87,7 +87,10 @@ function WidthHandle({
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    // Kept from selecting text; so the mouse's own focus is lost: given here,
+    // the arrows then work on the side just grabbed.
     event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { x: event.clientX, width: drawn() };
     setDragging(true);

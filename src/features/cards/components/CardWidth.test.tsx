@@ -89,6 +89,15 @@ test("dragging a side widens the page twice as much, once a frame, centred", () 
   expect(width()).toBe(CARD_WIDTH.min);
 });
 
+test("grabbing a side gives it the focus, so the arrows work on it next", () => {
+  const { right } = setup();
+  fireEvent.pointerDown(right, { button: 0, clientX: 1000, pointerId: 1 });
+  fireEvent.pointerUp(right, { clientX: 1000, pointerId: 1 });
+  expect(document.activeElement).toBe(right);
+  fireEvent.keyDown(document.activeElement as Element, { key: "Home" });
+  expect(width()).toBe(CARD_WIDTH.min);
+});
+
 test("a double-click gives back the default width", () => {
   const { right } = setup();
   act(() => useUiStore.getState().setCardWidth(1300));
