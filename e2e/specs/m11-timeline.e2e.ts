@@ -102,8 +102,13 @@ describe("M11: the timeline", () => {
     await $("aria/Nouveau document (carte, graphe, arbre, atelier, frise…)").click();
     await $('//*[@role="menuitem"][normalize-space()="Nouvelle frise"]').click();
     // The new timeline's dialog: its earliest date set (year 0 AC, #623).
-    await dialog().$("aria/Date minimum").waitForDisplayed();
-    await dialog().$("aria/Date minimum").click();
+    // Its first switch is « Date minimum » (the second, « Date maximum »).
+    const earliest = dialog().$('[role="switch"]');
+    await earliest.waitForDisplayed();
+    await earliest.click();
+    await browser.waitUntil(async () => (await earliest.getAttribute("aria-checked")) === "true", {
+      timeoutMsg: "the earliest date was not switched on",
+    });
     await dialog().$("button=Créer la frise").click();
     await $(`aria/Frise ${TIMELINE}`).waitForDisplayed({ timeoutMsg: "the timeline did not open" });
     await browser.waitUntil(
