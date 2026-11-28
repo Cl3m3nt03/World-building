@@ -203,6 +203,30 @@ describe("M4: the map", () => {
     await browser.waitUntil(async () => (await drawn()).includes("Zone Mordor"));
   });
 
+  it("adds a vertex with a click on an edge of the selected zone (#622)", async () => {
+    const vertices = () =>
+      browser.execute(() =>
+        [...document.querySelectorAll(".bz-map-vertex:not(.bz-map-vertex-ghost)")].map(
+          (element) => {
+            const box = element.getBoundingClientRect();
+            return [box.x + box.width / 2, box.y + box.height / 2];
+          },
+        ),
+      );
+    const before = await vertices();
+    expect(before).toHaveLength(10);
+    // The middle of the first edge, relative to the map's centre.
+    const area = await (await mapArea()).getLocation();
+    const size = await (await mapArea()).getSize();
+    const [a, b] = before as [number[], number[]];
+    const x = ((a[0] as number) + (b[0] as number)) / 2 - (area.x + size.width / 2);
+    const y = ((a[1] as number) + (b[1] as number)) / 2 - (area.y + size.height / 2);
+    await clickMap(x, y);
+    await browser.waitUntil(async () => (await vertices()).length === 11, {
+      timeoutMsg: "no vertex was added on the edge",
+    });
+  });
+
   it("places an arched text", async () => {
     await $("button=Ajouter un texte").click();
     await clickMap(0, -140);
