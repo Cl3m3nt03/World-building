@@ -124,6 +124,8 @@ export const commands = {
 	listTypeProperties: (typeId: string) => typedError<PropertyDefinition[], AppError>(__TAURI_INVOKE("list_type_properties", { typeId })),
 	/**  The properties a card shows (its type's, then its own) with its values. */
 	cardProperties: (cardId: string) => typedError<CardProperty[], AppError>(__TAURI_INVOKE("card_properties", { cardId })),
+	/**  Some properties of some cards, for the Home's « Fiches d'un type » (#648). */
+	cardPropertyValues: (cardIds: string[], propertyIds: string[]) => typedError<CardProperties[], AppError>(__TAURI_INVOKE("card_property_values", { cardIds, propertyIds })),
 	/**  Adds a property to a type or a card. */
 	createProperty: (owner: PropertyOwner, label: string, kind: PropertyKind) => typedError<PropertyDefinition, AppError>(__TAURI_INVOKE("create_property", { owner, label, kind })),
 	renameProperty: (id: string, label: string) => typedError<PropertyDefinition, AppError>(__TAURI_INVOKE("rename_property", { id, label })),
@@ -676,6 +678,12 @@ export type Card = {
 	trashedAt: string | null,
 };
 
+/**  Some properties of a card, with its values (#648). */
+export type CardProperties = {
+	cardId: string,
+	properties: CardProperty[],
+};
+
 /**  A property as a card shows it: its definition and the card's value. */
 export type CardProperty = {
 	definition: PropertyDefinition,
@@ -968,12 +976,18 @@ export type HomeBlock = {
 	sort?: HomeSort | null,
 	/**  How many items its list shows. Absent: the kind's own. */
 	count?: number | null,
+	/**  The type whose cards it shows (« Fiches d'un type »). */
+	typeId?: string | null,
+	/**  The properties its cards show, in order (« Fiches d'un type »). */
+	properties?: string[] | null,
 };
 
 /**  What a block of the Home shows (docs/features/00-interface.md). */
 export type HomeBlockKind = "graph" | "recent" | "manage" | 
 /**  The chapters of Quill written last (#647). */
-"chapters";
+"chapters" | 
+/**  The cards of a chosen type (#648). */
+"typeCards";
 
 /**  The blocks of the Home under its header, line by line (ADR 0023). */
 export type HomeLayout = {
@@ -987,6 +1001,8 @@ export type HomeLine = {
 
 /**  The order of a list of the Home (#649). Each kind of block offers some. */
 export type HomeSort = 
+/**  By name, A to Z. */
+"name" | 
 /**  Opened last first (the recent documents). */
 "opened" | 
 /**  Changed last first. */

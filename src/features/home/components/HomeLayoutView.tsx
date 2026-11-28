@@ -63,6 +63,7 @@ import { dropSide } from "@/features/cards";
 import type { HomeBlock, HomeBlockKind, HomeLayout, HomeSort } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import {
+  type BlockOptions,
   COLUMNS,
   countOf,
   find,
@@ -82,7 +83,8 @@ import {
   setOptions,
   sortOf,
 } from "../layout/model";
-import { BLOCK_LOOKS, SORT_LABELS } from "./HomeBlocks";
+import { BLOCK_LOOKS, SORT_LABELS, useBlockTitle } from "./HomeBlocks";
+import { AddTypeCardsItem, TypeCardsOptions } from "./TypeMenus";
 
 /** While a block is dragged, the others stay in place: a line shows where it would land. */
 const stayInPlace: SortingStrategy = () => null;
@@ -119,7 +121,7 @@ type Props = {
   /** Kinds « + » can add, and adding one at the free place of a line. */
   addable: HomeBlockKind[];
   /** Returns the new block's id. */
-  onAdd: (kind: HomeBlockKind, lineIndex: number) => string;
+  onAdd: (kind: HomeBlockKind, lineIndex: number, options?: BlockOptions) => string;
   /** What a block shows. */
   render: (block: HomeBlock) => ReactNode;
 };
@@ -149,7 +151,8 @@ export function HomeLayoutView({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const blocks = flat(layout);
-  const name = (block: HomeBlock | undefined) => (block ? t(BLOCK_LOOKS[block.kind].title) : "");
+  const title = useBlockTitle();
+  const name = (block: HomeBlock | undefined) => (block ? title(block) : "");
 
   const at = (id: UniqueIdentifier | undefined) => {
     const index = blocks.findIndex((block) => block.id === id);
@@ -286,7 +289,7 @@ export function HomeLayoutView({
                     span={room}
                     active={drop?.kind === "free" && drop.lineIndex === lineIndex}
                     addable={addable}
-                    onAdd={(kind) => onAdd(kind, lineIndex)}
+                    onAdd={(kind, options) => onAdd(kind, lineIndex, options)}
                   />
                 )}
               </div>
@@ -492,6 +495,9 @@ function LayoutBlock({
                   {list && (
                     <>
                       <DropdownMenuSeparator />
+                      {block.kind === "typeCards" && (
+                        <TypeCardsOptions block={block} onChange={onChange} />
+                      )}
                       <DropdownMenuSub>
                         <DropdownMenuSubTrigger>
                           <ArrowDownUp />
@@ -659,7 +665,7 @@ function FreePlace({
   span: number;
   active: boolean;
   addable: HomeBlockKind[];
-  onAdd: (kind: HomeBlockKind) => string;
+  onAdd: (kind: HomeBlockKind, options?: BlockOptions) => string;
 }) {
   const { t } = useTranslation();
   const { setNodeRef } = useDroppable({ id: freeId(lineIndex) });
@@ -700,7 +706,7 @@ export function AddBlockMenu({
 }: {
   kinds: HomeBlockKind[];
   /** Adds a block; returns its id. */
-  onAdd: (kind: HomeBlockKind) => string;
+  onAdd: (kind: HomeBlockKind, options?: BlockOptions) => string;
   align: "center" | "end";
   children: ReactNode;
 }) {
@@ -721,6 +727,15 @@ export function AddBlockMenu({
       >
         {kinds.map((kind) => {
           const { icon: Icon, title } = BLOCK_LOOKS[kind];
+          if (kind === "typeCards")
+            return (
+              <AddTypeCardsItem
+                key={kind}
+                onAdd={(options) => {
+                  added.current = onAdd(kind, options);
+                }}
+              />
+            );
           return (
             <DropdownMenuItem
               key={kind}

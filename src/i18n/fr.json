@@ -1853,5 +1853,18 @@
   "home.sort.oldest": "Plus anciens",
   "home.count.title": "Nombre affiché",
   "home.count.value_one": "{{count}} élément",
-  "home.count.value_other": "{{count}} éléments"
+  "home.count.value_other": "{{count}} éléments",
+  "home.typeCards.title": "Fiches d'un type",
+  "home.typeCards.noType": "Choisissez le type de ce bloc dans son menu (« Modifier l'accueil »).",
+  "home.typeCards.typeGone": "Le type de ce bloc n'existe plus : choisissez-en un autre dans son menu (« Modifier l'accueil »).",
+  "home.typeCards.none": "Aucune fiche « {{type}} » pour l'instant.",
+  "home.typeCards.label": "{{label}} :",
+  "home.typeCards.more_one": "{{shown}} fiche sur {{count}}",
+  "home.typeCards.more_other": "{{shown}} fiches sur {{count}}",
+  "home.typeCards.noTypes": "Aucun type de fiche",
+  "home.typeCards.type": "Type",
+  "home.typeCards.properties": "Propriétés montrées",
+  "home.typeCards.noProperties": "Ce type n'a pas de propriété",
+  "home.typeCards.propertiesMax": "Quatre propriétés au plus",
+  "home.sort.name": "Par nom"
 }

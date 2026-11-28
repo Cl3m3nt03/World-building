@@ -402,7 +402,7 @@ pub async fn recent_chapters(
     limit: u32,
 ) -> AppResult<Vec<RecentChapter>> {
     let order = match sort {
-        HomeSort::Opened | HomeSort::Updated => 0,
+        HomeSort::Name | HomeSort::Opened | HomeSort::Updated => 0,
         HomeSort::Newest => 1,
         HomeSort::Oldest => 2,
     };

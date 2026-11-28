@@ -149,6 +149,7 @@
     "allow-duplicate-world",
     "allow-list-type-properties",
     "allow-card-properties",
+    "allow-card-property-values",
     "allow-create-property",
     "allow-rename-property",
     "allow-set-property-kind",

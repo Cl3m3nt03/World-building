@@ -9,9 +9,11 @@ import { useUiStore } from "@/app/stores/ui";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type {
   AppSettings,
+  Card,
   CardType,
   GraphData,
   HomeLayout,
+  PropertyDefinition,
   RecentChapter,
   RecentDocument,
   TypeCount,
@@ -74,12 +76,49 @@ const TYPES = [
   cardType("ship", "Vaisseau"),
 ];
 
+function property(id: string, label: string, kind: "text" | "number"): PropertyDefinition {
+  return {
+    id,
+    owner: { on: "type", typeId: "place" },
+    label,
+    kind,
+    targetTypeIds: [],
+    relationTypeId: null,
+    options: [],
+    multiple: false,
+    appliesToExisting: true,
+    sortOrder: 0,
+    createdAt: "2026-01-01T00:00:00Z",
+  };
+}
+
+const CLIMATE = property("climate", "Climat", "text");
+const PEOPLE = property("people", "Habitants", "number");
+
+function card(id: string, title: string, typeId: string, daysAgo: number, image = false): Card {
+  const date = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+  return {
+    id,
+    title,
+    typeId,
+    imageAssetId: image ? `${id}.png` : null,
+    imageFocus: { x: 10, y: 30 },
+    aliases: [],
+    createdAt: date,
+    updatedAt: date,
+    trashedAt: null,
+  };
+}
+
 let world: WorldInfo;
 let recent: RecentDocument[];
 let counts: TypeCount[];
 let graph: GraphData;
 let homeLayout: HomeLayout | null;
 let chapters: RecentChapter[];
+let cards: Card[];
+/** The property ids `card_property_values` was asked for. */
+let askedProperties: string[][];
 /** The orders the chapters were asked in. */
 let chapterSorts: string[];
 /** Every layout sent to `set_home_layout`. */
@@ -97,6 +136,8 @@ beforeEach(() => {
   savedLayouts = [];
   chapters = [];
   chapterSorts = [];
+  cards = [];
+  askedProperties = [];
   mockIPC((command, payload) => {
     switch (command) {
       case "current_world":
@@ -116,7 +157,31 @@ beforeEach(() => {
       case "count_cards_by_type":
         return counts;
       case "list_cards":
-        return [];
+        return cards;
+      case "list_type_properties": {
+        const { typeId } = payload as { typeId: string };
+        return typeId === "place" ? [CLIMATE, PEOPLE] : [];
+      }
+      case "card_property_values": {
+        const { cardIds, propertyIds } = payload as { cardIds: string[]; propertyIds: string[] };
+        askedProperties.push(propertyIds);
+        return cardIds.map((cardId) => ({
+          cardId,
+          properties: propertyIds.flatMap((id) => {
+            const definition = [CLIMATE, PEOPLE].find((candidate) => candidate.id === id);
+            if (!definition) return [];
+            return [
+              {
+                definition,
+                value:
+                  id === "climate"
+                    ? { kind: "text", value: cardId === "ys" ? "Brumeux" : "" }
+                    : { kind: "number", value: 1200 },
+              },
+            ];
+          }),
+        }));
+      }
       case "recent_chapters": {
         const { sort, limit } = payload as { sort: string; limit: number };
         chapterSorts.push(sort);
@@ -506,4 +571,121 @@ test("a list block is added at a free place, and its order and count are chosen 
   );
   // Created, not written: the date says so.
   expect(await screen.findByText(/créé il y a 3\sj/)).toBeTruthy();
+});
+
+test("« Fiches d'un type » shows the cards of a type and its subtypes, with the chosen properties", async () => {
+  cards = [
+    card("ys", "Ys", "place", 3, true),
+    card("orbit", "Orbite", "station", 1),
+    card("aria", "Aria", "character", 2),
+    card("brume", "Brumevent", "place", 5),
+  ];
+  homeLayout = {
+    lines: [
+      {
+        blocks: [
+          {
+            id: "t",
+            kind: "typeCards",
+            span: 12,
+            typeId: "place",
+            properties: ["climate", "people"],
+            count: 2,
+          },
+        ],
+      },
+    ],
+  };
+  const router = await renderHome();
+
+  // Its title is the type's name; by name, A to Z, two of the three.
+  const region = await screen.findByRole("region", { name: "Lieu" });
+  const list = within(region).getByRole("list", { name: "Lieu" });
+  await waitFor(() =>
+    expect(
+      Array.from(list.querySelectorAll("li")).map(
+        (li) => li.querySelector(".font-heading")?.textContent,
+      ),
+    ).toEqual(["Brumevent", "Orbite"]),
+  );
+  expect(region.textContent).toContain("2 fiches sur 3");
+  // Empty values are left out.
+  await waitFor(() => expect(list.textContent).toContain("Habitants : 1 200"));
+  expect(list.textContent).not.toContain("Climat");
+  expect(askedProperties.at(-1)).toEqual(["climate", "people"]);
+
+  fireEvent.click(within(list).getByRole("link", { name: /Orbite/ }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/world/demo/world/card/orbit"));
+});
+
+test("a type's cards keep their image at its focal point, and say when the type is gone", async () => {
+  cards = [card("ys", "Ys", "place", 3, true)];
+  homeLayout = {
+    lines: [
+      {
+        blocks: [{ id: "t", kind: "typeCards", span: 6, typeId: "place", properties: ["climate"] }],
+      },
+      { blocks: [{ id: "u", kind: "typeCards", span: 6, typeId: "vanished" }] },
+    ],
+  };
+  await renderHome();
+  const region = await screen.findByRole("region", { name: "Lieu" });
+  await waitFor(() => expect(region.querySelector("img")).toBeTruthy());
+  expect((region.querySelector("img") as HTMLImageElement).style.objectPosition).toBe("10% 30%");
+  await waitFor(() => expect(region.textContent).toContain("Climat : Brumeux"));
+  expect(screen.getByRole("region", { name: "Fiches d'un type" }).textContent).toContain(
+    "Le type de ce bloc n'existe plus",
+  );
+});
+
+test("a « Fiches d'un type » block is added with its type, and its properties are ticked in its menu", async () => {
+  cards = [card("ys", "Ys", "place", 3)];
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await openMenu(screen.getByRole("button", { name: "Ajouter un bloc" }));
+  await act(async () => {
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Fiches d'un type" }), {
+      key: "ArrowRight",
+    });
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Station" }));
+  expect(await screen.findByRole("region", { name: "Station" })).toBeTruthy();
+  // A subtype has no card yet: the block says so.
+  expect(await screen.findByText("Aucune fiche « Station » pour l'instant.")).toBeTruthy();
+
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Station »" }));
+  await act(async () => {
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Type" }), { key: "ArrowRight" });
+  });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Lieu" }));
+  expect(await screen.findByRole("region", { name: "Lieu" })).toBeTruthy();
+
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
+  await act(async () => {
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Propriétés montrées" }), {
+      key: "ArrowRight",
+    });
+  });
+  fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Habitants" }));
+  // One at a time: the menu closes, and opens again for the next one.
+  await waitFor(() => expect(screen.queryByRole("menuitemcheckbox")).toBeNull());
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
+  await act(async () => {
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Propriétés montrées" }), {
+      key: "ArrowRight",
+    });
+  });
+  expect(
+    (await screen.findByRole("menuitemcheckbox", { name: "Habitants" })).getAttribute(
+      "aria-checked",
+    ),
+  ).toBe("true");
+  fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Climat" }));
+  await waitFor(() =>
+    expect(savedLayouts.at(-1)?.lines.at(-1)?.blocks[0]).toMatchObject({
+      kind: "typeCards",
+      typeId: "place",
+      properties: ["people", "climate"],
+    }),
+  );
 });

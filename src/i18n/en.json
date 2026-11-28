@@ -1853,5 +1853,18 @@
   "home.sort.oldest": "Oldest",
   "home.count.title": "Number shown",
   "home.count.value_one": "{{count}} item",
-  "home.count.value_other": "{{count}} items"
+  "home.count.value_other": "{{count}} items",
+  "home.typeCards.title": "Cards of a type",
+  "home.typeCards.noType": "Choose this block's type in its menu (“Edit Home”).",
+  "home.typeCards.typeGone": "This block's type no longer exists: choose another in its menu (“Edit Home”).",
+  "home.typeCards.none": "No “{{type}}” card yet.",
+  "home.typeCards.label": "{{label}}:",
+  "home.typeCards.more_one": "{{shown}} card of {{count}}",
+  "home.typeCards.more_other": "{{shown}} cards of {{count}}",
+  "home.typeCards.noTypes": "No card type",
+  "home.typeCards.type": "Type",
+  "home.typeCards.properties": "Properties shown",
+  "home.typeCards.noProperties": "This type has no property",
+  "home.typeCards.propertiesMax": "Four properties at most",
+  "home.sort.name": "By name"
 }

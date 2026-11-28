@@ -50,6 +50,17 @@ describe("V2-M2: home and navigation", () => {
     await $("button=Modifier l'accueil").waitForDisplayed();
   });
 
+  it("adds the cards of a type to its Home (#648)", async () => {
+    await $("button=Modifier l'accueil").click();
+    await $("button=Ajouter un bloc").click();
+    await $(`//*[@role="menuitem"][normalize-space()="Fiches d'un type"]`).click();
+    await $('//*[@role="menuitem"][normalize-space()="Personnage"]').click();
+    await $("button=Terminé").click();
+    // No character yet: the block, named after its type, says so.
+    await expect($("p=Aucune fiche « Personnage » pour l'instant.")).toBeDisplayed();
+    await expect($("h2=Personnage")).toBeDisplayed();
+  });
+
   it("asks for a name on the spot", async () => {
     await backToWorlds();
     await $("button=Créer un monde").click();

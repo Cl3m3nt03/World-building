@@ -131,8 +131,8 @@ test("the border on the right of a block shares with its neighbour or uses the f
 test("adding and removing blocks; single kinds once", () => {
   const without = remove(DEFAULT_LAYOUT, "manage");
   expect(shape(without)).toEqual(["graph:9", "recent:9"]);
-  expect(addableKinds(DEFAULT_LAYOUT)).toEqual(["chapters"]);
-  expect(addableKinds(without)).toEqual(["chapters", "manage"]);
+  expect(addableKinds(DEFAULT_LAYOUT)).toEqual(["chapters", "typeCards"]);
+  expect(addableKinds(without)).toEqual(["chapters", "typeCards", "manage"]);
   // At a free place: as wide as it.
   expect(shape(add(without, "manage", 0, "m").layout)).toEqual(["graph:9 m:3", "recent:9"]);
   // On a new line.
@@ -155,4 +155,22 @@ test("a list block has its kind's order and count until it chooses its own", () 
   expect([tidy.sort, sortOf(tidy), countOf(tidy)]).toEqual([null, "updated", 24]);
   // Blocks that are not lists have no order.
   expect(sortOf({ id: "g", kind: "graph", span: 9 })).toBeNull();
+});
+
+test("« Fiches d'un type » can be on the Home several times, each with its type", () => {
+  const first = add(DEFAULT_LAYOUT, "typeCards", null, "a", { typeId: "place" }).layout;
+  const both = add(first, "typeCards", null, "b", { typeId: "character" }).layout;
+  expect(addableKinds(both)).toContain("typeCards");
+  const blocks = normalize(both).lines.flatMap((line) => line.blocks);
+  expect(blocks.filter((b) => b.kind === "typeCards").map((b) => b.typeId)).toEqual([
+    "place",
+    "character",
+  ]);
+  const block = blocks.find((b) => b.id === "a") as HomeBlock;
+  expect([sortOf(block), countOf(block)]).toEqual(["name", 8]);
+  expect(
+    setOptions(both, "a", { properties: ["p"] })
+      .lines.flatMap((l) => l.blocks)
+      .find((b) => b.id === "a")?.properties,
+  ).toEqual(["p"]);
 });

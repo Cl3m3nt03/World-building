@@ -17,7 +17,13 @@ export const MIN_SPAN = 3;
 export const MAX_LINE_BLOCKS = 3;
 
 /** The kinds of blocks this version knows, in the order « Ajouter un bloc » offers them. */
-export const BLOCK_KINDS: readonly HomeBlockKind[] = ["graph", "recent", "chapters", "manage"];
+export const BLOCK_KINDS: readonly HomeBlockKind[] = [
+  "graph",
+  "recent",
+  "chapters",
+  "typeCards",
+  "manage",
+];
 
 /** Kinds that the Home shows once at most. */
 const SINGLE_KINDS: ReadonlySet<HomeBlockKind> = new Set(["graph", "recent", "chapters", "manage"]);
@@ -27,6 +33,7 @@ const NEW_SPAN: Record<HomeBlockKind, number> = {
   graph: 12,
   recent: 12,
   chapters: 12,
+  typeCards: 12,
   manage: 4,
 };
 
@@ -41,7 +48,14 @@ export const LIST_OPTIONS: Partial<
   Record<HomeBlockKind, { sorts: readonly HomeSort[]; counts: readonly number[]; count: number }>
 > = {
   chapters: { sorts: ["updated", "newest", "oldest"], counts: [3, 4, 6, 8, 12], count: 6 },
+  typeCards: { sorts: ["name", "updated", "newest", "oldest"], counts: [4, 8, 12, 24], count: 8 },
 };
+
+/** Most properties a card of « Fiches d'un type » shows (as the Rust side bounds it). */
+export const MAX_PROPERTIES = 4;
+
+/** What a block can set besides its place: its list's options. */
+export type BlockOptions = Partial<Pick<HomeBlock, "sort" | "count" | "typeId" | "properties">>;
 
 /** The order of a list block: its own, if it offers it, or its kind's. */
 export function sortOf(block: HomeBlock): HomeSort | null {
@@ -184,6 +198,7 @@ export function add(
   kind: HomeBlockKind,
   lineIndex: number | null,
   id: string = crypto.randomUUID(),
+  options: BlockOptions = {},
 ): { layout: HomeLayout; id: string } {
   const line = lineIndex === null ? undefined : layout.lines[lineIndex];
   if (line && line.blocks.length < MAX_LINE_BLOCKS && free(line) >= MIN_SPAN) {
@@ -192,7 +207,7 @@ export function add(
     );
     return { layout: withLines(lines), id };
   }
-  const block = { id, kind, span: NEW_SPAN[kind] };
+  const block = { ...options, id, kind, span: NEW_SPAN[kind] };
   return { layout: withLines([...layout.lines, { blocks: [block] }]), id };
 }
 
@@ -328,12 +343,8 @@ export function maxSpan(layout: HomeLayout, id: string): number {
   return right ? block.span + right.span - MIN_SPAN : block.span + free(found.line);
 }
 
-/** Changes the options (order, count) of the block `id`. */
-export function setOptions(
-  layout: HomeLayout,
-  id: string,
-  options: Pick<HomeBlock, "sort" | "count">,
-): HomeLayout {
+/** Changes the options (order, count, type, properties) of the block `id`. */
+export function setOptions(layout: HomeLayout, id: string, options: BlockOptions): HomeLayout {
   return withLines(
     layout.lines.map((line) => ({
       blocks: line.blocks.map((block) => (block.id === id ? { ...block, ...options } : block)),

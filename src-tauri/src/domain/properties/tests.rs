@@ -1036,3 +1036,54 @@ async fn the_migration_keeps_existing_properties_and_values() {
         .unwrap();
     assert_eq!(queries::count_values(&pool, "age").await.unwrap(), 0);
 }
+
+#[tokio::test]
+async fn the_home_reads_some_properties_of_some_cards_in_the_order_asked() {
+    let fx = Fixture::new().await;
+    let place = fx.new_type("Lieu", None).await;
+    let region = fx.new_type("Région", Some(&place)).await;
+    let climate = create(fx.pool(), on_type(&place), "Climat", PropertyKind::Text)
+        .await
+        .unwrap();
+    let people = create(
+        fx.pool(),
+        on_type(&place),
+        "Habitants",
+        PropertyKind::Number,
+    )
+    .await
+    .unwrap();
+    tick().await;
+    let ys = fx.card(&place, "Ys").await;
+    let north = fx.card(&region, "Nord").await;
+    set_value(
+        fx.pool(),
+        &ys,
+        &climate.id,
+        Some(PropertyValue::Text("Brumeux".into())),
+    )
+    .await
+    .unwrap();
+
+    let read = of_cards(
+        fx.pool(),
+        &[north.clone(), "gone".into(), ys.clone()],
+        &[people.id.clone(), "gone".into(), climate.id.clone()],
+    )
+    .await
+    .unwrap();
+
+    // A card that no longer exists is left out; the others keep the order asked.
+    assert_eq!(
+        read.iter()
+            .map(|card| card.card_id.as_str())
+            .collect::<Vec<_>>(),
+        vec![north.as_str(), ys.as_str()]
+    );
+    // A subtype's card shows its type's properties too.
+    assert_eq!(labels(&read[0].properties), vec!["Habitants", "Climat"]);
+    assert_eq!(
+        read[1].properties[1].value,
+        Some(PropertyValue::Text("Brumeux".into()))
+    );
+}

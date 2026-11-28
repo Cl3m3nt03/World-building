@@ -99,12 +99,16 @@ pub enum HomeBlockKind {
     Manage,
     /// The chapters of Quill written last (#647).
     Chapters,
+    /// The cards of a chosen type (#648).
+    TypeCards,
 }
 
 /// The order of a list of the Home (#649). Each kind of block offers some.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum HomeSort {
+    /// By name, A to Z.
+    Name,
     /// Opened last first (the recent documents).
     Opened,
     /// Changed last first.
@@ -117,6 +121,8 @@ pub enum HomeSort {
 
 /// Most items a list of the Home shows.
 pub const HOME_MAX_COUNT: u8 = 24;
+/// Most properties a card of a « Fiches d'un type » block shows.
+pub const HOME_MAX_PROPERTIES: usize = 4;
 
 /// A block of the Home, on its line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -134,6 +140,14 @@ pub struct HomeBlock {
     #[serde(default)]
     #[specta(optional)]
     pub count: Option<u8>,
+    /// The type whose cards it shows (« Fiches d'un type »).
+    #[serde(default)]
+    #[specta(optional)]
+    pub type_id: Option<String>,
+    /// The properties its cards show, in order (« Fiches d'un type »).
+    #[serde(default)]
+    #[specta(optional)]
+    pub properties: Option<Vec<String>>,
 }
 
 /// A line of the Home: one to three blocks; what they leave is a free place.
@@ -163,8 +177,12 @@ struct RawHomeLine {
     blocks: Vec<serde_json::Value>,
 }
 
+fn is_short_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= HOME_ID_MAX
+}
+
 /// The layout within its bounds: ids short and unique, widths between a
-/// quarter and the whole line, lists of 1 to 24 items, three blocks a line at most, and a line
+/// quarter and the whole line, lists of 1 to 24 items, four properties at most, three blocks a line at most, and a line
 /// wider than the whole shared equally. Empty lines are left out.
 fn bound_home(layout: HomeLayout) -> HomeLayout {
     let mut seen = std::collections::HashSet::new();
@@ -184,6 +202,17 @@ fn bound_home(layout: HomeLayout) -> HomeLayout {
                 .map(|block| HomeBlock {
                     span: block.span.clamp(HOME_MIN_SPAN, HOME_COLUMNS),
                     count: block.count.map(|count| count.clamp(1, HOME_MAX_COUNT)),
+                    type_id: block.type_id.filter(|id| is_short_id(id)),
+                    properties: block.properties.map(|ids| {
+                        let mut kept: Vec<String> = Vec::new();
+                        for id in ids {
+                            if is_short_id(&id) && !kept.contains(&id) {
+                                kept.push(id);
+                            }
+                        }
+                        kept.truncate(HOME_MAX_PROPERTIES);
+                        kept
+                    }),
                     ..block
                 })
                 .collect();

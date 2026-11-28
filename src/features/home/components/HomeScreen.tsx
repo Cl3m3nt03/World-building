@@ -208,7 +208,7 @@ export function HomeScreen() {
           onChange={home.update}
           onRemove={home.remove}
           addable={home.addable}
-          onAdd={(kind, lineIndex) => home.add(kind, lineIndex)}
+          onAdd={(kind, lineIndex, options) => home.add(kind, lineIndex, options)}
           render={(block) => <HomeBlockContent block={block} worldId={world.id} />}
         />
         {home.layout.lines.length === 0 && !home.editing && (

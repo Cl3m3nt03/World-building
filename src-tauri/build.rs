@@ -133,6 +133,7 @@ const COMMANDS: &[&str] = &[
     "duplicate_world",
     "list_type_properties",
     "card_properties",
+    "card_property_values",
     "create_property",
     "rename_property",
     "set_property_kind",
