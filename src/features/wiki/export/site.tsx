@@ -638,7 +638,7 @@ function TimelineDrawing({ ctx, timeline }: { ctx: SiteContext; timeline: Timeli
   });
   const levels = Math.max(1, ...[...levelOf.values()].map((level) => level + 1));
   const graduation = ticks(calendar, view, DRAWING, words);
-  const written = labelled(graduation, (day) => xOf(view, day));
+  const written = labelled(graduation, (day) => xOf(view, day), "center");
   const bands = eraBands(calendar).filter(
     (band) => (band.to ?? Number.POSITIVE_INFINITY) >= view.start,
   );
