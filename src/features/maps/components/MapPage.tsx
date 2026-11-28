@@ -273,8 +273,13 @@ function MapEditor({ map }: { map: WorldMap }) {
         update((previous) => insertVertex(previous, id, index, [x, y])),
       onVertexRemove: (id: string, index: number) =>
         update((previous) => removeVertex(previous, id, index)),
+      // Arrow presses in a row on the same vertex make one undo step.
+      onVertexNudge: (id: string, index: number, x: number, y: number) =>
+        update((previous) => moveVertex(previous, id, index, [x, y]), `${id}:vertex:${index}`),
+      vertexLabel: (index: number, count: number) =>
+        t("maps.zones.vertexLabel", { index: index + 1, count }),
     }),
-    [update],
+    [update, t],
   );
   const zoneLabel = (zone: MapZone) =>
     t("maps.zones.ariaLabel", { name: zone.label || t("maps.pins.unnamed") });

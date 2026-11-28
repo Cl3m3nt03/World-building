@@ -466,6 +466,17 @@ h1[tabindex="-1"]:focus {
     0 0 0 3px color-mix(in oklab, var(--primary) 35%, transparent),
     0 0 12px 3px color-mix(in oklab, var(--primary) 45%, transparent);
 }
+/* The selected vertex (pressed or reached with Tab): Delete and the arrows act on it (#624). */
+.bz-map-vertex.bz-selected {
+  background: var(--primary);
+  outline: none;
+}
+.bz-map-vertex:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--ring),
+    0 0 12px 3px color-mix(in oklab, var(--primary) 45%, transparent);
+}
 /* Where a click on the edge would add a vertex. */
 .bz-map-vertex.bz-map-vertex-ghost {
   background: color-mix(in oklab, var(--primary) 55%, var(--background));
@@ -483,7 +494,9 @@ h1[tabindex="-1"]:focus {
   cursor: copy;
 }
 .leaflet-container.bz-zone-dragging,
-.leaflet-container.bz-zone-dragging .leaflet-interactive {
+.leaflet-container.bz-zone-dragging .leaflet-interactive,
+.leaflet-container.bz-map-panning,
+.leaflet-container.bz-map-panning .leaflet-interactive {
   cursor: grabbing;
 }
 /* leaflet.css paints the container light grey: the theme's colour instead. */

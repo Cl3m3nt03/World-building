@@ -13,6 +13,7 @@ import { assetUrl, tilesUrlTemplate } from "@/lib/assets";
 import type { MapZone } from "@/lib/bindings";
 import { CARD_DROP_EVENT, type CardDropDetail } from "@/lib/cardDrop";
 import type { Point } from "../zones";
+import { rightDragPan } from "./rightDragPan";
 import { type ZoneHandlers, ZoneLayers, ZoneTrace } from "./zoneLayers";
 
 export type MapViewHandle = {
@@ -97,7 +98,8 @@ export function imageBounds(width: number, height: number): L.LatLngBoundsExpres
 
 /**
  * The map's image in Leaflet with a flat coordinate system (`CRS.Simple`,
- * ADR 0001): wheel or touchpad to zoom, drag or middle button to move;
+ * ADR 0001): wheel or touchpad to zoom, drag (with the left button on the
+ * background, the middle one, or the right one anywhere in the editor) to move;
  * focused, the arrows move and + / - zoom (Leaflet's keyboard handler).
  * Pins are Leaflet markers (draggable, focusable) whose content React
  * renders through portals. Positions given and reported are relative to
@@ -215,6 +217,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       // A tool waiting for a click (Zone, Text) takes the clicks.
       () => !readOnly && !tracing.current && !handlers.current.onPlace,
     );
+    // The right button moves the view in the editor (#624).
+    const stopRightDragPan = readOnly ? null : rightDragPan(created);
     created.on("click", (event: L.LeafletMouseEvent) => {
       const point = toRelative(event.latlng);
       if (!onImage(point)) return;
@@ -258,6 +262,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     window.addEventListener(CARD_DROP_EVENT, onDrop);
     const ownMarkers = markers.current;
     return () => {
+      stopRightDragPan?.();
       window.removeEventListener(CARD_DROP_EVENT, onDrop);
       element.removeEventListener("mousedown", onMiddleDown);
       ownMarkers.clear();
