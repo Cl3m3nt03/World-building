@@ -493,6 +493,10 @@ h1[tabindex="-1"]:focus {
 .leaflet-container.bz-zone-edge-hover .leaflet-interactive {
   cursor: copy;
 }
+.leaflet-container.bz-map-space,
+.leaflet-container.bz-map-space .leaflet-interactive {
+  cursor: grab;
+}
 .leaflet-container.bz-zone-dragging,
 .leaflet-container.bz-zone-dragging .leaflet-interactive,
 .leaflet-container.bz-map-panning,

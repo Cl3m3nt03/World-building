@@ -958,7 +958,7 @@
   "maps.recenter": "Recentrer",
   "maps.noBackground": "L'image de fond de cette carte n'est plus dans la médiathèque.",
   "maps.viewLabel": "Carte {{name}}",
-  "maps.navigationHint": "Molette ou pavé tactile pour zoomer ; glisser avec le clic droit (partout) ou le fond pour se déplacer. Au clavier, sur la carte : flèches pour se déplacer, + et - pour zoomer.",
+  "maps.navigationHint": "Molette ou pavé tactile pour zoomer ; glisser avec le clic droit, le bouton du milieu ou Espace + clic gauche pour se déplacer (le clic gauche seul sert à travailler). Au clavier, sur la carte : flèches pour se déplacer, + et - pour zoomer.",
   "maps.chooseBackground": "Image de fond de la nouvelle carte",
   "maps.createFailed.title": "La carte n'a pas pu être créée",
   "maps.createFailed.description": "L'image choisie n'a pas pu servir de fond. Essayez une autre image.",
