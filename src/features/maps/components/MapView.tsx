@@ -21,6 +21,8 @@ export type MapViewHandle = {
   recenter: () => void;
   /** The point of the image at the centre of the view (relative, 0 to 1). */
   center: () => { x: number; y: number };
+  /** Moves the view so that the point (relative) is at its centre, at the same zoom. */
+  centerOn: (x: number, y: number) => void;
 };
 
 /** Something shown at a point of the map: a pin or a text (M4 4.5, 4.7). */
@@ -190,6 +192,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       if (!center) return { x: 0.5, y: 0.5 };
       const point = toRelative(center);
       return { x: Math.min(1, Math.max(0, point.x)), y: Math.min(1, Math.max(0, point.y)) };
+    },
+    centerOn: (x, y) => {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      map.current?.panTo(toLatLng(x, y), { animate: !reduced });
     },
   }));
 

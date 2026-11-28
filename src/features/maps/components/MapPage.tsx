@@ -32,7 +32,7 @@ import type { MapPin, MapZone, Map as WorldMap } from "@/lib/bindings";
 import { wikiMapRoute } from "@/lib/documentRoute";
 import { useMapEditor } from "../hooks/useMapEditor";
 import { useMap, useRenameMap, useSetMapBackground } from "../hooks/useMaps";
-import { hiddenLayers } from "../layers";
+import { hiddenLayers, type LayerElement } from "../layers";
 import { addPin, KEYBOARD_STEP, newPin, nudgePin, removePin, updatePin } from "../pins";
 import { addText, newText, removeText, updateText } from "../texts";
 import {
@@ -46,7 +46,7 @@ import {
   removeZone,
   updateZone,
 } from "../zones";
-import { LayersPanel } from "./LayersPanel";
+import { type ElementInfo, LayersPanel } from "./LayersPanel";
 import { MapTextView } from "./MapTextView";
 import { type MapPoint, MapView, type MapViewHandle } from "./MapView";
 import { PinMarker } from "./PinMarker";
@@ -284,6 +284,33 @@ function MapEditor({ map }: { map: WorldMap }) {
   const zoneLabel = (zone: MapZone) =>
     t("maps.zones.ariaLabel", { name: zone.label || t("maps.pins.unnamed") });
   const cardOf = (pin: MapPin) => (pin.cardId ? cardsById.get(pin.cardId) : undefined);
+  /** How a pin, text or zone is listed under its layer (#626). */
+  const elementInfo = (element: LayerElement): ElementInfo => {
+    const unnamed = t("maps.pins.unnamed");
+    if (element.kind === "zone") {
+      const zone = content.zones.find((other) => other.id === element.id);
+      return {
+        name: zone?.label || unnamed,
+        label: zone ? zoneLabel(zone) : unnamed,
+        icon: "zone",
+      };
+    }
+    if (element.kind === "text") {
+      const text = textOf(element.id);
+      return {
+        name: text?.text || unnamed,
+        label: t("maps.texts.ariaLabel", { text: text?.text || unnamed }),
+        icon: "text",
+      };
+    }
+    const pin = content.pins.find((other) => other.id === element.id);
+    const card = pin ? cardOf(pin) : undefined;
+    return {
+      name: card?.title ?? (pin?.label || unnamed),
+      label: pin ? pinLabel(pin) : unnamed,
+      icon: card ? "card" : "pin",
+    };
+  };
 
   const place = (x: number, y: number, cardId: string | null) => {
     const card = cardId ? cardsById.get(cardId) : undefined;
@@ -542,6 +569,16 @@ function MapEditor({ map }: { map: WorldMap }) {
             update={update}
             activeLayerId={activeLayerId}
             onActiveLayerChange={editor.setActiveLayerId}
+            elementInfo={elementInfo}
+            selectedElementId={selectedId ?? selectedZoneId ?? selectedTextId}
+            onSelectElement={(element) => {
+              // The focus stays in the list (a text placed earlier no longer takes it).
+              setNewTextId(null);
+              if (element.kind === "pin") setSelectedId(element.id);
+              else if (element.kind === "zone") selectZone(element.id);
+              else selectText(element.id);
+              view.current?.centerOn(element.x, element.y);
+            }}
           />
           {selectedText && (
             <TextPanel

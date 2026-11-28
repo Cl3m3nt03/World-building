@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { clearMocks, mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import L from "leaflet";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createAppRouter } from "@/app/router";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -275,11 +276,16 @@ test("layers: added on top and named at once, hidden, moved, deleted, and saved"
   fireEvent.change(name, { target: { value: "Villes" } });
   fireEvent.keyDown(name, { key: "Enter" });
 
-  const list = screen.getByRole("list", { name: "Calques" });
-  const rows = () => [...list.querySelectorAll("li")].map((li) => li.textContent);
+  const tree = screen.getByRole("tree", { name: "Calques" });
+  const rows = () =>
+    within(tree)
+      .getAllByRole("treeitem")
+      .map((row) => row.getAttribute("aria-label"));
   expect(rows()).toEqual(["Villes", "Calque 1"]);
   // The new layer is the active one.
-  expect(screen.getByRole("button", { name: "Villes" }).getAttribute("aria-current")).toBe("true");
+  expect(screen.getByRole("treeitem", { name: "Villes" }).getAttribute("aria-current")).toBe(
+    "true",
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Masquer le calque Villes" }));
   expect(
@@ -287,7 +293,7 @@ test("layers: added on top and named at once, hidden, moved, deleted, and saved"
   ).toBe("true");
 
   // Alt+↓ moves the focused layer one step down.
-  fireEvent.keyDown(screen.getByRole("button", { name: "Villes" }), {
+  fireEvent.keyDown(screen.getByRole("treeitem", { name: "Villes" }), {
     key: "ArrowDown",
     altKey: true,
   });
@@ -334,6 +340,110 @@ test("layers: « Rename » in the menu leaves the focus to the name field (#189)
 
   expect(focused).not.toContain(actions);
   expect(focused.at(-1)).toBe(field);
+});
+
+test("layers unfold to list their elements; a click or Enter selects one and centres on it (#626)", async () => {
+  const panTo = vi.spyOn(L.Map.prototype, "panTo");
+  stored = {
+    ...map("Arda"),
+    content: {
+      layers: [
+        { id: "l1", name: "Calque 1", visible: true },
+        { id: "l2", name: "Vide", visible: true },
+      ],
+      pins: [
+        {
+          id: "p1",
+          layerId: "l1",
+          cardId: null,
+          x: 0.25,
+          y: 0.75,
+          icon: "flag",
+          color: "red",
+          label: "Minas Tirith",
+          size: 1,
+        },
+      ],
+      zones: [
+        {
+          id: "z1",
+          layerId: "l1",
+          points: [
+            [0.2, 0.2],
+            [0.6, 0.2],
+            [0.4, 0.8],
+          ],
+          label: "Mordor",
+          labelStyle: { font: "serif", size: 18 },
+          cardId: null,
+          fillColor: "red",
+          opacity: 0.4,
+          pattern: "solid",
+          patternScale: 1,
+        },
+      ],
+      texts: [
+        {
+          id: "t1",
+          layerId: "l1",
+          x: 0.5,
+          y: 0.1,
+          text: "Mer",
+          style: { font: "serif", size: 16, spacing: 0, arc: 0, scaleWithZoom: true },
+        },
+      ],
+    },
+  };
+  await renderAt("/world/demo/world/map/m1");
+
+  const layer = await screen.findByRole("treeitem", { name: "Calque 1" });
+  // Folded at first; a layer without elements cannot unfold.
+  expect(layer.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.getByRole("treeitem", { name: "Vide" }).hasAttribute("aria-expanded")).toBe(false);
+  expect(screen.queryByRole("treeitem", { name: "Zone Mordor" })).toBeNull();
+
+  // → unfolds, → again goes to the first element: pins first, then texts, then zones.
+  act(() => layer.focus());
+  fireEvent.keyDown(layer, { key: "ArrowRight" });
+  expect(layer.getAttribute("aria-expanded")).toBe("true");
+  const items = within(layer)
+    .getAllByRole("treeitem")
+    .map((item) => item.getAttribute("aria-label"));
+  expect(items).toEqual(["Épingle Minas Tirith", "Texte Mer", "Zone Mordor"]);
+  fireEvent.keyDown(layer, { key: "ArrowRight" });
+  const pinItem = screen.getByRole("treeitem", { name: "Épingle Minas Tirith" });
+  expect(document.activeElement).toBe(pinItem);
+
+  // ↓ ↓ then Enter: the zone is selected, its panel opens, the view centres on it.
+  fireEvent.keyDown(pinItem, { key: "ArrowDown" });
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
+  const zoneItem = screen.getByRole("treeitem", { name: "Zone Mordor" });
+  expect(document.activeElement).toBe(zoneItem);
+  fireEvent.keyDown(zoneItem, { key: "Enter" });
+  expect(await screen.findByRole("heading", { name: "Zone" })).toBeTruthy();
+  expect(zoneItem.getAttribute("aria-selected")).toBe("true");
+  const centre = panTo.mock.calls.at(-1)?.[0] as L.LatLng;
+  expect(centre.lng / 2000).toBeCloseTo(0.4);
+  expect(-centre.lat / 1500).toBeCloseTo(0.4);
+
+  // A click on the pin selects it instead.
+  fireEvent.click(pinItem);
+  expect(await screen.findByLabelText("Libellé")).toBeTruthy();
+  expect(pinItem.getAttribute("aria-selected")).toBe("true");
+  expect(zoneItem.getAttribute("aria-selected")).toBe("false");
+
+  // ← goes back to the layer, ← again folds it.
+  fireEvent.keyDown(pinItem, { key: "ArrowLeft" });
+  expect(document.activeElement).toBe(layer);
+  fireEvent.keyDown(layer, { key: "ArrowLeft" });
+  expect(layer.getAttribute("aria-expanded")).toBe("false");
+  // ↑ reaches the layer above (« Vide », drawn on top, listed first); Enter makes it active.
+  fireEvent.keyDown(layer, { key: "ArrowUp" });
+  const empty = screen.getByRole("treeitem", { name: "Vide" });
+  expect(document.activeElement).toBe(empty);
+  fireEvent.keyDown(empty, { key: "Enter" });
+  expect(empty.getAttribute("aria-current")).toBe("true");
+  panTo.mockRestore();
 });
 
 test("a card's pin gets its name when the cards arrive after the map (#191)", async () => {
