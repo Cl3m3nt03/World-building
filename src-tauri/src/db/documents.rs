@@ -181,3 +181,41 @@ pub async fn connection_count(pool: &SqlitePool) -> AppResult<i64> {
     .fetch_one(pool)
     .await?)
 }
+
+/// A live document with its dates, for the Home's documents (#649).
+pub struct ListedRow {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub opened_at: Option<String>,
+    pub image_asset_id: Option<String>,
+    pub image_focus_x: Option<i64>,
+    pub image_focus_y: Option<i64>,
+    pub type_id: Option<String>,
+}
+
+/// Live documents: opened last first (`order` 0, only those opened once),
+/// changed last first (1), created last first (2) or created first first
+/// (3); at most `limit`.
+pub async fn listed(pool: &SqlitePool, order: i64, limit: i64) -> AppResult<Vec<ListedRow>> {
+    Ok(sqlx::query_as!(
+        ListedRow,
+        r#"SELECT d.id AS "id!", d.kind, d.title, d.created_at, d.updated_at, d.opened_at,
+                  c.image_asset_id, c.image_focus_x AS "image_focus_x?: i64",
+                  c.image_focus_y AS "image_focus_y?: i64", c.type_id
+           FROM documents d LEFT JOIN cards c ON c.document_id = d.id
+           WHERE d.trashed_at IS NULL AND (?1 <> 0 OR d.opened_at IS NOT NULL)
+           ORDER BY CASE WHEN ?1 = 0 THEN d.opened_at END DESC,
+                    CASE WHEN ?1 = 1 THEN d.updated_at END DESC,
+                    CASE WHEN ?1 = 2 THEN d.created_at END DESC,
+                    CASE WHEN ?1 = 3 THEN d.created_at END ASC,
+                    d.id
+           LIMIT ?2"#,
+        order,
+        limit
+    )
+    .fetch_all(pool)
+    .await?)
+}

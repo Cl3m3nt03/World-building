@@ -13,7 +13,9 @@ use crate::db;
 use crate::db::documents::{self as queries, DocumentRow};
 use crate::db::links as link_queries;
 use crate::db::tree as tree_queries;
+use crate::domain::focus::ImageFocus;
 use crate::domain::tree;
+use crate::domain::ui_state::{HOME_MAX_COUNT, HomeSort};
 use crate::error::{AppError, AppResult};
 
 #[cfg(test)]
@@ -231,6 +233,60 @@ pub async fn recent(pool: &SqlitePool, limit: u32) -> AppResult<Vec<RecentDocume
                 kind: DocumentKind::parse(&row.kind)?,
                 id: row.id,
                 title: row.title,
+                opened_at: row.opened_at,
+                image_asset_id: row.image_asset_id,
+                type_id: row.type_id,
+            })
+        })
+        .collect()
+}
+
+/// A document in a list of the Home (#649), with its dates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedDocument {
+    pub id: String,
+    pub kind: DocumentKind,
+    pub title: String,
+    /// RFC 3339.
+    pub created_at: String,
+    pub updated_at: String,
+    /// `None`: never opened.
+    pub opened_at: Option<String>,
+    /// For a card: its image, where it is cropped, and its type.
+    pub image_asset_id: Option<String>,
+    pub image_focus: ImageFocus,
+    pub type_id: Option<String>,
+}
+
+/// Live documents in the given order, at most `limit` (1 to 24): opened
+/// last first (those opened once only), changed last first, or by creation.
+pub async fn listed(
+    pool: &SqlitePool,
+    sort: HomeSort,
+    limit: u32,
+) -> AppResult<Vec<ListedDocument>> {
+    let order = match sort {
+        HomeSort::Opened => 0,
+        HomeSort::Name | HomeSort::Updated => 1,
+        HomeSort::Newest => 2,
+        HomeSort::Oldest => 3,
+    };
+    let limit = i64::from(limit.clamp(1, u32::from(HOME_MAX_COUNT)));
+    queries::listed(pool, order, limit)
+        .await?
+        .into_iter()
+        .map(|row| {
+            Ok(ListedDocument {
+                kind: DocumentKind::parse(&row.kind)?,
+                image_focus: ImageFocus::from_columns(
+                    row.image_focus_x.unwrap_or(50),
+                    row.image_focus_y.unwrap_or(50),
+                ),
+                id: row.id,
+                title: row.title,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
                 opened_at: row.opened_at,
                 image_asset_id: row.image_asset_id,
                 type_id: row.type_id,

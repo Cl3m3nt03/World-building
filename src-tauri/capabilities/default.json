@@ -117,6 +117,7 @@
     "allow-get-home-layout",
     "allow-set-home-layout",
     "allow-recent-chapters",
+    "allow-home-documents",
     "allow-mark-document-opened",
     "allow-recent-documents",
     "allow-rename-document",

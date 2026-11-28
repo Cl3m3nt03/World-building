@@ -4,6 +4,7 @@
 use sqlx::SqlitePool;
 use tauri::State;
 
+use crate::domain::documents::{self, ListedDocument};
 use crate::domain::quill::{self, RecentChapter};
 use crate::domain::ui_state::{self, HomeLayout, HomeSort};
 use crate::error::{AppError, AppResult};
@@ -48,4 +49,16 @@ pub async fn recent_chapters(
     limit: u32,
 ) -> AppResult<Vec<RecentChapter>> {
     quill::recent_chapters(&pool(&state, "recent_chapters").await?, sort, limit).await
+}
+
+/// Live documents for the « Documents récents » block (#649), in the given
+/// order, at most `limit`.
+#[tauri::command]
+#[specta::specta]
+pub async fn home_documents(
+    state: State<'_, AppState>,
+    sort: HomeSort,
+    limit: u32,
+) -> AppResult<Vec<ListedDocument>> {
+    documents::listed(&pool(&state, "home_documents").await?, sort, limit).await
 }

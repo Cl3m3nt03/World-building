@@ -382,6 +382,11 @@ export const commands = {
 	 */
 	recentChapters: (sort: HomeSort, limit: number) => typedError<RecentChapter[], AppError>(__TAURI_INVOKE("recent_chapters", { sort, limit })),
 	/**
+	 *  Live documents for the « Documents récents » block (#649), in the given
+	 *  order, at most `limit`.
+	 */
+	homeDocuments: (sort: HomeSort, limit: number) => typedError<ListedDocument[], AppError>(__TAURI_INVOKE("home_documents", { sort, limit })),
+	/**
 	 *  Creates a world named `name`, of the given genre, in a new folder inside
 	 *  `parent_dir` (the folder is named after the world), and opens it. `id`,
 	 *  a UUID chosen by the interface, lets it preview the world's atlas.
@@ -1058,6 +1063,22 @@ export type LinkKind =
 "tree" | 
 /**  The card stands for an item of a timeline (ADR 0011). */
 "timeline";
+
+/**  A document in a list of the Home (#649), with its dates. */
+export type ListedDocument = {
+	id: string,
+	kind: DocumentKind,
+	title: string,
+	/**  RFC 3339. */
+	createdAt: string,
+	updatedAt: string,
+	/**  `None`: never opened. */
+	openedAt: string | null,
+	/**  For a card: its image, where it is cropped, and its type. */
+	imageAssetId: string | null,
+	imageFocus: ImageFocus,
+	typeId: string | null,
+};
 
 /**  A map as seen by the front. */
 export type Map = {

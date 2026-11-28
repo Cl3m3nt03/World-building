@@ -13,6 +13,7 @@ import type {
   CardType,
   GraphData,
   HomeLayout,
+  ListedDocument,
   PropertyDefinition,
   RecentChapter,
   RecentDocument,
@@ -116,6 +117,8 @@ let counts: TypeCount[];
 let graph: GraphData;
 let homeLayout: HomeLayout | null;
 let chapters: RecentChapter[];
+/** The orders the documents were asked in. */
+let documentSorts: string[];
 let cards: Card[];
 /** The property ids `card_property_values` was asked for. */
 let askedProperties: string[][];
@@ -136,6 +139,7 @@ beforeEach(() => {
   savedLayouts = [];
   chapters = [];
   chapterSorts = [];
+  documentSorts = [];
   cards = [];
   askedProperties = [];
   mockIPC((command, payload) => {
@@ -152,6 +156,18 @@ beforeEach(() => {
         return graph;
       case "recent_documents":
         return recent;
+      case "home_documents": {
+        const { sort, limit } = payload as { sort: string; limit: number };
+        documentSorts.push(sort);
+        const listed: ListedDocument[] = recent.map((document, index) => ({
+          ...document,
+          imageFocus: { x: 50, y: 50 },
+          createdAt: new Date(Date.now() - (index + 1) * 2 * 86_400_000).toISOString(),
+          updatedAt: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
+        }));
+        if (sort === "oldest") listed.reverse();
+        return listed.slice(0, limit);
+      }
       case "world_stats":
         return { words: 1234, documents: 5, connections: 1 };
       case "count_cards_by_type":
@@ -688,4 +704,51 @@ test("a « Fiches d'un type » block is added with its type, and its properties 
       properties: ["people", "climate"],
     }),
   );
+});
+
+test("the recent documents can be listed by change or creation, chosen from the block's menu", async () => {
+  recent = [
+    recentCard("aria", "Aria", "character", 38),
+    recentCard("orbit", "Station Orbitale", "station", 60 * 26),
+  ];
+  await renderHome();
+  const list = await screen.findByRole("list", { name: "Documents récents" });
+  await waitFor(() => expect(list.querySelectorAll("li")).toHaveLength(2));
+  // By default: opened last first, as before.
+  expect(documentSorts.at(-1)).toBe("opened");
+  expect(screen.getByRole("region", { name: "Documents récents" }).textContent).not.toContain("·");
+
+  fireEvent.click(screen.getByRole("button", { name: "Modifier l'accueil" }));
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Documents récents »" }));
+  await act(async () => {
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Trier par" }), {
+      key: "ArrowRight",
+    });
+  });
+  expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual([
+    "Derniers ouverts",
+    "Derniers modifiés",
+    "Plus récents",
+    "Plus anciens",
+  ]);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Plus anciens" }));
+  await waitFor(() => expect(documentSorts.at(-1)).toBe("oldest"));
+  await waitFor(() =>
+    expect(
+      Array.from(
+        screen.getByRole("list", { name: "Documents récents" }).querySelectorAll("li"),
+      ).map((li) => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Station Orbitale.*créé il y a 4\sj/),
+      expect.stringMatching(/^Aria.*créé avant-hier/),
+    ]),
+  );
+  await waitFor(() =>
+    expect(savedLayouts.at(-1)?.lines[1]?.blocks[0]).toMatchObject({
+      kind: "recent",
+      sort: "oldest",
+    }),
+  );
+  // « Reprendre » is still the document opened last.
+  expect(screen.getByRole("link", { name: "Reprendre Aria" })).toBeTruthy();
 });
