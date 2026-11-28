@@ -8,7 +8,15 @@ import {
   patternScaleOf,
   patternShapes,
 } from "../patterns";
-import { centroid, hitZone, type Point, withVertexAfter, withVertexAt } from "../zones";
+import { KEYBOARD_STEP } from "../pins";
+import {
+  centroid,
+  hitZone,
+  MIN_VERTICES,
+  type Point,
+  withVertexAfter,
+  withVertexAt,
+} from "../zones";
 
 /**
  * Leaflet drawing of the zones (M4 step 4.6): SVG polygons filled with a
@@ -90,6 +98,10 @@ export type ZoneHandlers = {
   onVertexMove?: (id: string, index: number, x: number, y: number) => void;
   onVertexInsert?: (id: string, index: number, x: number, y: number) => void;
   onVertexRemove?: (id: string, index: number) => void;
+  /** A vertex moved with the arrow keys (presses in a row make one undo step). */
+  onVertexNudge?: (id: string, index: number, x: number, y: number) => void;
+  /** Accessible name of the vertex `index` (from 0) of a zone of `count`. */
+  vertexLabel?: (index: number, count: number) => string;
 };
 
 type Drawn = { zone: MapZone; polygon: L.Polygon; label: L.Tooltip | null };
@@ -127,6 +139,8 @@ type PointerAt = { clientX: number; clientY: number; target: EventTarget | null 
  * change: one undo step). A press on one of its edges adds a vertex there,
  * dragged at once. The pointer is matched against the shape in screen
  * pixels, so the reach of a vertex or an edge does not change with the zoom.
+ * A vertex pressed (or reached with Tab) is selected: it has the focus, the
+ * arrows move it and Delete removes it, as does Alt+click (#624).
  */
 export class ZoneLayers {
   private drawn = new Map<string, Drawn>();
@@ -141,6 +155,8 @@ export class ZoneLayers {
   private frame: number | null = null;
   /** Zones drawn with a shape handed over but not synced back yet: redrawn at the next sync. */
   private reshaped = new Set<string>();
+  /** The vertex to give the focus to once the handles are rebuilt (after an insert or a removal). */
+  private focusAfterSync: number | null = null;
   /** A drag just ended: the click that follows it must not reach the map. */
   private swallowClick = false;
   private element: HTMLElement;
@@ -160,7 +176,6 @@ export class ZoneLayers {
     this.element.addEventListener("pointercancel", this.onPointerCancel);
     this.element.addEventListener("lostpointercapture", this.onPointerCancel);
     this.element.addEventListener("pointerleave", this.onPointerLeave);
-    this.element.addEventListener("contextmenu", this.onContextMenu, true);
     this.element.addEventListener("click", this.onClick, true);
     map.on("movestart zoomstart", this.clearHover);
   }
@@ -251,16 +266,80 @@ export class ZoneLayers {
     }
     for (const handle of this.handles) handle.remove();
     this.handlesOf = zone.id;
-    this.handles = points.map(([x, y]) =>
-      L.marker(this.toLatLng(x, y), {
+    this.handles = points.map(([x, y], index) => {
+      const handle = L.marker(this.toLatLng(x, y), {
         icon: L.divIcon({ className: "bz-map-vertex", iconSize: [12, 12] }),
         // The map matches the pointer itself (see `hit`): the handles let it through.
         interactive: false,
-        keyboard: false,
+        // Tab reaches each vertex: the arrows move it, Delete removes it (#624).
+        keyboard: true,
+        // Selecting a vertex near the edge of the view must not move the view.
+        autoPanOnFocus: false,
         zIndexOffset: 1000,
-      }).addTo(this.map),
-    );
+      }).addTo(this.map);
+      const element = handle.getElement();
+      element?.setAttribute(
+        "aria-label",
+        this.handlers().vertexLabel?.(index, points.length) ?? String(index + 1),
+      );
+      element?.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown ArrowLeft ArrowRight Delete");
+      element?.addEventListener("keydown", (event) => this.onVertexKey(index, event));
+      element?.addEventListener("focus", () => element.classList.add("bz-selected"));
+      element?.addEventListener("blur", () => element.classList.remove("bz-selected"));
+      return handle;
+    });
     this.hovered = null;
+    if (this.focusAfterSync !== null) {
+      this.focusVertex(Math.min(this.focusAfterSync, this.handles.length - 1));
+      this.focusAfterSync = null;
+    }
+  }
+
+  /** Selects the vertex `index`: its handle takes the focus (Delete and the arrows act on it). */
+  private focusVertex(index: number) {
+    this.handles[index]?.getElement()?.focus({ preventScroll: true });
+  }
+
+  /** Keys on a focused vertex: arrows move it (Shift for more), Delete removes it, Escape leaves it. */
+  private onVertexKey(index: number, event: KeyboardEvent) {
+    // The map's own arrows must not move the view meanwhile; Ctrl+Z and Ctrl+Y go on to the page.
+    if (!(event.ctrlKey || event.metaKey)) event.stopPropagation();
+    const zone = this.selected;
+    const points = this.points();
+    const point = points[index];
+    if (!zone || !point || this.drag) return;
+    const steps: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const step = steps[event.key];
+    if (step && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      const factor = (event.shiftKey ? 5 : 1) * KEYBOARD_STEP;
+      const [x, y] = withVertexAt(points, index, [
+        point[0] + step[0] * factor,
+        point[1] + step[1] * factor,
+      ])[index] as Point;
+      this.handlers().onVertexNudge?.(zone.id, index, x, y);
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      this.removeVertex(index);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      this.element.focus({ preventScroll: true });
+    }
+  }
+
+  /** Removes the vertex `index` (a zone keeps 3), the focus going to its neighbour. */
+  private removeVertex(index: number) {
+    const zone = this.selected;
+    const count = this.points().length;
+    if (!zone || count <= MIN_VERTICES) return;
+    const focused = this.handles.some((handle) => handle.getElement() === document.activeElement);
+    if (focused) this.focusAfterSync = Math.min(index, count - 2);
+    this.handlers().onVertexRemove?.(zone.id, index);
   }
 
   /** The dragged shape as it is now: its polygon, its label and its handles. */
@@ -307,6 +386,15 @@ export class ZoneLayers {
     const hit = this.hit(event);
     const zone = this.selected;
     if (!hit || !zone) return;
+    // Alt+click on a vertex removes it (#624); Alt on an edge adds nothing.
+    if (event.altKey) {
+      if (hit.kind !== "vertex") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.suppressNextClick();
+      this.removeVertex(hit.index);
+      return;
+    }
     // Neither Leaflet (it would move the view) nor the page (a text selection) gets the press.
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -414,11 +502,11 @@ export class ZoneLayers {
     for (const handle of this.handles) handle.getElement()?.classList.remove("bz-active");
     this.setCursor(null);
     const point = drag.points[drag.index];
+    // The vertex pressed is the selected one: Delete and the arrows act on it.
+    // (Its handle already exists: an inserted one was added when the press began.)
+    if (commit) this.focusVertex(drag.index);
     if (commit && point && (drag.insertedAfter !== null || drag.moved)) {
-      this.swallowClick = true;
-      setTimeout(() => {
-        this.swallowClick = false;
-      }, 0);
+      this.suppressNextClick();
       this.reshaped.add(drag.zoneId);
       const handlers = this.handlers();
       if (drag.insertedAfter !== null) {
@@ -439,14 +527,13 @@ export class ZoneLayers {
     this.syncHandles();
   }
 
-  /** A right click on a vertex removes it (a zone keeps 3 at least). */
-  private onContextMenu = (event: MouseEvent) => {
-    const hit = this.hit(event);
-    if (hit?.kind !== "vertex" || !this.selected) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    this.handlers().onVertexRemove?.(this.selected.id, hit.index);
-  };
+  /** The click that follows a press handled here must not reach the map. */
+  private suppressNextClick() {
+    this.swallowClick = true;
+    setTimeout(() => {
+      this.swallowClick = false;
+    }, 0);
+  }
 
   private onClick = (event: MouseEvent) => {
     if (!this.swallowClick) return;
@@ -491,7 +578,6 @@ export class ZoneLayers {
     this.element.removeEventListener("pointercancel", this.onPointerCancel);
     this.element.removeEventListener("lostpointercapture", this.onPointerCancel);
     this.element.removeEventListener("pointerleave", this.onPointerLeave);
-    this.element.removeEventListener("contextmenu", this.onContextMenu, true);
     this.element.removeEventListener("click", this.onClick, true);
     this.map.off("movestart zoomstart", this.clearHover);
     if (this.frame !== null) cancelAnimationFrame(this.frame);

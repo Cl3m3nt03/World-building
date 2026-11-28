@@ -13,6 +13,7 @@ import { assetUrl, tilesUrlTemplate } from "@/lib/assets";
 import type { MapZone } from "@/lib/bindings";
 import { CARD_DROP_EVENT, type CardDropDetail } from "@/lib/cardDrop";
 import type { Point } from "../zones";
+import { editorPan } from "./editorPan";
 import { type ZoneHandlers, ZoneLayers, ZoneTrace } from "./zoneLayers";
 
 export type MapViewHandle = {
@@ -97,7 +98,9 @@ export function imageBounds(width: number, height: number): L.LatLngBoundsExpres
 
 /**
  * The map's image in Leaflet with a flat coordinate system (`CRS.Simple`,
- * ADR 0001): wheel or touchpad to zoom, drag or middle button to move;
+ * ADR 0001): wheel or touchpad to zoom; to move, drag with the left button
+ * (read only), or in the editor with the right or middle button or Space +
+ * left, anywhere;
  * focused, the arrows move and + / - zoom (Leaflet's keyboard handler).
  * Pins are Leaflet markers (draggable, focusable) whose content React
  * renders through portals. Positions given and reported are relative to
@@ -205,8 +208,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       zoomControl: false,
       keyboardPanDelta: 120,
       scrollWheelZoom: !readOnly,
+      // In the editor the left button is for working: the view moves with
+      // the right or middle button, or Space + left (editorPan, #624).
+      dragging: readOnly,
     });
     map.current = created;
+    // Before the zones: a press with Space held is a pan, never a vertex grabbed.
+    const stopEditorPan = readOnly ? null : editorPan(created);
     zoneLayers.current = new ZoneLayers(
       created,
       toLatLng,
@@ -238,7 +246,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         clientY: event.originalEvent.clientY,
       });
     });
-    // The middle button drags too (Leaflet only drags with the left one).
+    // The middle button never starts the browser's autoscroll.
     const onMiddleDown = (event: MouseEvent) => {
       if (event.button === 1) event.preventDefault();
     };
@@ -258,6 +266,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     window.addEventListener(CARD_DROP_EVENT, onDrop);
     const ownMarkers = markers.current;
     return () => {
+      stopEditorPan?.();
       window.removeEventListener(CARD_DROP_EVENT, onDrop);
       element.removeEventListener("mousedown", onMiddleDown);
       ownMarkers.clear();

@@ -223,7 +223,7 @@ describe("M4: the map", () => {
     );
   });
 
-  it("adds a vertex with a click on an edge of the selected zone (#622)", async () => {
+  it("adds a vertex on an edge and removes one with Delete (#622, #624)", async () => {
     const vertices = () =>
       browser.execute(() =>
         [...document.querySelectorAll(".bz-map-vertex:not(.bz-map-vertex-ghost)")].map(
@@ -244,6 +244,16 @@ describe("M4: the map", () => {
     await clickMap(x, y);
     await browser.waitUntil(async () => (await vertices()).length === 11, {
       timeoutMsg: "no vertex was added on the edge",
+    });
+    // A click selects a vertex, Delete removes it (#624).
+    const [c] = (await vertices()) as [number[]];
+    await clickMap(
+      (c[0] as number) - (area.x + size.width / 2),
+      (c[1] as number) - (area.y + size.height / 2),
+    );
+    await browser.keys("Delete");
+    await browser.waitUntil(async () => (await vertices()).length === 10, {
+      timeoutMsg: "Delete did not remove the selected vertex",
     });
   });
 

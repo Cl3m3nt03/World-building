@@ -28,6 +28,7 @@ const handlers = {
   onVertexMove: vi.fn(),
   onVertexInsert: vi.fn(),
   onVertexRemove: vi.fn(),
+  onVertexNudge: vi.fn(),
 };
 
 beforeEach(() => {
@@ -172,4 +173,61 @@ test("a press away from the selected zone is left to the map", () => {
   expect(pointer("pointerdown", 20, 20).defaultPrevented).toBe(false);
   expect(handlers.onVertexMove).not.toHaveBeenCalled();
   expect(handlers.onVertexInsert).not.toHaveBeenCalled();
+});
+
+test("Alt+click removes a vertex, a right click no longer does (#624)", () => {
+  const zone = newZone("l1", SQUARE);
+  show(zone);
+  const right = new MouseEvent("contextmenu", { clientX: 20, clientY: 20, bubbles: true });
+  element.dispatchEvent(right);
+  expect(handlers.onVertexRemove).not.toHaveBeenCalled();
+
+  expect(pointer("pointerdown", 60, 21, { altKey: true }).defaultPrevented).toBe(true);
+  pointer("pointerup", 60, 21, { altKey: true });
+  expect(handlers.onVertexRemove).toHaveBeenCalledWith(zone.id, 1);
+  // Alt on an edge adds nothing.
+  pointer("pointerdown", 40, 20, { altKey: true, pointerId: 2 });
+  pointer("pointerup", 40, 20, { altKey: true, pointerId: 2 });
+  expect(handlers.onVertexInsert).not.toHaveBeenCalled();
+});
+
+test("a pressed vertex is selected: Delete removes it, the arrows move it", () => {
+  const zone = newZone("l1", SQUARE);
+  show(zone);
+  const handles = () => [...element.querySelectorAll<HTMLElement>(".bz-map-vertex")];
+  expect(handles().every((handle) => handle.tabIndex === 0)).toBe(true);
+  expect(handles()[2]?.getAttribute("aria-label")).toBe("3");
+
+  pointer("pointerdown", 60, 60);
+  pointer("pointerup", 60, 60);
+  expect(document.activeElement).toBe(handles()[2]);
+  expect(handles()[2]?.classList.contains("bz-selected")).toBe(true);
+
+  const key = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    document.activeElement?.dispatchEvent(event);
+    return event;
+  };
+  key({ key: "ArrowRight" });
+  const [, index, x, y] = handlers.onVertexNudge.mock.calls[0] ?? [];
+  expect(index).toBe(2);
+  expect(x).toBeCloseTo(0.605);
+  expect(y).toBeCloseTo(0.6);
+
+  // Ctrl+Z goes on to the page (undo); other keys stay with the vertex.
+  const parent = vi.fn();
+  element.addEventListener("keydown", parent);
+  key({ key: "z", ctrlKey: true });
+  key({ key: "ArrowUp" });
+  expect(parent).toHaveBeenCalledTimes(1);
+
+  key({ key: "Delete" });
+  expect(handlers.onVertexRemove).toHaveBeenCalledWith(zone.id, 2);
+  // The page removes it: the focus goes to the vertex that took its place.
+  show({ ...zone, points: SQUARE.filter((_, at) => at !== 2) });
+  expect(document.activeElement).toBe(handles()[2]);
+  // Three left: no more removal.
+  handlers.onVertexRemove.mockClear();
+  key({ key: "Backspace" });
+  expect(handlers.onVertexRemove).not.toHaveBeenCalled();
 });

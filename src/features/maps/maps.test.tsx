@@ -257,6 +257,15 @@ test("a map whose background was deleted says so", async () => {
   ).toBeTruthy();
 });
 
+test("in the editor a left drag never moves the view: Leaflet's own drag is off (#624)", async () => {
+  stored = map("Arda");
+  await renderAt("/world/demo/world/map/m1");
+  const area = await screen.findByRole("application", { name: /^Carte / });
+  // Leaflet marks a container it drags with the left button "leaflet-grab".
+  await waitFor(() => expect(area.classList.contains("leaflet-container")).toBe(true));
+  expect(area.classList.contains("leaflet-grab")).toBe(false);
+});
+
 test("layers: added on top and named at once, hidden, moved, deleted, and saved", async () => {
   stored = map("Arda");
   await renderAt("/world/demo/world/map/m1");

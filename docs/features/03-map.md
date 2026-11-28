@@ -14,7 +14,7 @@ On crée une map depuis l'espace World, comme les autres documents, en important
 
 ## Navigation
 
-- Zoom à la molette ou au pavé tactile, déplacement par glisser ou au bouton du milieu de la souris.
+- Zoom à la molette ou au pavé tactile. Dans l'éditeur, le clic gauche sert à travailler : on se déplace en glissant avec le **clic droit**, le bouton du milieu ou `Espace` + clic gauche, où qu'on commence ; glisser le fond au clic gauche ne fait rien. Une map en lecture (bloc d'une fiche, wiki) se déplace en la glissant au clic gauche, comme l'arbre.
 - Bouton « recentrer » pour revenir à la vue d'ensemble.
 - Les très grandes images (plus de 8 000 px de côté) sont découpées en tuiles par le Rust à l'import, pour rester fluides.
 
@@ -38,7 +38,7 @@ On crée une map depuis l'espace World, comme les autres documents, en important
 
 - **Label** : texte, police, taille.
 - **Carte liée** : la région entière pointe vers une carte.
-- **Forme** : on déplace un sommet (la zone suit en direct), on en ajoute un en cliquant sur un bord, on en supprime un par clic droit.
+- **Forme** : on déplace un sommet (la zone suit en direct), on en ajoute un en cliquant sur un bord, on en supprime un par `Alt`+clic ou `Suppr` sur le sommet sélectionné.
 - **Apparence** : couleur, opacité et **motif de remplissage** (plein, hachures, points, croisillons), avec son **échelle**.
 - **Calque** d'appartenance.
 
@@ -91,6 +91,8 @@ La map est **sauvegardée automatiquement** : chaque modification est persistée
 **Ajouté après les retours de test (#622)** : l'édition des sommets d'une zone sélectionnée est plus fluide. Un sommet se saisit dans un rayon de 10 px autour de son disque ; pendant le glissé, la zone et son label se redessinent à chaque image (directement sur la carte, sans recalculer la page), et le relâchement fait une seule étape d'annulation. Les petits points au milieu des bords disparaissent : au survol d'un bord (à 6 px près), le curseur « + » (`copy`) et un sommet fantôme montrent où le clic ajoutera un sommet, qu'on peut glisser aussitôt sans relâcher (ajout et déplacement font une seule étape). Un sommet survolé ou glissé s'entoure d'un léger halo (couleur `--primary`, les deux thèmes), avec le curseur « main ». `Échap` pendant un glissé remet la forme comme avant. Un pin ou un texte posé sur un bord garde ses clics ; les sommets passent au-dessus. Les outils Zone et Texte, en attente d'un clic, gardent la main.
 
 **Ajouté après les retours de test (#625)** : quand le motif n'est pas « Plein », le panneau de la zone montre un curseur « Échelle du motif » de 50 % à 400 % (pas de 10 %, 100 % par défaut, l'aspect d'avant) ; glisser le curseur fait une seule étape d'annulation. L'échelle est enregistrée avec la zone (colonne `pattern_scale`, migration 0027, 1 pour les zones existantes, bornée de 0,5 à 4 côté Rust). Elle s'applique sur la carte (éditeur, bloc d'une fiche, wiki de l'app), où la tuile garde sa taille à l'écran quel que soit le zoom, et dans le **site exporté**, qui dessine désormais les motifs (il remplissait tout en plein) : la tuile y est calculée pour une carte affichée sur environ 1 000 px de large.
+
+**Ajouté après les retours de test (#624)** : dans l'éditeur, un glissé au **clic droit** déplace la vue, qu'il commence sur le fond, une zone, un pin ou un texte (curseur « main fermée » pendant le geste) ; au-delà de 4 px, c'est un déplacement et le menu contextuel ne s'ouvre pas au relâchement ; un clic droit sans bouger ouvre toujours « Ajouter une épingle / une fiche ici ». Le bouton du milieu déplace aussi la vue, de même que le clic gauche tant qu'on tient `Espace` (curseur « main » ; ce clic ne pose ni ne saisit rien). En revanche, **glisser le fond au clic gauche ne déplace plus la vue** dans l'éditeur : un sommet ou un pin manqué ne fait plus bouger la carte (rien d'autre ne se passe pour l'instant, pas de sélection au lasso). Les maps en lecture et l'arbre gardent le glissé au clic gauche. Le clic droit ne supprime plus de sommet : un sommet pressé (ou atteint avec `Tab`) est **sélectionné** (disque plein, il a le focus) ; `Suppr` ou `Retour arrière` le retire, le focus passant au voisin, et `Alt`+clic retire un sommet directement (3 au minimum) ; les flèches le déplacent (`Maj` pour aller plus vite, des appuis rapprochés font une seule étape d'annulation) et `Échap` rend le focus à la carte. Les textes d'aide (sous la carte et dans le panneau de la zone) le disent. Les maps en lecture (bloc d'une fiche, wiki) ne changent pas.
 
 **Réalisé en M4 (4.3)** : une image de fond de plus de 8 000 px de côté est découpée par le Rust en tuiles JPEG de 256 px (pyramide de niveaux, de la taille réelle jusqu'à une seule tuile), dans `tiles/<map>/` du dossier du monde, à la création de la map et à chaque changement de fond (la création ou le changement attend la fin du découpage ; si l'attente dure, une fenêtre « Préparation de la carte… » le signale). La map charge alors seulement les tuiles visibles, à la résolution du zoom. Les tuiles d'une map supprimée pour de bon sont retirées à la réouverture du monde.
 
