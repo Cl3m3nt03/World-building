@@ -30,7 +30,7 @@ Une **date** est une année, avec un mois et un jour facultatifs. Une date sans 
 
 ## Navigation
 
-- Défilement horizontal à la molette ou au glisser. Le zoom (Ctrl + molette, `+` / `-`) passe des siècles aux années, puis aux mois et aux jours. La graduation s'adapte au zoom.
+- Défilement horizontal à la molette ou au glisser (Maj + molette, ↑ / ↓ ou le glisser pour monter et descendre, #633). Le zoom (Ctrl + molette, `+` / `-`) passe des siècles aux années, puis aux mois et aux jours. La graduation s'adapte au zoom.
 - « Tout voir » cadre toute la frise. « Aller à une date » centre la vue sur une date.
 - Au clavier : flèches pour se déplacer, Tab pour passer d'un élément à l'autre, Entrée pour ouvrir un élément.
 
@@ -120,6 +120,11 @@ Lâchée **sur un élément** (sa bulle, son segment ou sa barre, entouré penda
 - **Graduation** : entre les années, des traits courts sans nom marquent les mois ; au zoom des mois et des jours, chaque jour a son trait. Les jours nommés vont de 5 en 5 jusqu'au bout du mois (un mois de 36 jours finit par 35).
 - **Repère** : au zoom des mois, l'année du milieu de la vue est écrite à gauche, sous l'axe (« 303 AdA ») ; au zoom des jours, le mois et l'année (« Brume 303 AdA »). En vue Pistes, il est à droite de la règle.
 - Les dates rangées ne changent pas de format : ce sont toujours des jours depuis l'an 0 du calendrier, avec leur précision (ADR 0011).
+
+**Monter et descendre (#633, partie de #589)** : la frise défile aussi de haut en bas, au-dessus et en dessous de ses pistes.
+- **Molette** : le temps, comme avant. **Maj + molette** : haut et bas (Windows envoie alors la molette de côté, c'est compté pareil). **Ctrl + molette** : le zoom, comme avant. Le **glisser** sur le fond déplace dans les deux sens ; au clavier, **↑ / ↓** montent et descendent (← → restent le temps). Dans une carte (bloc « Frise »), la molette seule fait toujours défiler la carte.
+- **Vue Axe** : le dessin monte ou descend jusqu'à ce que son axe, ou ses bulles les plus hautes, atteignent le milieu de la vue (30 % de la vue reste remplie). Elle s'ouvre comme avant ; quand les bulles sont trop nombreuses pour la hauteur, l'axe et sa graduation restent en vue, et on descend pour voir les bulles du haut. Un élément atteint par Tab vient aussi en vue de haut en bas.
+- **Vue Pistes** : une demi-vue de marge au-dessus de la première piste et sous la dernière. Les pistes s'ouvrent centrées sous la règle quand elles tiennent dans la vue, sinon en haut, juste sous la règle.
 
 ## Critères d'acceptation
 

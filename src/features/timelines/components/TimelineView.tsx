@@ -8,6 +8,7 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -61,6 +62,12 @@ const AXIS_FOOT = 64;
 const BLEED = 2000;
 /** One key press pans this share of the view. */
 const PAN_STEP = 0.15;
+/**
+ * How far the drawing scrolls up and down (#633): the axis view keeps at
+ * least this share of its height filled; the track view has half its
+ * height of room above the first track and below the last.
+ */
+const KEEP_IN_VIEW = 0.3;
 /** One key press (or button) zooms by this factor. */
 export const ZOOM_STEP = 1.6;
 
@@ -289,6 +296,25 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
       }),
     [],
   );
+  // Up and down (#633): the axis view moves its drawing by `shiftY` pixels,
+  // the track view scrolls its box (whose height is `boxHeight`).
+  const box = useRef<HTMLDivElement>(null);
+  const [boxHeight, setBoxHeight] = useState(0);
+  const [shiftY, setShiftY] = useState(0);
+  const shiftRange = useRef({ low: 0, high: 0 });
+  // Where the axis is drawn, in the axis view.
+  const axisAt = useRef(0);
+  const modeNow = useRef(mode);
+  modeNow.current = mode;
+  /** Scrolls up or down by `delta` pixels (positive: further down, as the wheel does). */
+  const scrollY = useCallback((delta: number) => {
+    if (modeNow.current === "axis") {
+      const { low, high } = shiftRange.current;
+      setShiftY((current) => Math.min(Math.max(current - delta, low), high));
+    } else if (box.current) {
+      box.current.scrollTop += delta;
+    }
+  }, []);
 
   // The width of the drawing; the first one frames the timeline.
   useEffect(() => {
@@ -302,6 +328,16 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // The height of the box the track view scrolls in.
+  useEffect(() => {
+    const element = box.current;
+    if (!element || mode !== "tracks") return;
+    const observer = new ResizeObserver(([entry]) =>
+      setBoxHeight(Math.round(entry?.contentRect.height ?? 0)),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [mode]);
   // The item to show, centred: at first, then each time another is asked for.
   const focused = useRef<string | null>(null);
   useEffect(() => {
@@ -354,6 +390,11 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
       if (embedded && !(event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
       const x = event.clientX - element.getBoundingClientRect().left;
+      // With Shift, up and down (#633): Windows turns its wheel sideways.
+      if (event.shiftKey && !(event.ctrlKey || event.metaKey)) {
+        scrollY(Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX);
+        return;
+      }
       setView((current) => {
         if (!current) return current;
         if (event.ctrlKey || event.metaKey) {
@@ -365,23 +406,29 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, [embedded, setView]);
+  }, [embedded, setView, scrollY]);
 
-  // A drag on the background pans; a click there (no drag) clears the selection.
-  const drag = useRef<{ x: number; moved: boolean } | null>(null);
+  // A drag on the background pans, sideways and up or down (#633); a click
+  // there (no drag) clears the selection.
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target as Element).closest("button")) return;
-    drag.current = { x: event.clientX, moved: false };
+    drag.current = { x: event.clientX, y: event.clientY, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const current = drag.current;
     if (!current) return;
     const dx = event.clientX - current.x;
-    if (!current.moved && Math.abs(dx) < 3) return;
+    const dy = event.clientY - current.y;
+    if (!current.moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
     current.moved = true;
     current.x = event.clientX;
-    setView((latest) => latest && { ...latest, start: latest.start - dx / latest.scale });
+    current.y = event.clientY;
+    if (dx !== 0) {
+      setView((latest) => latest && { ...latest, start: latest.start - dx / latest.scale });
+    }
+    if (dy !== 0) scrollY(-dy);
   };
   const onPointerUp = () => {
     if (drag.current && !drag.current.moved) onSelect(null);
@@ -393,8 +440,11 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     const pan = (share: number) =>
       setView({ ...view, start: view.start + (share * width) / view.scale });
     const step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
+    const shown = mode === "axis" ? height : boxHeight;
     if (event.key === "ArrowLeft") pan(-step);
     else if (event.key === "ArrowRight") pan(step);
+    else if (event.key === "ArrowUp") scrollY(-step * shown);
+    else if (event.key === "ArrowDown") scrollY(step * shown);
     else if (event.key === "+" || event.key === "=") setView(zoomAt(view, ZOOM_STEP, width / 2));
     else if (event.key === "-") setView(zoomAt(view, 1 / ZOOM_STEP, width / 2));
     else if (event.key === "0") fitAll();
@@ -597,7 +647,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
         className="pointer-events-none absolute inset-y-0 z-[15] border-l-2 border-dashed border-primary"
         style={{ left: guide.x }}
       >
-        <span className="absolute top-2 left-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground shadow">
+        <span className="sticky top-2 ml-1.5 inline-block rounded-full bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground shadow">
           {formatDate(calendar, guide.day, visibleUnit, words)}
         </span>
       </div>
@@ -624,7 +674,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
               className="pointer-events-none absolute inset-y-0 z-[15] border-l-2 border-dashed border-primary"
               style={{ left: Math.min(Math.max(xOf(view, day), -BLEED), width + BLEED) }}
             >
-              <span className="absolute top-2 left-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground shadow">
+              <span className="sticky top-2 ml-1.5 inline-block rounded-full bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground shadow">
                 {text}
               </span>
             </div>
@@ -632,12 +682,19 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
         })()
       : null;
 
-  // A focused item out of sight (Tab) comes into the middle.
+  // A focused item out of sight (Tab) comes into the middle; in the axis
+  // view, its bubble also comes into sight up or down (#633).
   const reveal = (item: TimelineItem) => {
     if (area.current) area.current.scrollLeft = 0;
+    if (mode === "axis" && box.current) box.current.scrollTop = 0;
     if (!view) return;
     const x = xOf(view, item.start);
     if (x < 0 || x > width - 40) setView(centerOn(view, item.start, width));
+    if (mode === "axis" && axis) {
+      const top = axisAt.current - 22 - (axis.levelOf.get(item.id) ?? 0) * LEVEL_GAP - BUBBLE_H;
+      if (top < 8) scrollY(top - 8);
+      else if (top + BUBBLE_H > height - 8) scrollY(top + BUBBLE_H - height + 8);
+    }
   };
 
   const selectedItem = selectedId
@@ -725,6 +782,27 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     return { byTrack, laneOf, height };
   }, [timeline.tracks, shown, calendar, cardsById, scale]);
 
+  // The track view: half a view of room above the first track and below
+  // the last; the tracks open centred when they fit, else at the top (#633).
+  const room = mode === "tracks" && boxHeight > 0 ? Math.round(boxHeight / 2) : 0;
+  const tracksHeight = timeline.tracks.reduce(
+    (sum, track) => sum + (layout.height.get(track.id) ?? 0),
+    0,
+  );
+  const centred = useRef(false);
+  useLayoutEffect(() => {
+    if (mode !== "tracks") {
+      centred.current = false;
+      return;
+    }
+    const element = box.current;
+    if (!element || room === 0 || centred.current) return;
+    centred.current = true;
+    const visible = boxHeight - RULER_H;
+    element.scrollTop =
+      tracksHeight < visible ? Math.max(0, room - (visible - tracksHeight) / 2) : room;
+  }, [mode, room, boxHeight, tracksHeight]);
+
   const clampX = (x: number) => Math.min(Math.max(x, -BLEED), width + BLEED);
 
   // The axis view: each bubble on the first level where it runs into no other.
@@ -787,14 +865,25 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
   } as const;
 
   if (axis) {
-    // The axis sits low enough for every level of bubbles above it.
-    const axisY = Math.max(Math.round(height * 0.58), 48 + axis.levels * LEVEL_GAP + BUBBLE_H);
+    // The axis sits low enough for every level of bubbles above it, yet with
+    // its graduation in sight; up and down, the drawing moves by `shiftY`
+    // until its bottom or its top reaches the middle of the view (#633).
+    const above = 48 + axis.levels * LEVEL_GAP + BUBBLE_H;
+    const placed = Math.max(Math.round(height * 0.58), above);
+    const natural = Math.min(placed, Math.max(Math.round(height * 0.58), height - AXIS_FOOT));
+    const low = Math.min(0, Math.round(height * KEEP_IN_VIEW) - AXIS_FOOT - natural);
+    const high = Math.max(0, Math.round(height * (1 - KEEP_IN_VIEW)) + above - natural);
+    shiftRange.current = { low, high };
+    const axisY = natural + Math.min(Math.max(shiftY, low), high);
+    axisAt.current = axisY;
     return (
-      <div className="timeline-dots relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-lg border border-border/60">
+      <div
+        ref={box}
+        className="timeline-dots relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border/60"
+      >
         <div
           {...drawingProps}
-          className="relative h-full min-h-full cursor-grab touch-none overflow-x-clip outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
-          style={{ minHeight: axisY + AXIS_FOOT }}
+          className="relative h-full cursor-grab touch-none overflow-clip outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
         >
           <p id={hintId} className="sr-only">
             {t("timelines.keysHint")}
@@ -921,7 +1010,10 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
   }
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-background/40">
+    <div
+      ref={box}
+      className="relative min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-background/40"
+    >
       <div className="flex min-h-full w-full">
         {/* Track names, beside their rows. */}
         <div className="sticky left-0 z-20 w-40 shrink-0 border-r border-border bg-background/85 backdrop-blur">
@@ -929,6 +1021,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
             className="sticky top-0 z-10 border-b border-border bg-background/85 backdrop-blur"
             style={{ height: RULER_H }}
           />
+          <div aria-hidden style={{ height: room }} />
           {timeline.tracks.map((track) => (
             <div
               key={track.id}
@@ -943,6 +1036,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
               <span className="min-w-0 break-words">{track.name}</span>
             </div>
           ))}
+          <div aria-hidden style={{ height: room }} />
         </div>
         <div
           {...drawingProps}
@@ -1035,7 +1129,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
                 links={timeline.links ?? []}
                 points={(() => {
                   const points = new Map<string, { x: number; y: number }>();
-                  let top = RULER_H;
+                  let top = RULER_H + room;
                   for (const track of timeline.tracks) {
                     for (const item of layout.byTrack.get(track.id) ?? []) {
                       points.set(item.id, {
@@ -1049,6 +1143,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
                 })()}
                 selectedId={selectedId}
               />
+              <div aria-hidden style={{ height: room }} />
               {timeline.tracks.map((track) => (
                 <ul
                   key={track.id}
@@ -1074,6 +1169,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
                   })}
                 </ul>
               ))}
+              <div aria-hidden style={{ height: room }} />
             </>
           )}
           {dropGuide}
