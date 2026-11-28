@@ -74,6 +74,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::settings::duplicate_world,
         commands::properties::list_type_properties,
         commands::properties::card_properties,
+        commands::properties::card_property_values,
         commands::properties::create_property,
         commands::properties::rename_property,
         commands::properties::set_property_kind,

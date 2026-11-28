@@ -2,8 +2,8 @@ use sqlx::SqlitePool;
 use tauri::State;
 
 use crate::domain::properties::{
-    self, CardProperty, PropertyDefinition, PropertyKind, PropertyOptionInput, PropertyOwner,
-    PropertyValue,
+    self, CardProperties, CardProperty, PropertyDefinition, PropertyKind, PropertyOptionInput,
+    PropertyOwner, PropertyValue,
 };
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -37,6 +37,22 @@ pub async fn card_properties(
     card_id: String,
 ) -> AppResult<Vec<CardProperty>> {
     properties::of_card(&pool(&state, "card_properties").await?, &card_id).await
+}
+
+/// Some properties of some cards, for the Home's « Fiches d'un type » (#648).
+#[tauri::command]
+#[specta::specta]
+pub async fn card_property_values(
+    state: State<'_, AppState>,
+    card_ids: Vec<String>,
+    property_ids: Vec<String>,
+) -> AppResult<Vec<CardProperties>> {
+    properties::of_cards(
+        &pool(&state, "card_property_values").await?,
+        &card_ids,
+        &property_ids,
+    )
+    .await
 }
 
 /// Adds a property to a type or a card.

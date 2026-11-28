@@ -204,6 +204,14 @@ impl PropertyValue {
     }
 }
 
+/// Some properties of a card, with its values (#648).
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CardProperties {
+    pub card_id: String,
+    pub properties: Vec<CardProperty>,
+}
+
 /// A property as a card shows it: its definition and the card's value.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -519,6 +527,35 @@ pub async fn delete(pool: &SqlitePool, id: &str) -> AppResult<()> {
     get(pool, id).await?;
     links::remove_detail(pool, LinkKind::Property, id).await?;
     queries::delete(pool, id).await
+}
+
+/// Some properties of some cards, for the Home's « Fiches d'un type »
+/// (#648): for each card, in the order given, the properties among
+/// `property_ids` that it shows, in that order. A card or a property that
+/// no longer exists is left out. At most 24 cards and 4 properties.
+pub async fn of_cards(
+    pool: &SqlitePool,
+    card_ids: &[String],
+    property_ids: &[String],
+) -> AppResult<Vec<CardProperties>> {
+    let mut out = Vec::new();
+    for card_id in card_ids.iter().take(24) {
+        if db::cards::get(pool, card_id).await?.is_none() {
+            continue;
+        }
+        let shown = of_card(pool, card_id).await?;
+        let properties = property_ids
+            .iter()
+            .take(4)
+            .filter_map(|id| shown.iter().find(|property| property.definition.id == *id))
+            .cloned()
+            .collect();
+        out.push(CardProperties {
+            card_id: card_id.clone(),
+            properties,
+        });
+    }
+    Ok(out)
 }
 
 /// The properties a card shows, in order: its type's (the parent type's

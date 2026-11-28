@@ -5,8 +5,8 @@ import { useToasts } from "@/app/stores/toasts";
 import { Button } from "@/components/ui/button";
 import type { HomeBlock, HomeBlockKind, HomeLayout } from "@/lib/bindings";
 import { useHomeLayout } from "../hooks/useHomeLayout";
-import { add, addableKinds, remove } from "../layout/model";
-import { BLOCK_LOOKS } from "./HomeBlocks";
+import { add, addableKinds, type BlockOptions, remove } from "../layout/model";
+import { useBlockTitle } from "./HomeBlocks";
 import { AddBlockMenu } from "./HomeLayoutView";
 
 /**
@@ -18,11 +18,12 @@ export function useHomeEditing() {
   const show = useToasts((state) => state.show);
   const { layout, customized, saved, update, replace } = useHomeLayout();
   const [editing, setEditing] = useState(false);
+  const title = useBlockTitle();
 
-  const addBlock = (kind: HomeBlockKind, lineIndex: number | null) => {
+  const addBlock = (kind: HomeBlockKind, lineIndex: number | null, options?: BlockOptions) => {
     let id = "";
     update((previous) => {
-      const added = add(previous, kind, lineIndex);
+      const added = add(previous, kind, lineIndex, undefined, options);
       id = added.id;
       return added.layout;
     });
@@ -32,7 +33,7 @@ export function useHomeEditing() {
   const removeBlock = (block: HomeBlock) => {
     const before: HomeLayout = layout;
     update((previous) => remove(previous, block.id));
-    const name = t(BLOCK_LOOKS[block.kind].title);
+    const name = title(block);
     show({
       message: t("home.layout.removed", { name }),
       action: {
@@ -110,7 +111,11 @@ export function HomeLayoutBar({ state }: { state: HomeEditing }) {
 
   return (
     <div role="toolbar" aria-label={t("home.layout.toolbar")} className="flex flex-wrap gap-2">
-      <AddBlockMenu kinds={state.addable} onAdd={(kind) => state.add(kind, null)} align="end">
+      <AddBlockMenu
+        kinds={state.addable}
+        onAdd={(kind, options) => state.add(kind, null, options)}
+        align="end"
+      >
         <Button
           variant="secondary"
           size="sm"

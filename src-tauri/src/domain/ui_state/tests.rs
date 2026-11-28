@@ -75,6 +75,8 @@ fn block(id: &str, kind: HomeBlockKind, span: u8) -> HomeBlock {
         span,
         sort: None,
         count: None,
+        type_id: None,
+        properties: None,
     }
 }
 
@@ -185,4 +187,30 @@ async fn a_list_block_keeps_its_sort_and_a_bounded_count() {
     };
     assert_eq!(saved, Some(expected.clone()));
     assert_eq!(home_layout(&world.pool).await.unwrap(), Some(expected));
+}
+
+#[tokio::test]
+async fn a_type_cards_block_keeps_its_type_and_four_properties_at_most() {
+    let (_dir, world) = world().await;
+    let ids = |list: &[&str]| list.iter().map(|id| (*id).to_string()).collect::<Vec<_>>();
+    let layout = HomeLayout {
+        lines: vec![HomeLine {
+            blocks: vec![HomeBlock {
+                sort: Some(HomeSort::Name),
+                type_id: Some("place".into()),
+                properties: Some(ids(&["a", "b", "a", "", "c", "d", "e"])),
+                ..block("t", HomeBlockKind::TypeCards, 12)
+            }],
+        }],
+    };
+
+    let saved = set_home_layout(&world.pool, Some(layout))
+        .await
+        .unwrap()
+        .unwrap();
+
+    let saved = &saved.lines[0].blocks[0];
+    assert_eq!(saved.type_id.as_deref(), Some("place"));
+    assert_eq!(saved.sort, Some(HomeSort::Name));
+    assert_eq!(saved.properties, Some(ids(&["a", "b", "c", "d"])));
 }
