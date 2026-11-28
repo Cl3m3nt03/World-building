@@ -1839,5 +1839,19 @@
   "home.layout.over": "{{name}} au niveau du bloc {{position}} sur {{count}}.",
   "home.layout.overFree": "{{name}} sur la place libre de la ligne {{line}}.",
   "home.layout.dropped": "{{name}} déposé, position {{position}} sur {{count}}.",
-  "home.layout.cancelled": "Déplacement annulé : {{name}} reste en position {{position}} sur {{count}}."
+  "home.layout.cancelled": "Déplacement annulé : {{name}} reste en position {{position}} sur {{count}}.",
+  "home.chapters": "Derniers chapitres",
+  "home.chaptersNone": "Les chapitres que vous écrivez dans Quill apparaîtront ici.",
+  "home.chaptersOpenQuill": "Ouvrir Quill",
+  "home.chapterLink": "{{title}}, dans {{story}}",
+  "home.chapterWritten": "écrit {{when}}",
+  "home.chapterCreated": "créé {{when}}",
+  "home.sort.title": "Trier par",
+  "home.sort.opened": "Derniers ouverts",
+  "home.sort.updated": "Derniers modifiés",
+  "home.sort.newest": "Plus récents",
+  "home.sort.oldest": "Plus anciens",
+  "home.count.title": "Nombre affiché",
+  "home.count.value_one": "{{count}} élément",
+  "home.count.value_other": "{{count}} éléments"
 }

@@ -1,9 +1,11 @@
-//! The Home of the open world: its layout (ADR 0023).
+//! The Home of the open world: its layout (ADR 0023) and the lists of its
+//! blocks.
 
 use sqlx::SqlitePool;
 use tauri::State;
 
-use crate::domain::ui_state::{self, HomeLayout};
+use crate::domain::quill::{self, RecentChapter};
+use crate::domain::ui_state::{self, HomeLayout, HomeSort};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -34,4 +36,16 @@ pub async fn set_home_layout(
     layout: Option<HomeLayout>,
 ) -> AppResult<Option<HomeLayout>> {
     ui_state::set_home_layout(&pool(&state, "set_home_layout").await?, layout).await
+}
+
+/// Chapters of every story for the « Derniers chapitres » block (#647), in
+/// the given order, at most `limit`.
+#[tauri::command]
+#[specta::specta]
+pub async fn recent_chapters(
+    state: State<'_, AppState>,
+    sort: HomeSort,
+    limit: u32,
+) -> AppResult<Vec<RecentChapter>> {
+    quill::recent_chapters(&pool(&state, "recent_chapters").await?, sort, limit).await
 }

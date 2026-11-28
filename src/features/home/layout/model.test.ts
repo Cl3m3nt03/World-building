@@ -3,6 +3,7 @@ import type { HomeBlock, HomeBlockKind, HomeLayout } from "@/lib/bindings";
 import {
   add,
   addableKinds,
+  countOf,
   DEFAULT_LAYOUT,
   free,
   leaveLine,
@@ -15,6 +16,8 @@ import {
   placeInFree,
   remove,
   resize,
+  setOptions,
+  sortOf,
 } from "./model";
 
 const block = (id: string, span: number, kind: HomeBlockKind = "graph"): HomeBlock => ({
@@ -128,12 +131,28 @@ test("the border on the right of a block shares with its neighbour or uses the f
 test("adding and removing blocks; single kinds once", () => {
   const without = remove(DEFAULT_LAYOUT, "manage");
   expect(shape(without)).toEqual(["graph:9", "recent:9"]);
-  expect(addableKinds(DEFAULT_LAYOUT)).toEqual([]);
-  expect(addableKinds(without)).toEqual(["manage"]);
+  expect(addableKinds(DEFAULT_LAYOUT)).toEqual(["chapters"]);
+  expect(addableKinds(without)).toEqual(["chapters", "manage"]);
   // At a free place: as wide as it.
   expect(shape(add(without, "manage", 0, "m").layout)).toEqual(["graph:9 m:3", "recent:9"]);
   // On a new line.
   expect(shape(add(without, "manage", null, "m").layout)).toEqual(["graph:9", "recent:9", "m:4"]);
   // Everything removed: no line left.
   expect(remove(remove(without, "graph"), "recent")).toEqual({ lines: [] });
+});
+
+test("a list block has its kind's order and count until it chooses its own", () => {
+  const { layout, id } = add(DEFAULT_LAYOUT, "chapters", 1, "c");
+  const chapters = layout.lines[1]?.blocks.find((b) => b.id === id) as HomeBlock;
+  expect(sortOf(chapters)).toBe("updated");
+  expect(countOf(chapters)).toBe(6);
+  const chosen = setOptions(layout, id, { sort: "oldest", count: 4 });
+  const block = chosen.lines[1]?.blocks.find((b) => b.id === id) as HomeBlock;
+  expect([sortOf(block), countOf(block)]).toEqual(["oldest", 4]);
+  // An order the kind does not offer is dropped; a count is bounded.
+  const odd = normalize(setOptions(layout, id, { sort: "opened", count: 99 }));
+  const tidy = odd.lines[1]?.blocks.find((b) => b.id === id) as HomeBlock;
+  expect([tidy.sort, sortOf(tidy), countOf(tidy)]).toEqual([null, "updated", 24]);
+  // Blocks that are not lists have no order.
+  expect(sortOf({ id: "g", kind: "graph", span: 9 })).toBeNull();
 });

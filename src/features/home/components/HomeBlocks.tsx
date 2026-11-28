@@ -1,20 +1,43 @@
 import { Link } from "@tanstack/react-router";
-import { History, Images, type LucideIcon, Palette, Settings2, Shapes, Share2 } from "lucide-react";
+import {
+  BookOpenText,
+  History,
+  Images,
+  type LucideIcon,
+  Palette,
+  Settings2,
+  Shapes,
+  Share2,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useUiStore } from "@/app/stores/ui";
 import { HomeGraphPreview } from "@/features/graphs";
-import type { HomeBlock, HomeBlockKind } from "@/lib/bindings";
+import type { HomeBlock, HomeBlockKind, HomeSort } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
+import { countOf, sortOf } from "../layout/model";
+import { RecentChapters } from "./RecentChapters";
 import { RecentDocuments } from "./RecentDocuments";
 
 /** The name and emblem of each kind of Home block (its title, and « Ajouter un bloc »). */
 export const BLOCK_LOOKS: Record<
   HomeBlockKind,
-  { title: "home.graph" | "home.recent" | "home.manage"; icon: LucideIcon }
+  { title: "home.graph" | "home.recent" | "home.chapters" | "home.manage"; icon: LucideIcon }
 > = {
   graph: { title: "home.graph", icon: Share2 },
   recent: { title: "home.recent", icon: History },
+  chapters: { title: "home.chapters", icon: BookOpenText },
   manage: { title: "home.manage", icon: Settings2 },
+};
+
+/** The name of each order a list block offers. */
+export const SORT_LABELS: Record<
+  HomeSort,
+  "home.sort.opened" | "home.sort.updated" | "home.sort.newest" | "home.sort.oldest"
+> = {
+  opened: "home.sort.opened",
+  updated: "home.sort.updated",
+  newest: "home.sort.newest",
+  oldest: "home.sort.oldest",
 };
 
 const ENTRY_CLASS =
@@ -66,6 +89,14 @@ export function HomeBlockContent({ block, worldId }: { block: HomeBlock; worldId
       return <HomeGraphPreview worldId={worldId} large />;
     case "recent":
       return <RecentDocuments worldId={worldId} />;
+    case "chapters":
+      return (
+        <RecentChapters
+          worldId={worldId}
+          sort={sortOf(block) ?? "updated"}
+          count={countOf(block)}
+        />
+      );
     case "manage":
       return <ManageEntries worldId={worldId} />;
   }
