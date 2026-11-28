@@ -2,6 +2,7 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import i18next, { type TFunction } from "i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { customVariants } from "@/features/card-types/colors";
 import { initI18n } from "@/i18n";
 import type {
   Card,
@@ -257,7 +258,7 @@ beforeEach(() => {
             parentId: null,
             name: "Personnage",
             icon: "user",
-            color: "blue",
+            color: characterColor,
             guidedTemplate: [],
             orientation: "portrait",
             canvasFormat: "standard",
@@ -322,18 +323,22 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  characterColor = "blue";
   clearMocks();
   vi.unstubAllGlobals();
 });
 
-async function run(look?: WikiLook) {
+/** The colour of the « Personnage » type (a free colour in one test). */
+let characterColor = "blue";
+
+async function run(look?: WikiLook, typeColors: Record<string, string> = {}) {
   const steps: string[] = [];
   const dir = await exportWiki({
     parent: "C:/Sites",
     worldName: "Eldefleur",
     t,
     language: "fr",
-    typeColors: { "--bz-type-blue": "#7aa7f5" },
+    typeColors: { "--bz-type-blue": "#7aa7f5", ...typeColors },
     ...(look ? { look } : {}),
     onProgress: ({ step }) => steps.push(step),
   });
@@ -505,4 +510,15 @@ test("the timeline page: drawn without script, its chronicle, hidden items left 
   // Cause and effect, in the chronicle.
   expect(ages).toContain("Mène à : Guerre des Cristaux");
   expect(file("index.html")).toContain('href="pages/ages.html"');
+});
+
+test("a free type colour keeps its variant for the mode the site was exported in", async () => {
+  characterColor = "#3366cc";
+  const { light, dark } = customVariants("#3366cc");
+  await run(undefined, { "--bz-scheme-dark": "1" });
+  expect(file("style.css")).toContain("--bz-scheme-dark: 1;");
+  const page = file("pages/alvar.html");
+  expect(page).toContain(
+    `color-mix(in srgb, ${dark} calc(var(--bz-scheme-dark, 0) * 100%), ${light})`,
+  );
 });

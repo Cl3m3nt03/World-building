@@ -261,6 +261,8 @@
   "cardTypes.color.violet": "Violet",
   "cardTypes.color.pink": "Pink",
   "cardTypes.color.slate": "Slate",
+  "cardTypes.color.custom": "Custom colour",
+  "cardTypes.color.customValue": "Custom colour ({{color}})",
   "cards.untitled": "Untitled {{type}}",
   "cards.createWhich": "Which kind of card?",
   "cards.noTypes": "No type: create one.",

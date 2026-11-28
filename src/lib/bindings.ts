@@ -653,7 +653,7 @@ export type CardType = {
 	name: string,
 	/**  lucide icon name. */
 	icon: string,
-	/**  One of `COLORS`. */
+	/**  One of `COLORS`, or a free colour `#rrggbb` (ADR 0018). */
 	color: string,
 	guidedTemplate: TemplateSection[],
 	orientation: Orientation,

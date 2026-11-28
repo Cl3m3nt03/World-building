@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ChoiceTiles, colorLabel, TYPE_COLORS, typeColor } from "@/features/card-types";
+import { ChoiceTiles, ColorChoice } from "@/features/card-types";
 import { CardPicker } from "@/features/cards";
 import type { Card, MapContent, MapZone, ZonePattern } from "@/lib/bindings";
 import { ZONE_FONTS, ZONE_PATTERNS } from "../zones";
@@ -131,23 +131,14 @@ export function ZonePanel({
           </CardPicker>
         )}
       </div>
-      <ChoiceTiles
+      <ColorChoice
         label={t("maps.zones.color")}
         value={zone.fillColor}
+        onPreview={(fillColor) => onChange({ fillColor })}
         onChange={(fillColor) => onChange({ fillColor })}
-        className="grid grid-cols-9 gap-1"
+        className="grid grid-cols-10 gap-1"
         tileClassName="size-5 rounded-full"
-        choices={TYPE_COLORS.map((color) => ({
-          value: color,
-          label: t(colorLabel(color)),
-          content: (
-            <span
-              aria-hidden
-              className="size-full rounded-full"
-              style={{ backgroundColor: typeColor(color) }}
-            />
-          ),
-        }))}
+        dotClassName="size-full"
       />
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-opacity`}>

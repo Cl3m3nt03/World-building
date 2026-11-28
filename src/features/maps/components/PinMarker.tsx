@@ -1,4 +1,4 @@
-import { typeColor, typeIcon } from "@/features/card-types";
+import { typeColor, typeColorForeground, typeIcon } from "@/features/card-types";
 import { AssetImage } from "@/features/media";
 import type { Card, CardType, MapPin } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,8 @@ export function PinMarker({
 }) {
   const size = BASE_SIZE * (pin.size ?? 1);
   const Icon = typeIcon(card ? (type?.icon ?? "shapes") : pin.icon);
-  const color = typeColor(card ? (type?.color ?? "slate") : pin.color);
+  const colorName = card ? (type?.color ?? "slate") : pin.color;
+  const color = typeColor(colorName);
   const label = card ? card.title : pin.label;
   return (
     <div
@@ -37,6 +38,8 @@ export function PinMarker({
           width: size,
           height: size,
           backgroundColor: card?.imageAssetId ? undefined : color,
+          // A free colour may be light: its icon is dark then.
+          color: typeColorForeground(colorName),
         }}
         className={cn(
           "pointer-events-auto flex items-center justify-center overflow-hidden rounded-full border-2 border-background text-white shadow-md",
