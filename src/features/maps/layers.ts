@@ -1,4 +1,5 @@
 import type { MapContent, MapLayer } from "@/lib/bindings";
+import { centroid, type Point } from "./zones";
 
 /**
  * Layers of a map (M4 step 4.4, docs/features/03-map.md). `content.layers`
@@ -77,4 +78,35 @@ export function removeLayer(content: MapContent, id: string, keep: "move" | "del
 /** Ids of the hidden layers, to leave their content out of the view. */
 export function hiddenLayers(content: MapContent): Set<string> {
   return new Set(content.layers.filter((layer) => !layer.visible).map((layer) => layer.id));
+}
+
+/** A pin, zone or text listed under its layer (#626), with the point the view centres on. */
+export type LayerElement = {
+  kind: "pin" | "text" | "zone";
+  id: string;
+  /** Where it is on the image (relative): a zone's centre. */
+  x: number;
+  y: number;
+};
+
+/**
+ * The pins, texts and zones of the layer `id`, in the order they are seen
+ * from above: pins (drawn over the rest), then texts, then zones; within
+ * each kind, the one drawn last first.
+ */
+export function layerElements(content: MapContent, id: string): LayerElement[] {
+  const ofLayer = <T extends { layerId: string }>(items: T[]) =>
+    items.filter((item) => item.layerId === id).reverse();
+  return [
+    ...ofLayer(content.pins).map(
+      (pin): LayerElement => ({ kind: "pin", id: pin.id, x: pin.x ?? 0, y: pin.y ?? 0 }),
+    ),
+    ...ofLayer(content.texts).map(
+      (text): LayerElement => ({ kind: "text", id: text.id, x: text.x ?? 0, y: text.y ?? 0 }),
+    ),
+    ...ofLayer(content.zones).map((zone): LayerElement => {
+      const [x, y] = centroid(zone.points as Point[]);
+      return { kind: "zone", id: zone.id, x, y };
+    }),
+  ];
 }

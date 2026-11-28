@@ -1252,6 +1252,8 @@
   "maps.layers.add": "New layer",
   "maps.layers.newName": "Layer {{index}}",
   "maps.layers.hide": "Hide the layer {{name}}",
+  "maps.layers.hideShort": "Hide",
+  "maps.layers.showShort": "Show",
   "maps.layers.show": "Show the layer {{name}}",
   "maps.layers.actions": "Actions of the layer {{name}}",
   "maps.layers.rename": "Rename",

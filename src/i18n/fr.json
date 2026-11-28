@@ -1252,6 +1252,8 @@
   "maps.layers.add": "Nouveau calque",
   "maps.layers.newName": "Calque {{index}}",
   "maps.layers.hide": "Masquer le calque {{name}}",
+  "maps.layers.hideShort": "Masquer",
+  "maps.layers.showShort": "Afficher",
   "maps.layers.show": "Afficher le calque {{name}}",
   "maps.layers.actions": "Actions du calque {{name}}",
   "maps.layers.rename": "Renommer",

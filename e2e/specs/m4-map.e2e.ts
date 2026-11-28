@@ -274,6 +274,17 @@ describe("M4: the map", () => {
     await pinNamed("Texte Royaumes").waitForExist();
   });
 
+  it("lists a layer's elements and selects one from the list (#626)", async () => {
+    const layer = await $('//*[@role="treeitem"][@aria-label="Calque 1"]');
+    await layer.$('.//*[name()="svg"][contains(@class, "lucide-chevron-right")]').click();
+    await browser.waitUntil(async () => (await layer.getAttribute("aria-expanded")) === "true");
+    await $('[role="treeitem"][aria-label="Zone Mordor"]').click();
+    await $("h2=Zone").waitForDisplayed({ timeoutMsg: "the zone was not selected from the list" });
+    expect(
+      await $('[role="treeitem"][aria-label="Zone Mordor"]').getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
   it("hides the content of a hidden layer", async () => {
     await $("aria/Masquer le calque Calque 1").click();
     await browser.waitUntil(async () => (await drawn()).length === 0, {
