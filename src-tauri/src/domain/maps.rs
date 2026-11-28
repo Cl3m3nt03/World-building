@@ -23,6 +23,9 @@ pub const MAX_ITEMS: usize = 10_000;
 pub const MAX_POINTS: usize = 2_000;
 /// Longest name, label or text, in characters.
 pub const MAX_TEXT_LEN: usize = 1_000;
+/// Smallest and largest scale of a zone's fill pattern (1: the tile drawn until #625).
+pub const MIN_PATTERN_SCALE: f64 = 0.5;
+pub const MAX_PATTERN_SCALE: f64 = 4.0;
 /// Longest short value (id, icon, color, font).
 const MAX_SHORT_LEN: usize = 100;
 
@@ -99,6 +102,9 @@ pub struct MapZone {
     pub fill_color: String,
     pub opacity: f64,
     pub pattern: ZonePattern,
+    /// Scale of the fill pattern's tile, from 0.5 to 4 (`MIN_PATTERN_SCALE`,
+    /// `MAX_PATTERN_SCALE`); 1 is the tile drawn before it could change (#625).
+    pub pattern_scale: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -236,6 +242,12 @@ pub fn check(content: &MapContent) -> AppResult<()> {
             check_position("zone vertex", *x, *y)?;
         }
         check_range("zone opacity", zone.opacity, 0.0, 1.0)?;
+        check_range(
+            "zone pattern scale",
+            zone.pattern_scale,
+            MIN_PATTERN_SCALE,
+            MAX_PATTERN_SCALE,
+        )?;
         check_range("zone label size", zone.label_style.size, 4.0, 400.0)?;
         check_len("zone label", &zone.label, MAX_TEXT_LEN)?;
         check_len("zone font", &zone.label_style.font, MAX_SHORT_LEN)?;
@@ -347,6 +359,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> AppResult<Map> {
             card_id: zone.card_id,
             fill_color: zone.fill_color,
             opacity: zone.opacity,
+            pattern_scale: zone.pattern_scale,
         });
     }
     let mut texts = Vec::new();
@@ -421,6 +434,7 @@ async fn write_content(
             fill_color: zone.fill_color.clone(),
             opacity: zone.opacity,
             pattern: zone.pattern.as_str().to_owned(),
+            pattern_scale: zone.pattern_scale,
         };
         queries::insert_zone(tx, map_id, &row, order as i64).await?;
     }

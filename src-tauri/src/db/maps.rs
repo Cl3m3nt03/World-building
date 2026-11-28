@@ -42,6 +42,7 @@ pub struct ZoneRow {
     pub fill_color: String,
     pub opacity: f64,
     pub pattern: String,
+    pub pattern_scale: f64,
 }
 
 pub struct TextRow {
@@ -152,7 +153,7 @@ pub async fn zones(pool: &SqlitePool, map_id: &str) -> AppResult<Vec<ZoneRow>> {
     Ok(sqlx::query_as!(
         ZoneRow,
         r#"SELECT id AS "id!", layer_id, points, label, label_style, card_id, fill_color,
-                  opacity, pattern
+                  opacity, pattern, pattern_scale
            FROM map_zones WHERE map_id = ? ORDER BY sort_order"#,
         map_id
     )
@@ -233,8 +234,8 @@ pub async fn insert_zone(
 ) -> AppResult<()> {
     sqlx::query!(
         "INSERT INTO map_zones (id, map_id, layer_id, points, label, label_style, card_id,
-                                fill_color, opacity, pattern, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                fill_color, opacity, pattern, pattern_scale, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         zone.id,
         map_id,
         zone.layer_id,
@@ -245,6 +246,7 @@ pub async fn insert_zone(
         zone.fill_color,
         zone.opacity,
         zone.pattern,
+        zone.pattern_scale,
         order
     )
     .execute(&mut **tx)

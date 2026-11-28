@@ -149,7 +149,24 @@ const ARDA: WorldMap = {
         size: 1,
       },
     ],
-    zones: [],
+    zones: [
+      {
+        id: "z1",
+        layerId: "l1",
+        points: [
+          [0.1, 0.1],
+          [0.5, 0.1],
+          [0.3, 0.5],
+        ],
+        label: "Mordor",
+        labelStyle: { font: "serif", size: 18 },
+        cardId: null,
+        fillColor: "red",
+        opacity: 0.5,
+        pattern: "hatch",
+        patternScale: 2,
+      },
+    ],
     texts: [],
   },
 };
@@ -420,6 +437,16 @@ test("the home page and the map page", async () => {
   const arda = file("pages/arda.html");
   expect(arda).toContain('<a class="pin" href="../pages/apex.html"');
   expect(arda).toMatch(/<span class="pin"[^>]*>.*Guardian/);
+});
+
+test("a zone's fill pattern is drawn at its scale on the map page (#625)", async () => {
+  await run();
+  const arda = file("pages/arda.html");
+  // The map is 1000 px wide, the size the site's patterns are made for: the zone's scale.
+  expect(arda).toContain('viewBox="0 0 1000 500"');
+  expect(arda).toMatch(/<pattern id="bz-pattern-hatch-red-200"[^>]*patternTransform="scale\(2\)"/);
+  expect(arda).toContain("url(#bz-pattern-hatch-red-200)");
+  expect(arda).toContain('points="100,50 500,50 300,250"');
 });
 
 test("the search index has names, aliases and text; the styles have the theme", async () => {

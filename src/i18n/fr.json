@@ -1293,6 +1293,7 @@
   "maps.zones.color": "Couleur",
   "maps.zones.opacity": "Opacité : {{value}} %",
   "maps.zones.patternLabel": "Motif",
+  "maps.zones.patternScale": "Échelle du motif : {{value}} %",
   "maps.zones.pattern.solid": "Plein",
   "maps.zones.pattern.hatch": "Hachures",
   "maps.zones.pattern.dots": "Points",

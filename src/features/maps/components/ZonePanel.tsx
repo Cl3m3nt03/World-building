@@ -15,6 +15,7 @@ import {
 import { ChoiceTiles, ColorChoice } from "@/features/card-types";
 import { CardPicker } from "@/features/cards";
 import type { Card, MapContent, MapZone, ZonePattern } from "@/lib/bindings";
+import { PATTERN_SCALE, patternScaleOf } from "../patterns";
 import { ZONE_FONTS, ZONE_PATTERNS } from "../zones";
 import { SizeInput } from "./SizeInput";
 
@@ -34,7 +35,7 @@ const FONT_LABELS = {
 
 /**
  * Properties of the selected zone (M4 step 4.6): label (text, font, size),
- * linked card, colour, opacity, fill pattern, layer. Its shape is edited on
+ * linked card, colour, opacity, fill pattern and its scale (#625), layer. Its shape is edited on
  * the map (vertex handles).
  */
 export function ZonePanel({
@@ -53,6 +54,7 @@ export function ZonePanel({
   const { t } = useTranslation();
   const { worldId } = useParams({ from: "/world/$worldId" });
   const id = useId();
+  const scalePercent = Math.round(patternScaleOf(zone) * 100);
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3 border-t pt-3">
@@ -167,6 +169,24 @@ export function ZonePanel({
           content: <span>{t(PATTERN_LABELS[pattern])}</span>,
         }))}
       />
+      {zone.pattern !== "solid" && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-pattern-scale`}>
+            {t("maps.zones.patternScale", { value: scalePercent })}
+          </Label>
+          <input
+            id={`${id}-pattern-scale`}
+            type="range"
+            min={PATTERN_SCALE.min * 100}
+            max={PATTERN_SCALE.max * 100}
+            step={PATTERN_SCALE.step * 100}
+            value={scalePercent}
+            aria-valuetext={`${scalePercent} %`}
+            onChange={(event) => onChange({ patternScale: Number(event.target.value) / 100 })}
+            className="accent-primary"
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-layer`}>{t("maps.pins.layer")}</Label>
         <Select value={zone.layerId} onValueChange={(layerId) => onChange({ layerId })}>
