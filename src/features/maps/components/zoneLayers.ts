@@ -28,9 +28,12 @@ function patternDefs(): SVGDefsElement {
   return defs;
 }
 
-/** Id of the fill pattern `pattern` in `color`, created on first use. */
-function patternId(pattern: Exclude<ZonePattern, "solid">, color: string): string {
-  const id = `bz-pattern-${pattern}-${color}`;
+/**
+ * Id of the fill pattern `pattern` in `color`, created on first use. A free
+ * colour (`#rrggbb`) loses its `#`, which would end the `url(#…)` reference.
+ */
+export function patternId(pattern: Exclude<ZonePattern, "solid">, color: string): string {
+  const id = `bz-pattern-${pattern}-${color.replace(/[^a-z0-9-]/gi, "")}`;
   if (document.getElementById(id)) return id;
   const element = document.createElementNS(SVG_NS, "pattern");
   element.setAttribute("id", id);

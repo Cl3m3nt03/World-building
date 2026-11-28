@@ -7,6 +7,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { customColorIn } from "@/features/card-types";
 import { assetUrl } from "@/lib/assets";
 import type { CardType, GraphEdge, GraphNode, GraphViewport } from "@/lib/bindings";
 import type { Settings } from "../settings";
@@ -71,9 +72,14 @@ function cssVar(name: string, fallback: string): string {
   return value || fallback;
 }
 
-/** The colour of a card type, resolved from its theme variable. */
+/**
+ * The colour of a card type, resolved from its theme variable, or for a free
+ * colour, its variant for the mode shown (`--bz-scheme-dark`).
+ */
 function typeFill(type: CardType | undefined): string {
-  return cssVar(`--bz-type-${type?.color ?? "slate"}`, "#64748b");
+  const color = type?.color ?? "slate";
+  const mode = cssVar("--bz-scheme-dark", "0") === "1" ? "dark" : "light";
+  return customColorIn(color, mode) ?? cssVar(`--bz-type-${color}`, "#64748b");
 }
 
 /**

@@ -26,16 +26,18 @@ type State =
   | { kind: "done"; dir: string }
   | { kind: "failed"; error: unknown };
 
-/** The card-type colours as the wiki shows them now (its light or dark set). */
+/**
+ * The card-type colours as the wiki shows them now (its light or dark set),
+ * and which set it is (`--bz-scheme-dark`), for the free colours' variants.
+ */
 function typeColors(): Record<string, string> {
   const root = document.querySelector("[data-wiki]");
   if (!root) return {};
   const style = getComputedStyle(root);
   return Object.fromEntries(
-    TYPE_COLORS.map((color) => {
-      const name = `--bz-type-${color}`;
-      return [name, style.getPropertyValue(name).trim()];
-    }).filter(([, value]) => value !== ""),
+    [...TYPE_COLORS.map((color) => `--bz-type-${color}`), "--bz-scheme-dark"]
+      .map((name) => [name, style.getPropertyValue(name).trim()])
+      .filter(([, value]) => value !== ""),
   );
 }
 

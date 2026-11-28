@@ -71,6 +71,12 @@
   --bz-type-violet: #6142ac;
   --bz-type-pink: #a1336d;
   --bz-type-slate: #545b69;
+  /* Which mode this set is (0 light, 1 dark): a free type colour picks its
+     variant with it (features/card-types/colors.ts, ADR 0018). */
+  --bz-scheme-dark: 0;
+  /* The hue wheel of the « Custom colour » swatch: every hue, drawn by the
+     gradient itself (OKLCH, constant lightness), not a colour of the theme. */
+  --bz-spectrum: conic-gradient(in oklch longer hue, oklch(0.7 0.16 0), oklch(0.7 0.16 0));
 
   /* Glass: the light the edges catch, and the shadows, tinted (never neutral grey). */
   --bz-glass-edge: rgb(255 255 255 / 0.7);
@@ -153,6 +159,7 @@
   --bz-type-violet: #b8a0ee;
   --bz-type-pink: #ec95c2;
   --bz-type-slate: #aeb2bb;
+  --bz-scheme-dark: 1;
 
   --bz-glass-edge: rgb(255 240 210 / 0.14);
   --bz-glass-inner: rgb(255 240 210 / 0.05);

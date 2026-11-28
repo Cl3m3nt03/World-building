@@ -261,6 +261,8 @@
   "cardTypes.color.violet": "Violet",
   "cardTypes.color.pink": "Rose",
   "cardTypes.color.slate": "Ardoise",
+  "cardTypes.color.custom": "Couleur personnalisée",
+  "cardTypes.color.customValue": "Couleur personnalisée ({{color}})",
   "cards.untitled": "{{type}} sans nom",
   "cards.createWhich": "Quel type de fiche ?",
   "cards.noTypes": "Aucun type : créez-en un.",

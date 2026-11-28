@@ -206,12 +206,35 @@ async fn create_update_and_subtypes() {
 }
 
 #[tokio::test]
+async fn a_free_colour_is_kept_in_lowercase() {
+    let fx = Fixture::new().await;
+    let mut custom = new_type("Relique", None);
+    custom.color = "#3A7BD5".into();
+    let created = create(fx.pool(), custom).await.unwrap();
+    assert_eq!(created.color, "#3a7bd5");
+    let updated = update(
+        fx.pool(),
+        &created.id,
+        CardTypePatch {
+            color: Some("#C0FFEE".into()),
+            ..CardTypePatch::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated.color, "#c0ffee");
+    assert_eq!(get(fx.pool(), &created.id).await.unwrap().color, "#c0ffee");
+}
+
+#[tokio::test]
 async fn invalid_values_are_refused() {
     let fx = Fixture::new().await;
     assert!(create(fx.pool(), new_type(" ", None)).await.is_err());
-    let mut bad_color = new_type("X", None);
-    bad_color.color = "#ff0000".into();
-    assert!(create(fx.pool(), bad_color).await.is_err());
+    for color in ["#ff00", "#gg0000", "ff0000", "#ff0000; x", "crimson", ""] {
+        let mut bad_color = new_type("X", None);
+        bad_color.color = color.into();
+        assert!(create(fx.pool(), bad_color).await.is_err(), "{color}");
+    }
     let mut bad_icon = new_type("X", None);
     bad_icon.icon = "../../etc".into();
     assert!(create(fx.pool(), bad_icon).await.is_err());

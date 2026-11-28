@@ -37,7 +37,6 @@ import { TypeProperties } from "@/features/properties";
 import type { CanvasFormat, CardType, Orientation } from "@/lib/bindings";
 import { useSaveOnLeave } from "@/lib/pendingSaves";
 import { cn } from "@/lib/utils";
-import { colorLabel, TYPE_COLORS, typeColor } from "../colors";
 import {
   useCreateCardType,
   useDeleteCardType,
@@ -47,6 +46,7 @@ import {
 } from "../hooks/useCardTypes";
 import { TYPE_ICON_NAMES, typeIcon } from "../icons";
 import { ChoiceTiles } from "./ChoiceTiles";
+import { ColorChoice } from "./ColorChoice";
 import { TemplateEditor } from "./TemplateEditor";
 import { TypeBadge } from "./TypeBadge";
 
@@ -138,6 +138,10 @@ export function TypeDetail({ type, subtypes, parent, allTypes, onSelect }: TypeD
   const create = useCreateCardType();
   const [name, setName] = useState(type.name);
   const [deleting, setDeleting] = useState(false);
+  // A free colour being dragged (or just saved): the badge follows it.
+  const [previewColor, setPreviewColor] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new saved colour only
+  useEffect(() => setPreviewColor(null), [type.color, type.id]);
   const [newSubtype, setNewSubtype] = useState("");
   const nameId = useId();
   const subtypeId = useId();
@@ -210,7 +214,7 @@ export function TypeDetail({ type, subtypes, parent, allTypes, onSelect }: TypeD
               className="group relative mt-1 shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <TypeBadge
-                type={type}
+                type={{ icon: type.icon, color: previewColor ?? type.color }}
                 size="lg"
                 className="transition-transform duration-(--bz-duration-fast) ease-atlas group-hover:scale-[1.04]"
               />
@@ -276,23 +280,19 @@ export function TypeDetail({ type, subtypes, parent, allTypes, onSelect }: TypeD
           {name.trim() === "" && (
             <p className="px-1 text-xs text-destructive">{t("cardTypes.nameRequired")}</p>
           )}
-          <ChoiceTiles
+          <ColorChoice
             label={t("cardTypes.colorTitle")}
             value={type.color}
-            onChange={(color) => patch({ color })}
-            className="gap-1 px-0.5 pt-1"
+            onPreview={setPreviewColor}
+            onChange={(color) => {
+              setPreviewColor(color);
+              update.mutate(
+                { id: type.id, patch: { color } },
+                { onError: () => setPreviewColor(null) },
+              );
+            }}
+            className="px-0.5 pt-1"
             tileClassName="size-7 rounded-full border-transparent hover:bg-muted data-[state=checked]:border-primary data-[state=checked]:bg-transparent"
-            choices={TYPE_COLORS.map((color) => ({
-              value: color,
-              label: t(colorLabel(color)),
-              content: (
-                <span
-                  aria-hidden
-                  className="size-4 rounded-full"
-                  style={{ background: typeColor(color) }}
-                />
-              ),
-            }))}
           />
         </div>
 

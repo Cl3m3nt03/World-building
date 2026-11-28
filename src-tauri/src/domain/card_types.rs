@@ -109,7 +109,7 @@ pub struct CardType {
     pub name: String,
     /// lucide icon name.
     pub icon: String,
-    /// One of `COLORS`.
+    /// One of `COLORS`, or a free colour `#rrggbb` (ADR 0018).
     pub color: String,
     pub guided_template: Vec<TemplateSection>,
     pub orientation: Orientation,
@@ -188,9 +188,14 @@ fn validate_icon(icon: &str) -> AppResult<String> {
     }
 }
 
+/// A color of the palette, or a free colour `#rrggbb` (#587, ADR 0018),
+/// kept in lowercase.
 fn validate_color(color: &str) -> AppResult<String> {
-    if COLORS.contains(&color) {
-        Ok(color.to_owned())
+    let hex = color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|b| b.is_ascii_hexdigit());
+    if COLORS.contains(&color) || hex {
+        Ok(color.to_ascii_lowercase())
     } else {
         Err(AppError::InvalidInput(format!(
             "unknown type color: {color}"

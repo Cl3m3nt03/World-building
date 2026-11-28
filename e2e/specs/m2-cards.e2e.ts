@@ -179,4 +179,28 @@ describe("M2: cards, properties, links and templates", () => {
     );
     expect(height).toBeGreaterThan(40);
   });
+
+  it("keeps a custom colour picked for a type (#587)", async () => {
+    await openTypes();
+    await $('//*[@role="dialog"]//button[starts-with(normalize-space(), "Lieu")]').click();
+    // The system colour picker is not part of the page: drag then close it
+    // the way it reports to the page, `input` events then `change`.
+    await browser.execute(() => {
+      const input = document.querySelector<HTMLInputElement>('[role="dialog"] input[type="color"]');
+      if (!input) throw new Error("no custom colour");
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      for (const color of ["#1e70aa", "#1e80aa", "#1e90aa"]) {
+        setValue?.call(input, color);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await $("aria/Couleur personnalisée (#1e90aa)").waitForExist();
+    await closeTypes();
+
+    await openTypes();
+    await $('//*[@role="dialog"]//button[starts-with(normalize-space(), "Lieu")]').click();
+    await $("aria/Couleur personnalisée (#1e90aa)").waitForExist();
+    await closeTypes();
+  });
 });

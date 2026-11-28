@@ -12,14 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  ChoiceTiles,
-  colorLabel,
-  TYPE_COLORS,
-  TYPE_ICON_NAMES,
-  typeColor,
-  typeIcon,
-} from "@/features/card-types";
+import { ChoiceTiles, ColorChoice, TYPE_ICON_NAMES, typeIcon } from "@/features/card-types";
 import { AssetImage } from "@/features/media";
 import type { Card, MapContent, MapPin } from "@/lib/bindings";
 import { PIN_SIZES } from "../pins";
@@ -83,23 +76,14 @@ export function PinPanel({ pin, card, layers, onChange, onDelete }: PinPanelProp
               className="h-8"
             />
           </div>
-          <ChoiceTiles
+          <ColorChoice
             label={t("maps.pins.color")}
             value={pin.color}
+            onPreview={(color) => onChange({ color })}
             onChange={(color) => onChange({ color })}
-            className="grid grid-cols-9 gap-1"
+            className="grid grid-cols-10 gap-1"
             tileClassName="size-5 rounded-full"
-            choices={TYPE_COLORS.map((color) => ({
-              value: color,
-              label: t(colorLabel(color)),
-              content: (
-                <span
-                  aria-hidden
-                  className="size-full rounded-full"
-                  style={{ backgroundColor: typeColor(color) }}
-                />
-              ),
-            }))}
+            dotClassName="size-full"
           />
           <ChoiceTiles
             label={t("maps.pins.icon")}
