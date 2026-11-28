@@ -185,6 +185,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::home::get_home_layout,
         commands::home::set_home_layout,
         commands::home::recent_chapters,
+        commands::home::home_documents,
         commands::world::create_world,
         commands::world::open_world,
         commands::world::close_world,

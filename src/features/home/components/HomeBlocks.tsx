@@ -100,7 +100,13 @@ export function HomeBlockContent({ block, worldId }: { block: HomeBlock; worldId
     case "graph":
       return <HomeGraphPreview worldId={worldId} large />;
     case "recent":
-      return <RecentDocuments worldId={worldId} />;
+      return (
+        <RecentDocuments
+          worldId={worldId}
+          sort={sortOf(block) ?? "opened"}
+          count={countOf(block)}
+        />
+      );
     case "chapters":
       return (
         <RecentChapters

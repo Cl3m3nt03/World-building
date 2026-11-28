@@ -174,3 +174,10 @@ test("« Fiches d'un type » can be on the Home several times, each with its typ
       .find((b) => b.id === "a")?.properties,
   ).toEqual(["p"]);
 });
+
+test("the recent documents keep their order of before until another is chosen", () => {
+  const recent = DEFAULT_LAYOUT.lines[1]?.blocks[0] as HomeBlock;
+  expect([sortOf(recent), countOf(recent)]).toEqual(["opened", 8]);
+  const changed = setOptions(DEFAULT_LAYOUT, "recent", { sort: "updated" });
+  expect(sortOf(changed.lines[1]?.blocks[0] as HomeBlock)).toBe("updated");
+});

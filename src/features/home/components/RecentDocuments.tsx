@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import {
   ChartGantt,
   LayoutGrid,
@@ -11,15 +13,26 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
-import { CreateCardMenu, useRecentDocuments } from "@/features/cards";
-import type { CardType, DocumentKind, RecentDocument } from "@/lib/bindings";
+import { CreateCardMenu, documentKeys, useRecentDocuments } from "@/features/cards";
+import {
+  type CardType,
+  commands,
+  type DocumentKind,
+  type HomeSort,
+  type ListedDocument,
+} from "@/lib/bindings";
 import { documentRoute } from "@/lib/documentRoute";
 import { formatRelative } from "@/lib/format";
+import { unwrap } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { HomeTile, TILE_GRID } from "./HomeTile";
 
-/** How many recent documents Home shows. */
-const RECENT_COUNT = 8;
+/**
+ * « Reprendre là où vous en étiez » takes the document opened last from the
+ * recent documents, the query the theme preview shows too (same count, one
+ * cache).
+ */
+const RESUME_COUNT = 8;
 
 /** The emblem of the documents that are not cards. */
 const KIND_ICONS: Record<Exclude<DocumentKind, "card">, LucideIcon> = {
@@ -31,7 +44,7 @@ const KIND_ICONS: Record<Exclude<DocumentKind, "card">, LucideIcon> = {
 };
 
 /** A card's type colour and icon, or the emblem of the document's kind. */
-function documentLook(document: RecentDocument, types: CardType[]) {
+function documentLook(document: { kind: DocumentKind; typeId: string | null }, types: CardType[]) {
   if (document.kind !== "card")
     return { Icon: KIND_ICONS[document.kind], color: "var(--bz-accent)" };
   const type = types.find((candidate) => candidate.id === document.typeId);
@@ -43,7 +56,7 @@ function DocumentIcon({
   types,
   className = "size-4",
 }: {
-  document: RecentDocument;
+  document: { kind: DocumentKind; typeId: string | null };
   types: CardType[];
   className?: string;
 }) {
@@ -51,17 +64,46 @@ function DocumentIcon({
   return <Icon aria-hidden className={cn("shrink-0", className)} style={{ color }} />;
 }
 
+/** The documents of the « Documents récents » block, in its order (#649). */
+export function useHomeDocuments(sort: HomeSort, count: number) {
+  return useQuery({
+    queryKey: [...documentKeys.all(), "home", sort, count],
+    queryFn: () => unwrap(commands.homeDocuments(sort, count)),
+    // Opened or changed since the last visit: read again each time the Home shows.
+    refetchOnMount: "always",
+  });
+}
+
+/** The date a tile says: the one its list is ordered by. */
+function dateLine(document: ListedDocument, sort: HomeSort, language: string, t: TFunction) {
+  if (sort === "opened") return formatRelative(document.openedAt ?? "", language);
+  if (sort === "updated")
+    return t("home.documentUpdated", { when: formatRelative(document.updatedAt, language) });
+  return t("home.documentCreated", { when: formatRelative(document.createdAt, language) });
+}
+
 /**
  * "Pick up where you left off" (the last opened document, then "or try
- * something new" with a card creation button) and the recent documents.
+ * something new" with a card creation button) and the world's documents:
+ * opened last first by default, or changed last, or by creation (#649).
  */
-export function RecentDocuments({ worldId }: { worldId: string }) {
+export function RecentDocuments({
+  worldId,
+  sort,
+  count,
+}: {
+  worldId: string;
+  sort: HomeSort;
+  count: number;
+}) {
   const { t, i18n } = useTranslation();
-  const recent = useRecentDocuments(RECENT_COUNT);
+  // The same query as the theme preview's: the document opened last.
+  const recent = useRecentDocuments(RESUME_COUNT);
+  const listed = useHomeDocuments(sort, count);
   const types = useCardTypes();
-  const documents = recent.data ?? [];
+  const documents = listed.data ?? [];
   const all = types.data ?? [];
-  const last = documents[0];
+  const last = recent.data?.[0];
 
   const newCard = (
     <CreateCardMenu align="start">
@@ -98,8 +140,10 @@ export function RecentDocuments({ worldId }: { worldId: string }) {
         )}
       </p>
 
-      {recent.data && documents.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("home.recentNone")}</p>
+      {listed.data && documents.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t(sort === "opened" ? "home.recentNone" : "home.documentsNone")}
+        </p>
       ) : (
         <ul aria-label={t("home.recentLabel")} className={TILE_GRID}>
           {documents.map((document) => {
@@ -109,12 +153,13 @@ export function RecentDocuments({ worldId }: { worldId: string }) {
                 <HomeTile
                   link={documentRoute(worldId, document.kind, document.id)}
                   imageAssetId={document.imageAssetId}
+                  imageFocus={document.imageFocus}
                   icon={Icon}
                   color={color}
                   title={document.title}
                 >
                   <span className="text-xs text-muted-foreground">
-                    {formatRelative(document.openedAt, i18n.language)}
+                    {dateLine(document, sort, i18n.language, t)}
                   </span>
                 </HomeTile>
               </li>
