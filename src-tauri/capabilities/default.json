@@ -114,6 +114,8 @@
     "allow-move-pin",
     "allow-get-sidebar-state",
     "allow-set-sidebar-state",
+    "allow-get-home-layout",
+    "allow-set-home-layout",
     "allow-mark-document-opened",
     "allow-recent-documents",
     "allow-rename-document",

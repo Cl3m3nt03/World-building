@@ -23,3 +23,11 @@ pub async fn set(pool: &SqlitePool, key: &str, value: &str) -> AppResult<()> {
     .await?;
     Ok(())
 }
+
+/// Forgets the state saved under `key`: the default one applies again.
+pub async fn delete(pool: &SqlitePool, key: &str) -> AppResult<()> {
+    sqlx::query!("DELETE FROM ui_state WHERE key = ?", key)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

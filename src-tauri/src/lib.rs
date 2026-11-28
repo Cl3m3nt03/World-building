@@ -181,6 +181,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::tree::move_pin,
         commands::tree::get_sidebar_state,
         commands::tree::set_sidebar_state,
+        commands::home::get_home_layout,
+        commands::home::set_home_layout,
         commands::world::create_world,
         commands::world::open_world,
         commands::world::close_world,

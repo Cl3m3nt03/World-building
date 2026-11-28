@@ -361,6 +361,19 @@ export const commands = {
 	getSidebarState: () => typedError<SidebarState, AppError>(__TAURI_INVOKE("get_sidebar_state")),
 	/**  Saves the open world's sidebar state; returns it as saved (bounded). */
 	setSidebarState: (sidebar: SidebarState) => typedError<SidebarState, AppError>(__TAURI_INVOKE("set_sidebar_state", { sidebar })),
+	/**  The open world's Home layout; `None`: the default one. */
+	getHomeLayout: () => typedError<{
+	lines: HomeLine[],
+} | null, AppError>(__TAURI_INVOKE("get_home_layout")),
+	/**
+	 *  Saves the open world's Home layout (bounded) and returns it as saved;
+	 *  `None` goes back to the default layout.
+	 */
+	setHomeLayout: (layout: {
+	lines: HomeLine[],
+} | null) => typedError<{
+	lines: HomeLine[],
+} | null, AppError>(__TAURI_INVOKE("set_home_layout", { layout })),
 	/**
 	 *  Creates a world named `name`, of the given genre, in a new folder inside
 	 *  `parent_dir` (the folder is named after the world), and opens it. `id`,
@@ -939,6 +952,27 @@ export type GraphViewport = {
 export type HeadingFont = "alegreya" | "cinzel" | "ebGaramond" | "playfair" | 
 /**  The technical font of the Station theme. */
 "oxanium";
+
+/**  A block of the Home, on its line. */
+export type HomeBlock = {
+	id: string,
+	kind: HomeBlockKind,
+	/**  Its width, in twelfths of the line. */
+	span: number,
+};
+
+/**  What a block of the Home shows (docs/features/00-interface.md). */
+export type HomeBlockKind = "graph" | "recent" | "manage";
+
+/**  The blocks of the Home under its header, line by line (ADR 0023). */
+export type HomeLayout = {
+	lines: HomeLine[],
+};
+
+/**  A line of the Home: one to three blocks; what they leave is a free place. */
+export type HomeLine = {
+	blocks: HomeBlock[],
+};
 
 /**  Where a cropped image is anchored, in percent of each axis. */
 export type ImageFocus = {

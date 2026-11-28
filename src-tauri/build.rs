@@ -162,6 +162,8 @@ const COMMANDS: &[&str] = &[
     "move_pin",
     "get_sidebar_state",
     "set_sidebar_state",
+    "get_home_layout",
+    "set_home_layout",
     "create_world",
     "open_world",
     "close_world",

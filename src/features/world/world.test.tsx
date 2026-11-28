@@ -209,8 +209,15 @@ test("each navigation is announced and titles the window", async () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ouvrir Eldefleur" }));
   });
   await waitFor(() => expect(router.state.location.pathname).toBe("/world/w-1/home"));
+  // The polite announcer of the navigation (the Home's blocks have their own
+  // live region, for moving them).
   await waitFor(() =>
-    expect(screen.getByRole("status").textContent).toBe("Page : Bienvenue dans Eldefleur"),
+    expect(
+      screen
+        .getAllByRole("status")
+        .filter((status) => status.getAttribute("aria-live") === "polite")
+        .map((status) => status.textContent),
+    ).toEqual(["Page : Bienvenue dans Eldefleur"]),
   );
   expect(document.title).toBe("Bienvenue dans Eldefleur · Atlasaga");
   // The button clicked is gone: the focus is on the new page's title.
