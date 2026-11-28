@@ -1,15 +1,21 @@
 import { Link } from "@tanstack/react-router";
-import { ImagePlus, Images, Palette, Settings2, Shapes } from "lucide-react";
+import { ImagePlus, Images, Move, Palette, Settings2, Shapes } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Atlas } from "@/app/shell/Atlas";
 import { useUiStore } from "@/app/stores/ui";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
 import { useCardCounts, useWorldStats } from "@/features/cards";
 import { HomeGraphPreview } from "@/features/graphs";
-import { AssetImage, useAssets } from "@/features/media";
-import { genreLabel, ToneList, useCurrentWorld } from "@/features/world";
+import {
+  AssetImage,
+  objectPosition,
+  RepositionLayer,
+  useAssets,
+  useReposition,
+} from "@/features/media";
+import { genreLabel, ToneList, useCurrentWorld, useSetWorldMainImageFocus } from "@/features/world";
 import { cn } from "@/lib/utils";
 import { RecentDocuments } from "./RecentDocuments";
 import { Stat } from "./Stat";
@@ -55,6 +61,9 @@ export function HomeScreen() {
   const types = useCardTypes();
   const openWorldSettings = useUiStore((state) => state.openWorldSettings);
   const openCardTypes = useUiStore((state) => state.setCardTypesOpen);
+  const setCoverFocus = useSetWorldMainImageFocus();
+  const reposition = useReposition(world?.mainImageFocus, (focus) => setCoverFocus.mutate(focus));
+  const coverImage = useRef<HTMLImageElement>(null);
 
   if (!world) return null;
   const fileCount = assets.data?.length;
@@ -83,7 +92,13 @@ export function HomeScreen() {
         <header className="glass-panel relative flex min-h-72 shrink-0 flex-col justify-end overflow-hidden rounded-xl">
           <div aria-hidden className="absolute inset-0">
             {cover ? (
-              <AssetImage assetId={cover} alt="" className="size-full object-cover" />
+              <AssetImage
+                ref={coverImage}
+                assetId={cover}
+                alt=""
+                className="size-full object-cover"
+                style={{ objectPosition: objectPosition(reposition.shown) }}
+              />
             ) : (
               <div
                 className="relative size-full"
@@ -97,25 +112,49 @@ export function HomeScreen() {
                 <Atlas seed={world.id} still />
               </div>
             )}
-            {/* Paper rising from the bottom: the title and figures always read. */}
+            {/* Paper rising from the bottom: the title and figures always read.
+                Lifted while the visible part is chosen: the whole frame shows. */}
             <div
-              className="absolute inset-0"
+              className={cn(
+                "absolute inset-0 transition-opacity duration-(--bz-duration-base)",
+                reposition.editing && "opacity-0",
+              )}
               style={{
                 background:
                   "linear-gradient(to top, var(--bz-surface-strong) 34%, color-mix(in oklab, var(--bz-surface-strong) 72%, transparent) 64%, transparent 96%)",
               }}
             />
           </div>
-          <button
-            type="button"
-            onClick={() => openWorldSettings("general")}
-            className="glass-veil absolute top-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          <RepositionLayer state={reposition} image={coverImage} className="rounded-xl" />
+          <div
+            className={cn(
+              "absolute top-3 right-3 z-10 flex gap-1.5",
+              reposition.editing && "hidden",
+            )}
           >
-            <ImagePlus aria-hidden className="size-3.5" />
-            {cover ? t("home.changeCover") : t("home.addCover")}
-          </button>
+            {cover && (
+              <button
+                type="button"
+                onClick={reposition.start}
+                className="glass-veil inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <Move aria-hidden className="size-3.5" />
+                {t("media.reposition.start")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openWorldSettings("general")}
+              className="glass-veil inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <ImagePlus aria-hidden className="size-3.5" />
+              {cover ? t("home.changeCover") : t("home.addCover")}
+            </button>
+          </div>
 
-          <div className="relative flex flex-col gap-3 p-6">
+          <div
+            className={cn("relative flex flex-col gap-3 p-6", reposition.editing && "invisible")}
+          >
             <div className="flex flex-wrap items-center gap-1">
               <p className="rubric glass-veil rounded-full px-2.5 py-0.5">
                 {t(genreLabel(world.genre))}

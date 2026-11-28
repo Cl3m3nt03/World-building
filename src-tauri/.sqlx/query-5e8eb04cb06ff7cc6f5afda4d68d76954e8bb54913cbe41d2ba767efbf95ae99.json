@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", story_id, title, sort_order, current_draft_id, header_asset_id,\n                  created_at, updated_at\n           FROM chapters WHERE id = ?",
+  "query": "SELECT id AS \"id!\", story_id, title, sort_order, current_draft_id, header_asset_id,\n                  header_focus_x, header_focus_y, created_at, updated_at\n           FROM chapters WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -70,8 +70,30 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "header_focus_x",
         "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "header_focus_x"
+          }
+        }
+      },
+      {
+        "name": "header_focus_y",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "header_focus_y"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +104,7 @@
       },
       {
         "name": "updated_at",
-        "ordinal": 7,
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -103,8 +125,10 @@
       true,
       true,
       false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "80f73b51f5b437ffdaa27d5afc24c83018f32d46cc4b561bd1ae644ab3f6d3a5"
+  "hash": "5e8eb04cb06ff7cc6f5afda4d68d76954e8bb54913cbe41d2ba767efbf95ae99"
 }

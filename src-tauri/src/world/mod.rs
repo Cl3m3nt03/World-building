@@ -21,6 +21,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::db;
+use crate::domain::focus::{self, ImageFocus};
 use crate::error::{AppError, AppResult};
 
 pub mod assets;
@@ -83,6 +84,14 @@ pub struct WorldFile {
     /// Asset id (`<sha256>.<ext>`) of the main image, in `assets/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub main_image: Option<String>,
+    /// The part of the main image that shows where it is cropped (the
+    /// Home's cover, ADR 0019). Absent: the centre. Read tolerantly.
+    #[serde(
+        default,
+        deserialize_with = "focus::deserialize_lenient",
+        skip_serializing_if = "ImageFocus::is_centre"
+    )]
+    pub main_image_focus: ImageFocus,
     /// Absent: the default theme. Read tolerantly, and what this app does
     /// not know in it is kept (see `theme`).
     #[serde(default, skip_serializing_if = "StoredTheme::is_default")]
@@ -134,6 +143,8 @@ pub struct WorldInfo {
     pub description: String,
     /// Asset id of the main image, if any.
     pub main_image: Option<String>,
+    /// The part of the main image that shows on the Home's cover.
+    pub main_image_focus: ImageFocus,
     pub theme: WorldTheme,
     pub preferences: WorldPreferences,
     /// How the world counts time (eras, months), for its timelines.
@@ -165,6 +176,7 @@ impl OpenWorld {
             tones: self.file.tones.clone(),
             description: self.file.description.clone(),
             main_image: self.file.main_image.clone(),
+            main_image_focus: self.file.main_image_focus,
             theme: self.file.theme.theme.clone(),
             preferences: self.file.preferences,
             calendar: self.file.calendar.clone(),
@@ -213,7 +225,18 @@ impl OpenWorld {
             }
         }
         let mut file = self.file.clone();
+        // Another image starts from the centre; the same one keeps its focus.
+        if file.main_image != asset_id {
+            file.main_image_focus = ImageFocus::default();
+        }
         file.main_image = asset_id;
+        self.save(file)
+    }
+
+    /// Sets the part of the main image that shows on the Home's cover.
+    pub fn set_main_image_focus(&mut self, focus: ImageFocus) -> AppResult<()> {
+        let mut file = self.file.clone();
+        file.main_image_focus = focus.checked()?;
         self.save(file)
     }
 
@@ -631,6 +654,7 @@ async fn create_in(
         tones: tones::normalize(tones),
         description: String::new(),
         main_image: None,
+        main_image_focus: ImageFocus::default(),
         theme: theme.into(),
         preferences: WorldPreferences::default(),
         calendar: WorldCalendar::default(),

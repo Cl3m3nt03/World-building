@@ -48,6 +48,7 @@
     "allow-create-chapter",
     "allow-rename-chapter",
     "allow-set-chapter-header",
+    "allow-set-chapter-header-focus",
     "allow-move-chapter",
     "allow-delete-chapter",
     "allow-get-draft",
@@ -134,6 +135,7 @@
     "allow-get-card",
     "allow-set-card-type",
     "allow-set-card-image",
+    "allow-set-card-image-focus",
     "allow-set-card-aliases",
     "allow-get-card-content",
     "allow-set-card-content",
@@ -172,6 +174,7 @@
     "allow-set-world-theme",
     "allow-set-world-preferences",
     "allow-finish-close",
-    "allow-set-world-main-image"
+    "allow-set-world-main-image",
+    "allow-set-world-main-image-focus"
   ]
 }

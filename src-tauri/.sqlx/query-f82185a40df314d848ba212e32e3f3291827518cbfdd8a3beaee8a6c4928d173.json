@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT d.id AS \"id!\", d.title, c.type_id, c.image_asset_id, c.aliases,\n                  d.created_at, d.updated_at, d.trashed_at\n           FROM cards c JOIN documents d ON d.id = c.document_id\n           WHERE c.document_id = ?",
+  "query": "SELECT d.id AS \"id!\", d.title, c.type_id, c.image_asset_id, c.image_focus_x,\n                  c.image_focus_y, c.aliases, d.created_at, d.updated_at, d.trashed_at\n           FROM cards c JOIN documents d ON d.id = c.document_id\n           WHERE (d.trashed_at IS NOT NULL) = ?\n           ORDER BY d.title COLLATE NOCASE, d.created_at",
   "describe": {
     "columns": [
       {
@@ -48,8 +48,30 @@
         }
       },
       {
-        "name": "aliases",
+        "name": "image_focus_x",
         "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "cards",
+            "name": "image_focus_x"
+          }
+        }
+      },
+      {
+        "name": "image_focus_y",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "cards",
+            "name": "image_focus_y"
+          }
+        }
+      },
+      {
+        "name": "aliases",
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,7 +82,7 @@
       },
       {
         "name": "created_at",
-        "ordinal": 5,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,7 +93,7 @@
       },
       {
         "name": "updated_at",
-        "ordinal": 6,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +104,7 @@
       },
       {
         "name": "trashed_at",
-        "ordinal": 7,
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -103,8 +125,10 @@
       false,
       false,
       false,
+      false,
+      false,
       true
     ]
   },
-  "hash": "861d3fa3b34c69b74c077afd97a5c10fdd0a3a2075e1efd660643a8ebdd1e067"
+  "hash": "f82185a40df314d848ba212e32e3f3291827518cbfdd8a3beaee8a6c4928d173"
 }

@@ -108,6 +108,40 @@ async fn create_and_edit_a_card() {
 }
 
 #[tokio::test]
+async fn the_focus_of_a_card_image_is_kept_until_the_image_changes() {
+    use crate::domain::focus::{CENTRE, ImageFocus};
+
+    let fx = Fixture::new().await;
+    let character = fx.new_type("Personnage", None).await;
+    let card = create(fx.pool(), &character, "Aragorn").await.unwrap();
+    assert_eq!(card.image_focus, CENTRE);
+    let image = fx.image().await;
+    set_image(fx.pool(), &card.id, Some(&image)).await.unwrap();
+
+    let top = ImageFocus { x: 30, y: 0 };
+    let moved = set_image_focus(fx.pool(), &card.id, top).await.unwrap();
+    assert_eq!(moved.image_focus, top);
+    assert_eq!(get(fx.pool(), &card.id).await.unwrap().image_focus, top);
+    assert!(
+        set_image_focus(fx.pool(), &card.id, ImageFocus { x: 0, y: 101 })
+            .await
+            .is_err()
+    );
+    assert!(set_image_focus(fx.pool(), "missing", top).await.is_err());
+
+    // The same image again keeps it, a duplicate copies it.
+    let same = set_image(fx.pool(), &card.id, Some(&image)).await.unwrap();
+    assert_eq!(same.image_focus, top);
+    let copy = duplicate(fx.pool(), &card.id, "Aragorn (copie)")
+        .await
+        .unwrap();
+    assert_eq!(copy.image_focus, top);
+    // Another image (or none) starts from the centre.
+    let removed = set_image(fx.pool(), &card.id, None).await.unwrap();
+    assert_eq!(removed.image_focus, CENTRE);
+}
+
+#[tokio::test]
 async fn list_separates_live_cards_from_the_trash() {
     let fx = Fixture::new().await;
     let character = fx.new_type("Personnage", None).await;

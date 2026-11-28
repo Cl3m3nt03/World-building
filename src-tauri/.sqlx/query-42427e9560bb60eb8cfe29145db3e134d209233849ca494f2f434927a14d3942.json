@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE cards SET image_focus_x = ?, image_focus_y = ? WHERE document_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "42427e9560bb60eb8cfe29145db3e134d209233849ca494f2f434927a14d3942"
+}

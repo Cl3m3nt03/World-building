@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { AssetImage } from "@/features/media";
+import { AssetImage, objectPosition } from "@/features/media";
 import type { Chapter, ReaderSettings, StoryOutline } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import { BookCover } from "../components/BookCover";
@@ -56,6 +56,7 @@ function ChapterOpening({ chapter, settings }: { chapter: Chapter; settings: Rea
           assetId={image}
           alt=""
           className="aspect-[3/1] w-full rounded-sm object-cover"
+          style={{ objectPosition: objectPosition(chapter.headerFocus) }}
         />
         <div className="reader-over absolute inset-0 flex items-center justify-center rounded-sm">
           {title}
@@ -70,6 +71,7 @@ function ChapterOpening({ chapter, settings }: { chapter: Chapter; settings: Rea
           assetId={image}
           alt=""
           className="aspect-[3/1] w-full rounded-sm object-cover"
+          style={{ objectPosition: objectPosition(chapter.headerFocus) }}
         />
       )}
       {title}

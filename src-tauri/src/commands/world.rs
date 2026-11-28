@@ -5,6 +5,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::db;
+use crate::domain::focus::ImageFocus;
 use crate::domain::{card_types, media};
 use crate::error::{AppError, AppResult};
 use crate::settings::{self, AppSettings, RecentWorld};
@@ -123,6 +124,22 @@ pub async fn update_world(state: State<'_, AppState>, patch: WorldPatch) -> AppR
         tracing::warn!(%error, "cannot save the recent worlds");
     }
     Ok(info)
+}
+
+/// Sets the part of the open world's main image that shows on the Home's
+/// cover (ADR 0019).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_world_main_image_focus(
+    state: State<'_, AppState>,
+    focus: ImageFocus,
+) -> AppResult<WorldInfo> {
+    let mut guard = state.world.lock().await;
+    let world = guard
+        .as_mut()
+        .ok_or_else(|| AppError::NoWorldOpen("set_world_main_image_focus".into()))?;
+    world.set_main_image_focus(focus)?;
+    Ok(world.info())
 }
 
 /// Sets (asset id) or clears (`null`) the main image of the open world.

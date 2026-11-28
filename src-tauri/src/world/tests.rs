@@ -334,6 +334,48 @@ async fn the_main_image_can_be_cleared() {
     world.close().await;
 }
 
+#[tokio::test]
+async fn the_main_image_focus_is_kept_in_world_json_until_the_image_changes() {
+    use crate::domain::focus::{CENTRE, ImageFocus};
+
+    let (_dir, root) = temp_root();
+    let mut world = create(&root, "W", &V1).await.unwrap();
+    let id = format!("{}.png", "d".repeat(64));
+    std::fs::write(world.assets_dir().join(&id), "png").unwrap();
+    world.set_main_image(Some(id.clone())).unwrap();
+    assert_eq!(world.info().main_image_focus, CENTRE);
+    // The centre is not written: a world without focal point is unchanged.
+    let json = std::fs::read_to_string(root.join(WORLD_FILE)).unwrap();
+    assert!(!json.contains("mainImageFocus"));
+
+    let sky = ImageFocus { x: 40, y: 10 };
+    world.set_main_image_focus(sky).unwrap();
+    assert!(
+        world
+            .set_main_image_focus(ImageFocus { x: 101, y: 10 })
+            .is_err()
+    );
+    world.set_main_image(Some(id.clone())).unwrap();
+    world.close().await;
+
+    let mut reopened = open(&root, &V1).await.unwrap();
+    assert_eq!(reopened.info().main_image_focus, sky);
+    let json = std::fs::read_to_string(root.join(WORLD_FILE)).unwrap();
+    assert!(json.contains(r#""mainImageFocus": {"#), "{json}");
+    reopened.set_main_image(None).unwrap();
+    assert_eq!(reopened.info().main_image_focus, CENTRE);
+    reopened.close().await;
+
+    // Written by hand or by another version: unreadable is the centre.
+    let json = std::fs::read_to_string(root.join(WORLD_FILE)).unwrap();
+    let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    value["mainImageFocus"] = serde_json::json!({ "x": "left" });
+    std::fs::write(root.join(WORLD_FILE), value.to_string()).unwrap();
+    let reopened = open(&root, &V1).await.unwrap();
+    assert_eq!(reopened.info().main_image_focus, CENTRE);
+    reopened.close().await;
+}
+
 // --- Migration --------------------------------------------------------------
 
 #[tokio::test]

@@ -30,7 +30,7 @@ L'écran se divise en trois colonnes :
 
 ### Éditeur
 
-- La barre d'outils du haut propose la police, la taille, les images et l'en-tête.
+- La barre d'outils du haut propose la police, la taille, les images et l'en-tête. L'en-tête se recadre (« Ajuster le cadrage » au survol, #637, voir `00-interface.md`) ; la lecture garde ce cadrage.
 - La commande **`/`** insère des titres, des séparateurs et des citations.
 - Un **minuteur** de concentration lance une session d'écriture chronométrée.
 - Un compteur de mots s'affiche pour le chapitre et pour l'histoire.

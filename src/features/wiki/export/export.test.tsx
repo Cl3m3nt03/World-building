@@ -29,6 +29,7 @@ function card(id: string, title: string, imageAssetId: string | null = null): Ca
     title,
     typeId: "character",
     imageAssetId,
+    imageFocus: { x: 50, y: 50 },
     aliases: [],
     createdAt: "2026-09-27T10:00:00Z",
     updatedAt: "2026-09-27T10:00:00Z",
@@ -48,16 +49,34 @@ const PAGES: WikiPage[] = [
     title: "Alvar",
     typeId: "character",
     imageAssetId: IMAGE,
+    imageFocus: { x: 20, y: 10 },
     aliases: ["Le Gardien"],
   },
-  { id: "apex", kind: "card", title: "Apex", typeId: "character", imageAssetId: null, aliases: [] },
-  { id: "arda", kind: "map", title: "Arda", typeId: null, imageAssetId: null, aliases: [] },
+  {
+    id: "apex",
+    kind: "card",
+    title: "Apex",
+    typeId: "character",
+    imageFocus: { x: 50, y: 50 },
+    imageAssetId: null,
+    aliases: [],
+  },
+  {
+    id: "arda",
+    kind: "map",
+    title: "Arda",
+    typeId: null,
+    imageFocus: { x: 50, y: 50 },
+    imageAssetId: null,
+    aliases: [],
+  },
   {
     id: "ages",
     kind: "timeline",
     title: "Les Âges",
     typeId: null,
     imageAssetId: null,
+    imageFocus: { x: 50, y: 50 },
     aliases: [],
   },
 ];
@@ -112,6 +131,7 @@ const SETTINGS: WikiSettings = {
   title: "Les Protecteurs",
   description: "Un monde.\n\nDeux paragraphes.",
   bannerAssetId: BANNER,
+  bannerFocus: { x: 30, y: 85 },
   featured: ["alvar", "apex"],
   theme: { preset: "night" },
 };
@@ -549,4 +569,12 @@ test("a free type colour keeps its variant for the mode the site was exported in
   expect(page).toContain(
     `color-mix(in srgb, ${dark} calc(var(--bz-scheme-dark, 0) * 100%), ${light})`,
   );
+});
+
+test("the banner and the featured images keep their chosen part (#587)", async () => {
+  await run();
+  const home = file("index.html");
+  expect(home).toMatch(/<img class="banner" src="[^"]+" alt="" style="object-position:30% 85%"\/>/);
+  // Alvar's image, in the slideshow and its tile.
+  expect(home.match(/object-position:20% 10%/g)).toHaveLength(2);
 });

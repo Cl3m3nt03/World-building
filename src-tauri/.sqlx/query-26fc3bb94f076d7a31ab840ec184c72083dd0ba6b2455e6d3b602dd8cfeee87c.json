@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE chapters\n         SET header_focus_x = CASE WHEN header_asset_id IS ?1 THEN header_focus_x ELSE 50 END,\n             header_focus_y = CASE WHEN header_asset_id IS ?1 THEN header_focus_y ELSE 50 END,\n             header_asset_id = ?1, updated_at = ?2\n         WHERE id = ?3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "26fc3bb94f076d7a31ab840ec184c72083dd0ba6b2455e6d3b602dd8cfeee87c"
+}

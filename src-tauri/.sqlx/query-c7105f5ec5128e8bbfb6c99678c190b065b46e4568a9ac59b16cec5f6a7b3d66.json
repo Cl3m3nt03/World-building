@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE chapters SET header_focus_x = ?, header_focus_y = ?, updated_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "c7105f5ec5128e8bbfb6c99678c190b065b46e4568a9ac59b16cec5f6a7b3d66"
+}

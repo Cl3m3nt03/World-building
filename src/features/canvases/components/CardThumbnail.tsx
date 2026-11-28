@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
 import { typeLabel, useCardList } from "@/features/cards";
-import { AssetImage } from "@/features/media";
+import { AssetImage, objectPosition } from "@/features/media";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,7 +32,12 @@ export function CardThumbnail({ cardId }: { cardId: string }) {
     >
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted">
         {card?.imageAssetId ? (
-          <AssetImage assetId={card.imageAssetId} alt="" className="size-full object-cover" />
+          <AssetImage
+            assetId={card.imageAssetId}
+            alt=""
+            className="size-full object-cover"
+            style={{ objectPosition: objectPosition(card.imageFocus) }}
+          />
         ) : (
           <Icon
             aria-hidden

@@ -10,6 +10,8 @@ pub struct CardRow {
     pub title: String,
     pub type_id: Option<String>,
     pub image_asset_id: Option<String>,
+    pub image_focus_x: i64,
+    pub image_focus_y: i64,
     pub aliases: String,
     pub created_at: String,
     pub updated_at: String,
@@ -34,8 +36,8 @@ pub async fn insert(
 pub async fn get(pool: &SqlitePool, id: &str) -> AppResult<Option<CardRow>> {
     Ok(sqlx::query_as!(
         CardRow,
-        r#"SELECT d.id AS "id!", d.title, c.type_id, c.image_asset_id, c.aliases,
-                  d.created_at, d.updated_at, d.trashed_at
+        r#"SELECT d.id AS "id!", d.title, c.type_id, c.image_asset_id, c.image_focus_x,
+                  c.image_focus_y, c.aliases, d.created_at, d.updated_at, d.trashed_at
            FROM cards c JOIN documents d ON d.id = c.document_id
            WHERE c.document_id = ?"#,
         id
@@ -60,9 +62,31 @@ pub async fn set_image(
     id: &str,
     asset_id: Option<&str>,
 ) -> AppResult<()> {
+    // Another image starts from the centre; the same one keeps its focus.
     sqlx::query!(
-        "UPDATE cards SET image_asset_id = ? WHERE document_id = ?",
+        "UPDATE cards
+         SET image_focus_x = CASE WHEN image_asset_id IS ?1 THEN image_focus_x ELSE 50 END,
+             image_focus_y = CASE WHEN image_asset_id IS ?1 THEN image_focus_y ELSE 50 END,
+             image_asset_id = ?1
+         WHERE document_id = ?2",
         asset_id,
+        id
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn set_image_focus(
+    tx: &mut Transaction<'_, Sqlite>,
+    id: &str,
+    x: i64,
+    y: i64,
+) -> AppResult<()> {
+    sqlx::query!(
+        "UPDATE cards SET image_focus_x = ?, image_focus_y = ? WHERE document_id = ?",
+        x,
+        y,
         id
     )
     .execute(&mut **tx)
@@ -116,8 +140,8 @@ pub async fn set_content(
 pub async fn list(pool: &SqlitePool, trashed: bool) -> AppResult<Vec<CardRow>> {
     Ok(sqlx::query_as!(
         CardRow,
-        r#"SELECT d.id AS "id!", d.title, c.type_id, c.image_asset_id, c.aliases,
-                  d.created_at, d.updated_at, d.trashed_at
+        r#"SELECT d.id AS "id!", d.title, c.type_id, c.image_asset_id, c.image_focus_x,
+                  c.image_focus_y, c.aliases, d.created_at, d.updated_at, d.trashed_at
            FROM cards c JOIN documents d ON d.id = c.document_id
            WHERE (d.trashed_at IS NOT NULL) = ?
            ORDER BY d.title COLLATE NOCASE, d.created_at"#,
@@ -226,12 +250,14 @@ pub async fn clear_image(pool: &SqlitePool, asset_id: &str) -> AppResult<()> {
     Ok(())
 }
 
-/// Copies the card data of `from` (type, image, aliases, content) to the new
+/// Copies the card data of `from` (type, image and its focus, aliases, content) to the new
 /// document `to`.
 pub async fn copy_data(tx: &mut Transaction<'_, Sqlite>, from: &str, to: &str) -> AppResult<()> {
     sqlx::query!(
-        "INSERT INTO cards (document_id, type_id, image_asset_id, aliases, content, content_text)
-         SELECT ?, type_id, image_asset_id, aliases, content, content_text
+        "INSERT INTO cards (document_id, type_id, image_asset_id, image_focus_x, image_focus_y,
+                            aliases, content, content_text)
+         SELECT ?, type_id, image_asset_id, image_focus_x, image_focus_y, aliases, content,
+                content_text
          FROM cards WHERE document_id = ?",
         to,
         from

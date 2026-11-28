@@ -28,6 +28,7 @@ function card(id: string, title: string, aliases: string[] = []): Card {
     title,
     typeId: null,
     imageAssetId: null,
+    imageFocus: { x: 50, y: 50 },
     aliases,
     createdAt: "2026-09-28T10:00:00Z",
     updatedAt: "2026-09-28T10:00:00Z",

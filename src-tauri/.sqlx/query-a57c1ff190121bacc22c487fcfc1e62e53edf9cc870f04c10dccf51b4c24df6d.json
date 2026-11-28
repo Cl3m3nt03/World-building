@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT title, description, banner_asset_id, featured, theme FROM wiki_settings WHERE id = 1",
+  "query": "SELECT title, description, banner_asset_id, banner_focus_x, banner_focus_y, featured, theme\n         FROM wiki_settings WHERE id = 1",
   "describe": {
     "columns": [
       {
@@ -37,8 +37,30 @@
         }
       },
       {
-        "name": "featured",
+        "name": "banner_focus_x",
         "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "wiki_settings",
+            "name": "banner_focus_x"
+          }
+        }
+      },
+      {
+        "name": "banner_focus_y",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "wiki_settings",
+            "name": "banner_focus_y"
+          }
+        }
+      },
+      {
+        "name": "featured",
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +71,7 @@
       },
       {
         "name": "theme",
-        "ordinal": 4,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -67,8 +89,10 @@
       false,
       true,
       false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "c952ec3ed09f009ca49e0ff9b5a530d72276160e1c3ddd6c83f16e723dbf70df"
+  "hash": "a57c1ff190121bacc22c487fcfc1e62e53edf9cc870f04c10dccf51b4c24df6d"
 }

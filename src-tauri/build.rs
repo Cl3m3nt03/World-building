@@ -46,6 +46,7 @@ const COMMANDS: &[&str] = &[
     "create_chapter",
     "rename_chapter",
     "set_chapter_header",
+    "set_chapter_header_focus",
     "move_chapter",
     "delete_chapter",
     "get_draft",
@@ -121,6 +122,7 @@ const COMMANDS: &[&str] = &[
     "get_card",
     "set_card_type",
     "set_card_image",
+    "set_card_image_focus",
     "set_card_aliases",
     "get_card_content",
     "set_card_content",
@@ -170,6 +172,7 @@ const COMMANDS: &[&str] = &[
     "set_world_preferences",
     "finish_close",
     "set_world_main_image",
+    "set_world_main_image_focus",
 ];
 
 fn main() {

@@ -16,6 +16,7 @@ use crate::db::quill::{
 };
 use crate::domain::content;
 use crate::domain::documents::{now, validate_title};
+use crate::domain::focus::ImageFocus;
 use crate::domain::links::{self, LinkKind};
 use crate::error::{AppError, AppResult};
 use crate::world::assets;
@@ -123,6 +124,8 @@ pub struct Chapter {
     pub title: String,
     pub current_draft_id: String,
     pub header_asset_id: Option<String>,
+    /// The part of the header image that shows where it is cropped (ADR 0019).
+    pub header_focus: ImageFocus,
     /// Words of the current draft.
     pub word_count: u32,
     pub drafts: Vec<DraftInfo>,
@@ -277,6 +280,7 @@ fn chapter_of(row: ChapterRow, drafts: Vec<DraftInfo>) -> Chapter {
         title: row.title,
         current_draft_id: current,
         header_asset_id: row.header_asset_id,
+        header_focus: ImageFocus::from_columns(row.header_focus_x, row.header_focus_y),
         word_count,
         drafts,
     }
@@ -357,6 +361,8 @@ async fn insert_chapter(
             sort_order: order,
             current_draft_id: None,
             header_asset_id: None,
+            header_focus_x: 50,
+            header_focus_y: 50,
             created_at: now.clone(),
             updated_at: now.clone(),
         },
@@ -512,6 +518,19 @@ pub async fn set_chapter_header(
 ) -> AppResult<Chapter> {
     check_asset(asset_id)?;
     if !queries::set_header(pool, id, asset_id, &now()).await? {
+        return Err(invalid(format!("chapter not found: {id}")));
+    }
+    chapter(pool, id).await
+}
+
+/// Sets the part of the chapter's header image that shows where it is cropped.
+pub async fn set_chapter_header_focus(
+    pool: &SqlitePool,
+    id: &str,
+    focus: ImageFocus,
+) -> AppResult<Chapter> {
+    let focus = focus.checked()?;
+    if !queries::set_header_focus(pool, id, i64::from(focus.x), i64::from(focus.y), &now()).await? {
         return Err(invalid(format!("chapter not found: {id}")));
     }
     chapter(pool, id).await

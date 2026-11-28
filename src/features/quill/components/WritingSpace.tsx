@@ -1,5 +1,5 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { PanelRightClose, PanelRightOpen, Star, X } from "lucide-react";
+import { Move, PanelRightClose, PanelRightOpen, Star, X } from "lucide-react";
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
@@ -7,9 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCardTypes } from "@/features/card-types";
 import { DEFAULT_PREFERENCES, MentionContext, useCardList } from "@/features/cards";
-import { AssetImage, ImagePickerDialog } from "@/features/media";
+import {
+  AssetImage,
+  ImagePickerDialog,
+  objectPosition,
+  RepositionLayer,
+  useReposition,
+} from "@/features/media";
 import { useCurrentWorld } from "@/features/world";
-import { type Chapter, commands, type StoryNote } from "@/lib/bindings";
+import { type Chapter, commands, type ImageFocus, type StoryNote } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 import { useSaveOnLeave } from "@/lib/pendingSaves";
 import { cn } from "@/lib/utils";
@@ -260,6 +266,11 @@ function ChapterView({
   const header = useChapterChange((assetId: string | null) =>
     unwrap(commands.setChapterHeader(chapter.id, assetId)),
   );
+  const headerFocus = useChapterChange((focus: ImageFocus) =>
+    unwrap(commands.setChapterHeaderFocus(chapter.id, focus)),
+  );
+  const reposition = useReposition(chapter.headerFocus, (focus) => headerFocus.mutate(focus));
+  const headerImage = useRef<HTMLImageElement>(null);
   const makeCurrent = useChapterChange(() => unwrap(commands.setCurrentDraft(draftId)));
   // The story's words: the others as saved, this one as typed. Only the
   // current draft counts for the story.
@@ -285,25 +296,39 @@ function ChapterView({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto pr-2">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
           {chapter.headerAssetId && (
-            <div className="group relative">
+            <div className="group relative rounded-lg">
               <AssetImage
+                ref={headerImage}
                 assetId={chapter.headerAssetId}
                 alt={t("quill.header.alt")}
                 className="aspect-[4/1] w-full rounded-lg object-cover"
+                style={{ objectPosition: objectPosition(reposition.shown) }}
               />
-              <Button
-                variant="secondary"
-                size="icon-xs"
-                aria-label={t("quill.header.remove")}
-                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                onClick={() => header.mutate(null)}
+              <div
+                className={cn(
+                  "absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100",
+                  reposition.editing && "hidden",
+                )}
               >
-                <X />
-              </Button>
+                <Button variant="secondary" size="xs" onClick={reposition.start}>
+                  <Move />
+                  {t("media.reposition.start")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon-xs"
+                  aria-label={t("quill.header.remove")}
+                  onClick={() => header.mutate(null)}
+                >
+                  <X />
+                </Button>
+              </div>
+              <RepositionLayer state={reposition} image={headerImage} className="rounded-lg" />
             </div>
           )}
           <ChapterTitle chapter={chapter} />
           {header.error && <AppErrorMessage error={header.error} />}
+          {headerFocus.error && <AppErrorMessage error={headerFocus.error} />}
           {!isCurrent && draft && (
             <div
               role="note"

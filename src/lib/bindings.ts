@@ -98,6 +98,8 @@ export const commands = {
 	setCardType: (id: string, typeId: string) => typedError<Card, AppError>(__TAURI_INVOKE("set_card_type", { id, typeId })),
 	/**  Sets (asset id) or removes (`null`) the card's image. */
 	setCardImage: (id: string, assetId: string | null) => typedError<Card, AppError>(__TAURI_INVOKE("set_card_image", { id, assetId })),
+	/**  Sets the part of the card's image that shows where it is cropped (ADR 0019). */
+	setCardImageFocus: (id: string, focus: ImageFocus) => typedError<Card, AppError>(__TAURI_INVOKE("set_card_image_focus", { id, focus })),
 	/**  Replaces the card's aliases (trimmed, without duplicates). */
 	setCardAliases: (id: string, aliases: string[]) => typedError<Card, AppError>(__TAURI_INVOKE("set_card_aliases", { id, aliases })),
 	/**  The card's content blocks, as JSON. */
@@ -206,6 +208,8 @@ export const commands = {
 	createChapter: (storyId: string, title: string, draftName: string) => typedError<Chapter, AppError>(__TAURI_INVOKE("create_chapter", { storyId, title, draftName })),
 	renameChapter: (id: string, title: string) => typedError<Chapter, AppError>(__TAURI_INVOKE("rename_chapter", { id, title })),
 	setChapterHeader: (id: string, assetId: string | null) => typedError<Chapter, AppError>(__TAURI_INVOKE("set_chapter_header", { id, assetId })),
+	/**  Sets the part of the chapter's header image that shows (ADR 0019). */
+	setChapterHeaderFocus: (id: string, focus: ImageFocus) => typedError<Chapter, AppError>(__TAURI_INVOKE("set_chapter_header_focus", { id, focus })),
 	moveChapter: (id: string, index: number) => typedError<StoryOutline, AppError>(__TAURI_INVOKE("move_chapter", { id, index })),
 	deleteChapter: (id: string) => typedError<StoryOutline, AppError>(__TAURI_INVOKE("delete_chapter", { id })),
 	/**  A draft with its content. */
@@ -411,6 +415,8 @@ scheme?: Scheme } | null, id: string | null) => typedError<WorldInfo, AppError>(
 	description: string,
 	/**  Asset id of the main image, if any. */
 	mainImage: string | null,
+	/**  The part of the main image that shows on the Home's cover. */
+	mainImageFocus: ImageFocus,
 	theme: WorldTheme,
 	preferences: WorldPreferences,
 	/**  How the world counts time (eras, months), for its timelines. */
@@ -451,6 +457,11 @@ scheme?: Scheme } | null, id: string | null) => typedError<WorldInfo, AppError>(
 	finishClose: () => typedError<null, AppError>(__TAURI_INVOKE("finish_close")),
 	/**  Sets (asset id) or clears (`null`) the main image of the open world. */
 	setWorldMainImage: (assetId: string | null) => typedError<WorldInfo, AppError>(__TAURI_INVOKE("set_world_main_image", { assetId })),
+	/**
+	 *  Sets the part of the open world's main image that shows on the Home's
+	 *  cover (ADR 0019).
+	 */
+	setWorldMainImageFocus: (focus: ImageFocus) => typedError<WorldInfo, AppError>(__TAURI_INVOKE("set_world_main_image_focus", { focus })),
 };
 
 /* Types */
@@ -636,6 +647,8 @@ export type Card = {
 	typeId: string | null,
 	/**  Asset id of the card's image. */
 	imageAssetId: string | null,
+	/**  The part of the image that shows where it is cropped (ADR 0019). */
+	imageFocus: ImageFocus,
 	/**  Other names, used by search and mentions. */
 	aliases: string[],
 	/**  RFC 3339 dates. */
@@ -686,6 +699,8 @@ export type Chapter = {
 	title: string,
 	currentDraftId: string,
 	headerAssetId: string | null,
+	/**  The part of the header image that shows where it is cropped (ADR 0019). */
+	headerFocus: ImageFocus,
 	/**  Words of the current draft. */
 	wordCount: number,
 	drafts: DraftInfo[],
@@ -924,6 +939,14 @@ export type GraphViewport = {
 export type HeadingFont = "alegreya" | "cinzel" | "ebGaramond" | "playfair" | 
 /**  The technical font of the Station theme. */
 "oxanium";
+
+/**  Where a cropped image is anchored, in percent of each axis. */
+export type ImageFocus = {
+	/**  0 (left edge) to 100 (right edge). */
+	x: number,
+	/**  0 (top edge) to 100 (bottom edge). */
+	y: number,
+};
 
 /**  Result of an import: the asset, and whether it is new to the world. */
 export type ImportedAsset = {
@@ -1601,6 +1624,8 @@ export type WikiPage = {
 	/**  For a card: its type and image. */
 	typeId: string | null,
 	imageAssetId: string | null,
+	/**  For a card: the part of its image that shows where it is cropped. */
+	imageFocus: ImageFocus,
 	/**  For a card: its other names (the wiki's search finds them). */
 	aliases: string[],
 };
@@ -1620,6 +1645,11 @@ export type WikiSettings = {
 	title: string,
 	description: string,
 	bannerAssetId: string | null,
+	/**
+	 *  The part of the banner that shows where it is cropped (ADR 0019).
+	 *  Absent (a front before it): the centre.
+	 */
+	bannerFocus?: ImageFocus,
 	/**  Cards shown on the home page, in order. */
 	featured: string[],
 	theme: WikiTheme,
@@ -1658,6 +1688,8 @@ export type WorldInfo = {
 	description: string,
 	/**  Asset id of the main image, if any. */
 	mainImage: string | null,
+	/**  The part of the main image that shows on the Home's cover. */
+	mainImageFocus: ImageFocus,
 	theme: WorldTheme,
 	preferences: WorldPreferences,
 	/**  How the world counts time (eras, months), for its timelines. */

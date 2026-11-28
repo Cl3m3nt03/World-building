@@ -10,6 +10,7 @@ use sqlx::SqlitePool;
 
 use crate::db::wiki::{self as queries, SettingsRow};
 use crate::domain::documents::DocumentKind;
+use crate::domain::focus::ImageFocus;
 use crate::error::{AppError, AppResult};
 
 /// Longest wiki title and description.
@@ -75,6 +76,10 @@ pub struct WikiSettings {
     pub title: String,
     pub description: String,
     pub banner_asset_id: Option<String>,
+    /// The part of the banner that shows where it is cropped (ADR 0019).
+    /// Absent (a front before it): the centre.
+    #[serde(default)]
+    pub banner_focus: ImageFocus,
     /// Cards shown on the home page, in order.
     pub featured: Vec<String>,
     pub theme: WikiTheme,
@@ -90,6 +95,8 @@ pub struct WikiPage {
     /// For a card: its type and image.
     pub type_id: Option<String>,
     pub image_asset_id: Option<String>,
+    /// For a card: the part of its image that shows where it is cropped.
+    pub image_focus: ImageFocus,
     /// For a card: its other names (the wiki's search finds them).
     pub aliases: Vec<String>,
 }
@@ -145,6 +152,7 @@ pub fn check(settings: &WikiSettings) -> AppResult<()> {
     {
         return Err(invalid("a wiki banner needs an asset id"));
     }
+    settings.banner_focus.checked()?;
     if settings.featured.len() > MAX_FEATURED {
         return Err(invalid(format!(
             "the wiki shows at most {MAX_FEATURED} cards"
@@ -188,6 +196,7 @@ pub async fn settings(pool: &SqlitePool) -> AppResult<WikiSettings> {
         title: row.title,
         description: row.description,
         banner_asset_id: row.banner_asset_id,
+        banner_focus: ImageFocus::from_columns(row.banner_focus_x, row.banner_focus_y),
         featured: serde_json::from_str(&row.featured).unwrap_or_default(),
         theme: serde_json::from_str(&row.theme).unwrap_or_else(|error| {
             tracing::warn!(%error, "unreadable wiki theme, using the default one");
@@ -203,6 +212,8 @@ pub async fn save_settings(pool: &SqlitePool, settings: &WikiSettings) -> AppRes
         title: settings.title.trim().to_owned(),
         description: settings.description.clone(),
         banner_asset_id: settings.banner_asset_id.clone(),
+        banner_focus_x: i64::from(settings.banner_focus.x),
+        banner_focus_y: i64::from(settings.banner_focus.y),
         featured: to_json(&settings.featured)?,
         theme: to_json(&settings.theme)?,
     };
@@ -240,6 +251,10 @@ pub async fn pages(pool: &SqlitePool) -> AppResult<Vec<WikiPage>> {
                 title: row.title,
                 type_id: row.type_id,
                 image_asset_id: row.image_asset_id,
+                image_focus: ImageFocus::from_optional_columns(
+                    row.image_focus_x,
+                    row.image_focus_y,
+                ),
             })
         })
         .collect()

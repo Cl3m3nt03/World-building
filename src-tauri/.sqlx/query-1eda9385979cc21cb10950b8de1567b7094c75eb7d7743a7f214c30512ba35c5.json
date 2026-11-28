@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT d.id AS \"id!\", d.kind AS \"kind!\", d.title AS \"title!\", c.type_id,\n                  c.image_asset_id, c.aliases\n           FROM documents d LEFT JOIN cards c ON c.document_id = d.id\n           WHERE d.wiki_visible = 1 AND d.trashed_at IS NULL\n             AND d.kind IN ('card', 'map', 'timeline')\n           ORDER BY d.title COLLATE NOCASE, d.created_at",
+  "query": "SELECT d.id AS \"id!\", d.kind AS \"kind!\", d.title AS \"title!\", c.type_id,\n                  c.image_asset_id, c.image_focus_x, c.image_focus_y, c.aliases\n           FROM documents d LEFT JOIN cards c ON c.document_id = d.id\n           WHERE d.wiki_visible = 1 AND d.trashed_at IS NULL\n             AND d.kind IN ('card', 'map', 'timeline')\n           ORDER BY d.title COLLATE NOCASE, d.created_at",
   "describe": {
     "columns": [
       {
@@ -59,8 +59,30 @@
         }
       },
       {
-        "name": "aliases",
+        "name": "image_focus_x",
         "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "cards",
+            "name": "image_focus_x"
+          }
+        }
+      },
+      {
+        "name": "image_focus_y",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "cards",
+            "name": "image_focus_y"
+          }
+        }
+      },
+      {
+        "name": "aliases",
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -79,8 +101,10 @@
       false,
       true,
       true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "34ef8102cf896eca3e3e2b28142a9639ea64f488cad48e6fb9f623638ed6a0a4"
+  "hash": "1eda9385979cc21cb10950b8de1567b7094c75eb7d7743a7f214c30512ba35c5"
 }

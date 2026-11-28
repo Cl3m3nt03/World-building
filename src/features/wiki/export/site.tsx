@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { typeColor } from "@/features/card-types";
 import { type Block, rows, statsRules } from "@/features/cards";
 import { PATTERN_TILE, patternKey, patternScaleOf, patternShapes } from "@/features/maps/patterns";
+import { objectPosition } from "@/features/media/focus";
 import { formatDate } from "@/features/timelines/calendar";
 import {
   eraBands,
@@ -219,7 +220,11 @@ export function HomePage({ ctx }: { ctx: SiteContext }) {
           <section className="hero" aria-label={t("wiki.hero.label")}>
             {slides.map((page, index) => (
               <a key={page.id} href={href(ctx, page.id)} className="hero-slide" hidden={index > 0}>
-                <img src={asset(ctx, page.imageAssetId ?? "")} alt="" />
+                <img
+                  src={asset(ctx, page.imageAssetId ?? "")}
+                  alt=""
+                  style={{ objectPosition: objectPosition(page.imageFocus) }}
+                />
                 <span>{page.title}</span>
               </a>
             ))}
@@ -227,7 +232,12 @@ export function HomePage({ ctx }: { ctx: SiteContext }) {
         )}
         <div className="home-main">
           {data.settings.bannerAssetId && (
-            <img className="banner" src={asset(ctx, data.settings.bannerAssetId)} alt="" />
+            <img
+              className="banner"
+              src={asset(ctx, data.settings.bannerAssetId)}
+              alt=""
+              style={{ objectPosition: objectPosition(data.settings.bannerFocus) }}
+            />
           )}
           <h1>{data.title}</h1>
           <div className="description">
@@ -241,7 +251,13 @@ export function HomePage({ ctx }: { ctx: SiteContext }) {
                 {featured.map((page) => (
                   <li key={page.id}>
                     <a href={href(ctx, page.id)} className="tile">
-                      {page.imageAssetId && <img src={asset(ctx, page.imageAssetId)} alt="" />}
+                      {page.imageAssetId && (
+                        <img
+                          src={asset(ctx, page.imageAssetId)}
+                          alt=""
+                          style={{ objectPosition: objectPosition(page.imageFocus) }}
+                        />
+                      )}
                       <span>{page.title}</span>
                     </a>
                   </li>
