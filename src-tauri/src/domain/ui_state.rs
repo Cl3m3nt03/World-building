@@ -97,7 +97,26 @@ pub enum HomeBlockKind {
     Graph,
     Recent,
     Manage,
+    /// The chapters of Quill written last (#647).
+    Chapters,
 }
+
+/// The order of a list of the Home (#649). Each kind of block offers some.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HomeSort {
+    /// Opened last first (the recent documents).
+    Opened,
+    /// Changed last first.
+    Updated,
+    /// Created last first.
+    Newest,
+    /// Created first first.
+    Oldest,
+}
+
+/// Most items a list of the Home shows.
+pub const HOME_MAX_COUNT: u8 = 24;
 
 /// A block of the Home, on its line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -107,6 +126,14 @@ pub struct HomeBlock {
     pub kind: HomeBlockKind,
     /// Its width, in twelfths of the line.
     pub span: u8,
+    /// The order of its list. Absent: the kind's own.
+    #[serde(default)]
+    #[specta(optional)]
+    pub sort: Option<HomeSort>,
+    /// How many items its list shows. Absent: the kind's own.
+    #[serde(default)]
+    #[specta(optional)]
+    pub count: Option<u8>,
 }
 
 /// A line of the Home: one to three blocks; what they leave is a free place.
@@ -137,7 +164,7 @@ struct RawHomeLine {
 }
 
 /// The layout within its bounds: ids short and unique, widths between a
-/// quarter and the whole line, three blocks a line at most, and a line
+/// quarter and the whole line, lists of 1 to 24 items, three blocks a line at most, and a line
 /// wider than the whole shared equally. Empty lines are left out.
 fn bound_home(layout: HomeLayout) -> HomeLayout {
     let mut seen = std::collections::HashSet::new();
@@ -156,6 +183,7 @@ fn bound_home(layout: HomeLayout) -> HomeLayout {
                 .take(HOME_LINE_BLOCKS)
                 .map(|block| HomeBlock {
                     span: block.span.clamp(HOME_MIN_SPAN, HOME_COLUMNS),
+                    count: block.count.map(|count| count.clamp(1, HOME_MAX_COUNT)),
                     ..block
                 })
                 .collect();

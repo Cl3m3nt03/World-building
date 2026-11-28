@@ -616,3 +616,85 @@ async fn reading_settings_are_kept_per_story_and_read_with_tolerance() {
     assert_eq!(read.words_per_minute, reader::MAX_WORDS_PER_MINUTE);
     assert_eq!(reader::read_settings("not json"), ReaderSettings::default());
 }
+
+#[tokio::test]
+async fn the_home_lists_chapters_written_last_first_or_by_creation() {
+    let (_dir, world) = world().await;
+    let mut book = new_story("Livre");
+    book.cover = Cover {
+        asset_id: Some(
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.png".into(),
+        ),
+        title_position: TitlePosition::default(),
+    };
+    let one = create(&world.pool, &book).await.unwrap().chapters[0].clone();
+    let two = create_chapter(&world.pool, &one.story_id, "Chapitre 2", "Brouillon 1")
+        .await
+        .unwrap();
+    let other = create(&world.pool, &new_story("Autre"))
+        .await
+        .unwrap()
+        .chapters[0]
+        .clone();
+    // Created one, two, other; written two, then other, then one.
+    for (id, created, updated) in [
+        (&one.id, "2026-01-01T00:00:00Z", "2026-03-01T00:00:00Z"),
+        (&two.id, "2026-01-02T00:00:00Z", "2026-01-05T00:00:00Z"),
+        (&other.id, "2026-01-03T00:00:00Z", "2026-02-01T00:00:00Z"),
+    ] {
+        sqlx::query!(
+            "UPDATE chapters SET created_at = ?, updated_at = ? WHERE id = ?",
+            created,
+            updated,
+            id
+        )
+        .execute(&world.pool)
+        .await
+        .unwrap();
+    }
+    save_draft(
+        &world.pool,
+        &two.current_draft_id,
+        &doc("Trois mots ici", None),
+    )
+    .await
+    .unwrap();
+
+    let ids = |chapters: Vec<RecentChapter>| -> Vec<String> {
+        chapters.into_iter().map(|chapter| chapter.id).collect()
+    };
+    let written = recent_chapters(&world.pool, HomeSort::Updated, 10)
+        .await
+        .unwrap();
+    // Saving a draft makes its chapter the last written.
+    assert_eq!(written[0].id, two.id);
+    assert_eq!(written[0].word_count, 3);
+    assert_eq!(written[0].story_title, "Livre");
+    assert_eq!(
+        written[0].cover_asset_id.as_deref(),
+        Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.png")
+    );
+    assert_eq!(
+        ids(written),
+        vec![two.id.clone(), one.id.clone(), other.id.clone()]
+    );
+    assert_eq!(
+        ids(recent_chapters(&world.pool, HomeSort::Newest, 10)
+            .await
+            .unwrap()),
+        vec![other.id.clone(), two.id.clone(), one.id.clone()]
+    );
+    assert_eq!(
+        ids(recent_chapters(&world.pool, HomeSort::Oldest, 2)
+            .await
+            .unwrap()),
+        vec![one.id.clone(), two.id.clone()]
+    );
+    assert_eq!(
+        recent_chapters(&world.pool, HomeSort::Updated, 0)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+}

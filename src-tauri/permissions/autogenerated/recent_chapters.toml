@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-recent-chapters"
+description = "Enables the recent_chapters command without any pre-configured scope."
+commands.allow = ["recent_chapters"]
+
+[[permission]]
+identifier = "deny-recent-chapters"
+description = "Denies the recent_chapters command without any pre-configured scope."
+commands.deny = ["recent_chapters"]

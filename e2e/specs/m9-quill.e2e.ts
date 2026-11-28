@@ -4,7 +4,8 @@
  * - a note written on a passage and closed with Escape, kept (#609);
  * - a card created from a selected passage, found in the sidebar and in its
  *   « Cité dans »;
- * - two drafts compared.
+ * - two drafts compared;
+ * - the chapter on the Home's « Derniers chapitres », opened from there (#647).
  */
 
 import { createWorld, openCard, openTab, sidebarItem } from "../helpers";
@@ -212,5 +213,17 @@ describe("M9: Quill", () => {
     const added = await table.$$("ins").map((element) => element.getText());
     expect(removed.join(" ")).toContain("dans");
     expect(added.join(" ")).toContain("vers");
+  });
+
+  it("shows the chapter in the Home's « Derniers chapitres » and opens it (#647)", async () => {
+    await openTab("Accueil");
+    await $("button=Modifier l'accueil").click();
+    await $("button=Ajouter un bloc ici").click();
+    await menuItem("Derniers chapitres").click();
+    await $("button=Terminé").click();
+    const tile = await $(`aria/Chapitre 1, dans ${STORY}`);
+    await tile.waitForDisplayed({ timeoutMsg: "the chapter is not on the Home" });
+    await tile.click();
+    await chapterText().waitForDisplayed({ timeoutMsg: "the chapter did not open" });
   });
 });

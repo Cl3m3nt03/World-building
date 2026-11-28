@@ -18,6 +18,7 @@ use crate::domain::content;
 use crate::domain::documents::{now, validate_title};
 use crate::domain::focus::ImageFocus;
 use crate::domain::links::{self, LinkKind};
+use crate::domain::ui_state::{HOME_MAX_COUNT, HomeSort};
 use crate::error::{AppError, AppResult};
 use crate::world::assets;
 
@@ -371,6 +372,57 @@ async fn insert_chapter(
     let draft = insert_draft(tx, &id, draft_name, EMPTY_DRAFT, 0).await?;
     queries::set_current_draft(&mut **tx, &id, &draft, &now).await?;
     Ok(id)
+}
+
+/// A chapter on the Home, with what it needs to show (#647): its header,
+/// or else its book's cover, and where its book is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentChapter {
+    pub id: String,
+    pub story_id: String,
+    pub story_title: String,
+    pub title: String,
+    pub header_asset_id: Option<String>,
+    pub header_focus: ImageFocus,
+    /// The cover image of its book, if any.
+    pub cover_asset_id: Option<String>,
+    /// Words of the current draft.
+    pub word_count: u32,
+    /// RFC 3339.
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Chapters of every story in the given order (written last first by
+/// default), at most `limit` (1 to 24).
+pub async fn recent_chapters(
+    pool: &SqlitePool,
+    sort: HomeSort,
+    limit: u32,
+) -> AppResult<Vec<RecentChapter>> {
+    let order = match sort {
+        HomeSort::Opened | HomeSort::Updated => 0,
+        HomeSort::Newest => 1,
+        HomeSort::Oldest => 2,
+    };
+    let limit = i64::from(limit.clamp(1, u32::from(HOME_MAX_COUNT)));
+    let rows = queries::recent_chapters(pool, order, limit).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| RecentChapter {
+            header_focus: ImageFocus::from_columns(row.header_focus_x, row.header_focus_y),
+            cover_asset_id: read_cover(&row.cover).asset_id,
+            word_count: u32::try_from(row.word_count).unwrap_or(0),
+            id: row.id,
+            story_id: row.story_id,
+            story_title: row.story_title,
+            title: row.title,
+            header_asset_id: row.header_asset_id,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+        .collect())
 }
 
 /// The stories, in their order.

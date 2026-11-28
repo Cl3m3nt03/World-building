@@ -73,6 +73,8 @@ fn block(id: &str, kind: HomeBlockKind, span: u8) -> HomeBlock {
         id: id.into(),
         kind,
         span,
+        sort: None,
+        count: None,
     }
 }
 
@@ -155,4 +157,32 @@ async fn an_unreadable_home_block_is_left_out_and_the_others_stay() {
             }],
         })
     );
+}
+
+#[tokio::test]
+async fn a_list_block_keeps_its_sort_and_a_bounded_count() {
+    let (_dir, world) = world().await;
+    let layout = HomeLayout {
+        lines: vec![HomeLine {
+            blocks: vec![HomeBlock {
+                sort: Some(HomeSort::Oldest),
+                count: Some(200),
+                ..block("c", HomeBlockKind::Chapters, 12)
+            }],
+        }],
+    };
+
+    let saved = set_home_layout(&world.pool, Some(layout)).await.unwrap();
+
+    let expected = HomeLayout {
+        lines: vec![HomeLine {
+            blocks: vec![HomeBlock {
+                sort: Some(HomeSort::Oldest),
+                count: Some(HOME_MAX_COUNT),
+                ..block("c", HomeBlockKind::Chapters, 12)
+            }],
+        }],
+    };
+    assert_eq!(saved, Some(expected.clone()));
+    assert_eq!(home_layout(&world.pool).await.unwrap(), Some(expected));
 }

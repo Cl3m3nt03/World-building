@@ -691,3 +691,46 @@ pub async fn sounds_using(pool: &SqlitePool, asset_id: &str) -> AppResult<Vec<Qu
     .fetch_all(pool)
     .await?)
 }
+
+/// A chapter with its book, for the Home (#647).
+pub struct RecentChapterRow {
+    pub id: String,
+    pub story_id: String,
+    pub story_title: String,
+    pub title: String,
+    pub header_asset_id: Option<String>,
+    pub header_focus_x: i64,
+    pub header_focus_y: i64,
+    pub cover: String,
+    pub word_count: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Chapters of every story: changed last first (`order` 0), created last
+/// first (1) or created first first (2); at most `limit`.
+pub async fn recent_chapters(
+    ex: impl SqliteExecutor<'_>,
+    order: i64,
+    limit: i64,
+) -> AppResult<Vec<RecentChapterRow>> {
+    Ok(sqlx::query_as!(
+        RecentChapterRow,
+        r#"SELECT c.id AS "id!", c.story_id, s.title AS story_title, c.title,
+                  c.header_asset_id, c.header_focus_x, c.header_focus_y, s.cover,
+                  COALESCE(d.word_count, 0) AS "word_count!: i64",
+                  c.created_at, c.updated_at
+           FROM chapters c
+           JOIN stories s ON s.id = c.story_id
+           LEFT JOIN drafts d ON d.id = c.current_draft_id
+           ORDER BY CASE WHEN ?1 = 0 THEN c.updated_at END DESC,
+                    CASE WHEN ?1 = 1 THEN c.created_at END DESC,
+                    CASE WHEN ?1 = 2 THEN c.created_at END ASC,
+                    c.id
+           LIMIT ?2"#,
+        order,
+        limit
+    )
+    .fetch_all(ex)
+    .await?)
+}

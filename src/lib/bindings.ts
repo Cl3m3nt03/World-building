@@ -375,6 +375,11 @@ export const commands = {
 	lines: HomeLine[],
 } | null, AppError>(__TAURI_INVOKE("set_home_layout", { layout })),
 	/**
+	 *  Chapters of every story for the « Derniers chapitres » block (#647), in
+	 *  the given order, at most `limit`.
+	 */
+	recentChapters: (sort: HomeSort, limit: number) => typedError<RecentChapter[], AppError>(__TAURI_INVOKE("recent_chapters", { sort, limit })),
+	/**
 	 *  Creates a world named `name`, of the given genre, in a new folder inside
 	 *  `parent_dir` (the folder is named after the world), and opens it. `id`,
 	 *  a UUID chosen by the interface, lets it preview the world's atlas.
@@ -959,10 +964,16 @@ export type HomeBlock = {
 	kind: HomeBlockKind,
 	/**  Its width, in twelfths of the line. */
 	span: number,
+	/**  The order of its list. Absent: the kind's own. */
+	sort?: HomeSort | null,
+	/**  How many items its list shows. Absent: the kind's own. */
+	count?: number | null,
 };
 
 /**  What a block of the Home shows (docs/features/00-interface.md). */
-export type HomeBlockKind = "graph" | "recent" | "manage";
+export type HomeBlockKind = "graph" | "recent" | "manage" | 
+/**  The chapters of Quill written last (#647). */
+"chapters";
 
 /**  The blocks of the Home under its header, line by line (ADR 0023). */
 export type HomeLayout = {
@@ -973,6 +984,17 @@ export type HomeLayout = {
 export type HomeLine = {
 	blocks: HomeBlock[],
 };
+
+/**  The order of a list of the Home (#649). Each kind of block offers some. */
+export type HomeSort = 
+/**  Opened last first (the recent documents). */
+"opened" | 
+/**  Changed last first. */
+"updated" | 
+/**  Created last first. */
+"newest" | 
+/**  Created first first. */
+"oldest";
 
 /**  Where a cropped image is anchored, in percent of each axis. */
 export type ImageFocus = {
@@ -1282,6 +1304,26 @@ export type ReadingMode =
 "scroll" | 
 /**  Pages turned one by one. */
 "pages";
+
+/**
+ *  A chapter on the Home, with what it needs to show (#647): its header,
+ *  or else its book's cover, and where its book is.
+ */
+export type RecentChapter = {
+	id: string,
+	storyId: string,
+	storyTitle: string,
+	title: string,
+	headerAssetId: string | null,
+	headerFocus: ImageFocus,
+	/**  The cover image of its book, if any. */
+	coverAssetId: string | null,
+	/**  Words of the current draft. */
+	wordCount: number,
+	/**  RFC 3339. */
+	createdAt: string,
+	updatedAt: string,
+};
 
 /**  A document opened recently, for the Home tab. */
 export type RecentDocument = {

@@ -12,6 +12,7 @@ import type {
   CardType,
   GraphData,
   HomeLayout,
+  RecentChapter,
   RecentDocument,
   TypeCount,
   WorldInfo,
@@ -78,6 +79,9 @@ let recent: RecentDocument[];
 let counts: TypeCount[];
 let graph: GraphData;
 let homeLayout: HomeLayout | null;
+let chapters: RecentChapter[];
+/** The orders the chapters were asked in. */
+let chapterSorts: string[];
 /** Every layout sent to `set_home_layout`. */
 let savedLayouts: (HomeLayout | null)[];
 
@@ -91,6 +95,8 @@ beforeEach(() => {
   graph = { nodes: [], edges: [] };
   homeLayout = null;
   savedLayouts = [];
+  chapters = [];
+  chapterSorts = [];
   mockIPC((command, payload) => {
     switch (command) {
       case "current_world":
@@ -111,6 +117,11 @@ beforeEach(() => {
         return counts;
       case "list_cards":
         return [];
+      case "recent_chapters": {
+        const { sort, limit } = payload as { sort: string; limit: number };
+        chapterSorts.push(sort);
+        return chapters.slice(0, limit);
+      }
       case "get_home_layout":
         return homeLayout;
       case "set_home_layout": {
@@ -357,11 +368,8 @@ test("the border of a block sets its width with the arrow keys", async () => {
 test("a removed block comes back with « Annuler », and in a free place with « + »", async () => {
   await renderHome();
   fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
-  // Every block is on the Home: nothing to add.
-  expect(screen.getByRole("button", { name: "Ajouter un bloc" }).hasAttribute("disabled")).toBe(
-    true,
-  );
-  expect(screen.getByText("Place libre : glissez un bloc ici.")).toBeTruthy();
+  // The free place at the right of the recent documents offers « + ».
+  expect(screen.getAllByRole("button", { name: "Ajouter un bloc ici" })).toHaveLength(1);
 
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Gérer »" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Retirer le bloc" }));
@@ -411,4 +419,91 @@ test("« Rétablir la disposition » goes back to the default one, with « Annul
   fireEvent.click(await undoIn("Disposition de l'accueil rétablie."));
   await waitFor(() => expect(screen.queryByRole("region", { name: "Gérer" })).toBeNull());
   await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["r:6"]));
+});
+
+function chapter(id: string, title: string, story: string, header: string | null): RecentChapter {
+  return {
+    id,
+    storyId: `s-${story}`,
+    storyTitle: story,
+    title,
+    headerAssetId: header,
+    headerFocus: { x: 20, y: 80 },
+    coverAssetId: "cover.png",
+    wordCount: 120,
+    createdAt: new Date(Date.now() - 86_400_000 * 3).toISOString(),
+    updatedAt: new Date(Date.now() - 3_600_000).toISOString(),
+  };
+}
+
+test("« Derniers chapitres » shows the chapters written last, and opens one in Quill", async () => {
+  chapters = [
+    chapter("c1", "Le gué", "Les Brumes", "header.png"),
+    chapter("c2", "L'exil", "Les Brumes", null),
+  ];
+  homeLayout = {
+    lines: [{ blocks: [{ id: "ch", kind: "chapters", span: 12 }] }],
+  };
+  const router = await renderHome();
+
+  const list = await screen.findByRole("list", { name: "Derniers chapitres" });
+  await waitFor(() => expect(list.querySelectorAll("li")).toHaveLength(2));
+  expect(chapterSorts.at(-1)).toBe("updated");
+  // Its header, cropped at its focal point; without one, its book's cover.
+  const images = Array.from(list.querySelectorAll("img"));
+  expect(images[0]?.getAttribute("src")).toContain("header.png");
+  expect(images[0]?.style.objectPosition).toBe("20% 80%");
+  expect(images[1]?.getAttribute("src")).toContain("cover.png");
+  expect(list.textContent).toContain("Les Brumes");
+  expect(list.textContent).toMatch(/écrit il y a 1\sh/);
+
+  fireEvent.click(within(list).getByRole("link", { name: "Le gué, dans Les Brumes" }));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe("/world/demo/quill/story/s-Les Brumes/chapter/c1"),
+  );
+});
+
+test("without a chapter, the block says where to write one", async () => {
+  homeLayout = { lines: [{ blocks: [{ id: "ch", kind: "chapters", span: 12 }] }] };
+  await renderHome();
+  expect(
+    await screen.findByText(/Les chapitres que vous écrivez dans Quill apparaîtront ici/),
+  ).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Ouvrir Quill" })).toBeTruthy();
+});
+
+test("a list block is added at a free place, and its order and count are chosen from its menu", async () => {
+  chapters = [chapter("c1", "Le gué", "Les Brumes", null)];
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await openMenu(screen.getByRole("button", { name: "Ajouter un bloc ici" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Derniers chapitres" }));
+  expect(await screen.findByRole("region", { name: "Derniers chapitres" })).toBeTruthy();
+  await waitFor(() => {
+    const [, second] = lines(savedLayouts.at(-1)) ?? [];
+    expect(second).toMatch(/^recent:9 [\w-]+:3$/);
+  });
+
+  await openMenu(
+    screen.getByRole("button", { name: "Disposition du bloc « Derniers chapitres »" }),
+  );
+  await act(async () => {
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Trier par" }), {
+      key: "ArrowRight",
+    });
+  });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Plus anciens" }));
+  await waitFor(() => expect(chapterSorts.at(-1)).toBe("oldest"));
+  await waitFor(() =>
+    expect(savedLayouts.at(-1)?.lines[1]?.blocks[1]).toMatchObject({
+      kind: "chapters",
+      sort: "oldest",
+    }),
+  );
+  // Its title says the order, which is not its kind's own.
+  expect(screen.getByRole("region", { name: "Derniers chapitres" }).textContent).toContain(
+    "· Plus anciens",
+  );
+  // Created, not written: the date says so.
+  expect(await screen.findByText(/créé il y a 3\sj/)).toBeTruthy();
 });

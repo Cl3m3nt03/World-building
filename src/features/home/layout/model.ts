@@ -1,4 +1,4 @@
-import type { HomeBlock, HomeBlockKind, HomeLayout, HomeLine } from "@/lib/bindings";
+import type { HomeBlock, HomeBlockKind, HomeLayout, HomeLine, HomeSort } from "@/lib/bindings";
 
 /**
  * The layout of the Home under its header (ADR 0023,
@@ -17,13 +17,45 @@ export const MIN_SPAN = 3;
 export const MAX_LINE_BLOCKS = 3;
 
 /** The kinds of blocks this version knows, in the order « Ajouter un bloc » offers them. */
-export const BLOCK_KINDS: readonly HomeBlockKind[] = ["graph", "recent", "manage"];
+export const BLOCK_KINDS: readonly HomeBlockKind[] = ["graph", "recent", "chapters", "manage"];
 
 /** Kinds that the Home shows once at most. */
-const SINGLE_KINDS: ReadonlySet<HomeBlockKind> = new Set(["graph", "recent", "manage"]);
+const SINGLE_KINDS: ReadonlySet<HomeBlockKind> = new Set(["graph", "recent", "chapters", "manage"]);
 
 /** Width of a block added on a line of its own. */
-const NEW_SPAN: Record<HomeBlockKind, number> = { graph: 12, recent: 12, manage: 4 };
+const NEW_SPAN: Record<HomeBlockKind, number> = {
+  graph: 12,
+  recent: 12,
+  chapters: 12,
+  manage: 4,
+};
+
+/** Most items a list block shows (as the Rust side bounds it). */
+export const MAX_COUNT = 24;
+
+/**
+ * The options of the blocks that are lists: the orders they offer (the
+ * first is theirs by default) and the counts their menu proposes.
+ */
+export const LIST_OPTIONS: Partial<
+  Record<HomeBlockKind, { sorts: readonly HomeSort[]; counts: readonly number[]; count: number }>
+> = {
+  chapters: { sorts: ["updated", "newest", "oldest"], counts: [3, 4, 6, 8, 12], count: 6 },
+};
+
+/** The order of a list block: its own, if it offers it, or its kind's. */
+export function sortOf(block: HomeBlock): HomeSort | null {
+  const options = LIST_OPTIONS[block.kind];
+  if (!options) return null;
+  return block.sort && options.sorts.includes(block.sort) ? block.sort : (options.sorts[0] ?? null);
+}
+
+/** How many items a list block shows. */
+export function countOf(block: HomeBlock): number {
+  const options = LIST_OPTIONS[block.kind];
+  const count = block.count ?? options?.count ?? 8;
+  return Math.min(MAX_COUNT, Math.max(1, Math.round(count)));
+}
 
 /**
  * The Home of a world whose layout was never changed: the graph with
@@ -81,7 +113,10 @@ export function normalize(layout: HomeLayout): HomeLayout {
       ids.add(block.id);
       kinds.add(block.kind);
       const span = clampSpan(block.span);
-      blocks.push(span === block.span ? block : { ...block, span });
+      const sort =
+        block.sort && LIST_OPTIONS[block.kind]?.sorts.includes(block.sort) ? block.sort : null;
+      const tidy = span === block.span && (block.sort ?? null) === sort;
+      blocks.push(tidy ? block : { ...block, span, sort });
     }
     if (blocks.length === 0) continue;
     if (used({ blocks }) > COLUMNS) blocks = shared(blocks);
@@ -291,4 +326,17 @@ export function maxSpan(layout: HomeLayout, id: string): number {
   if (!found || !block) return COLUMNS;
   const right = found.line.blocks[found.column + 1];
   return right ? block.span + right.span - MIN_SPAN : block.span + free(found.line);
+}
+
+/** Changes the options (order, count) of the block `id`. */
+export function setOptions(
+  layout: HomeLayout,
+  id: string,
+  options: Pick<HomeBlock, "sort" | "count">,
+): HomeLayout {
+  return withLines(
+    layout.lines.map((line) => ({
+      blocks: line.blocks.map((block) => (block.id === id ? { ...block, ...options } : block)),
+    })),
+  );
 }

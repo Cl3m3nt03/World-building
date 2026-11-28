@@ -24,11 +24,13 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   ArrowDown,
+  ArrowDownUp,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   Columns2,
   GripVertical,
+  ListOrdered,
   MoreHorizontal,
   Plus,
   Rows2,
@@ -49,17 +51,24 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { dropSide } from "@/features/cards";
-import type { HomeBlock, HomeBlockKind, HomeLayout } from "@/lib/bindings";
+import type { HomeBlock, HomeBlockKind, HomeLayout, HomeSort } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import {
   COLUMNS,
+  countOf,
   find,
   flat,
   free,
+  LIST_OPTIONS,
   leaveLine,
   MAX_LINE_BLOCKS,
   MIN_SPAN,
@@ -70,8 +79,10 @@ import {
   placeBeside,
   placeInFree,
   resize,
+  setOptions,
+  sortOf,
 } from "../layout/model";
-import { BLOCK_LOOKS } from "./HomeBlocks";
+import { BLOCK_LOOKS, SORT_LABELS } from "./HomeBlocks";
 
 /** While a block is dragged, the others stay in place: a line shows where it would land. */
 const stayInPlace: SortingStrategy = () => null;
@@ -338,6 +349,8 @@ function LayoutBlock({
     isDragging,
   } = useSortable({ id: block.id, disabled: !editing });
   const inLine = place.lineSize > 1;
+  const list = LIST_OPTIONS[block.kind];
+  const sort = sortOf(block);
   // After a move from the menu, the focus comes back to the block's menu.
   const moved = useRef(false);
   const removed = useRef(false);
@@ -376,9 +389,13 @@ function LayoutBlock({
         )}
       >
         <div className="flex min-h-6 items-center gap-1">
-          <h2 id={headingId} className="rubric min-w-0 flex-1 truncate">
+          <h2 id={headingId} className="rubric min-w-0 truncate">
             {name}
           </h2>
+          {/* A list in another order than its kind's says so. */}
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+            {list && sort !== list.sorts[0] && sort ? `· ${t(SORT_LABELS[sort])}` : ""}
+          </span>
           {editing && (
             <>
               <Button
@@ -471,6 +488,55 @@ function LayoutBlock({
                       <Columns2 />
                       {t("home.layout.joinPrevious")}
                     </DropdownMenuItem>
+                  )}
+                  {list && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                          <ArrowDownUp />
+                          {t("home.sort.title")}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                          <DropdownMenuRadioGroup
+                            value={sort ?? ""}
+                            onValueChange={(value) =>
+                              onChange((layout) =>
+                                setOptions(layout, block.id, { sort: value as HomeSort }),
+                              )
+                            }
+                          >
+                            {list.sorts.map((option) => (
+                              <DropdownMenuRadioItem key={option} value={option}>
+                                {t(SORT_LABELS[option])}
+                              </DropdownMenuRadioItem>
+                            ))}
+                          </DropdownMenuRadioGroup>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                          <ListOrdered />
+                          {t("home.count.title")}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                          <DropdownMenuRadioGroup
+                            value={String(countOf(block))}
+                            onValueChange={(value) =>
+                              onChange((layout) =>
+                                setOptions(layout, block.id, { count: Number(value) }),
+                              )
+                            }
+                          >
+                            {list.counts.map((option) => (
+                              <DropdownMenuRadioItem key={option} value={String(option)}>
+                                {t("home.count.value", { count: option })}
+                              </DropdownMenuRadioItem>
+                            ))}
+                          </DropdownMenuRadioGroup>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    </>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

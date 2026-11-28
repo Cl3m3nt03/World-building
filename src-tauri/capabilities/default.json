@@ -116,6 +116,7 @@
     "allow-set-sidebar-state",
     "allow-get-home-layout",
     "allow-set-home-layout",
+    "allow-recent-chapters",
     "allow-mark-document-opened",
     "allow-recent-documents",
     "allow-rename-document",
