@@ -55,6 +55,12 @@ pub const DEFAULT_CORNER_RADIUS: u8 = 100;
 /// Largest corner radius, in percent.
 pub const MAX_CORNER_RADIUS: u8 = 200;
 
+/// Default width of a card's page, in CSS pixels (56 rem, #587).
+pub const DEFAULT_CARD_WIDTH: u16 = 896;
+/// Narrowest and widest card page, in CSS pixels.
+pub const MIN_CARD_WIDTH: u16 = 560;
+pub const MAX_CARD_WIDTH: u16 = 1600;
+
 /// Preferences edited by the user in the settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +76,9 @@ pub struct Preferences {
     /// Corners of the whole interface, in percent of the designed radii
     /// (0 = square, 100 = as designed, up to 200), #616.
     pub corner_radius: u8,
+    /// Width of a card's page, in CSS pixels (`MIN_CARD_WIDTH` to
+    /// `MAX_CARD_WIDTH`); narrower when the window is (#587).
+    pub card_width: u16,
 }
 
 impl Default for Preferences {
@@ -82,6 +91,7 @@ impl Default for Preferences {
             radio_mode: RadioMode::default(),
             world_rail: false,
             corner_radius: DEFAULT_CORNER_RADIUS,
+            card_width: DEFAULT_CARD_WIDTH,
         }
     }
 }
@@ -166,6 +176,7 @@ struct RawPreferences {
     radio_mode: serde_json::Value,
     world_rail: bool,
     corner_radius: serde_json::Value,
+    card_width: serde_json::Value,
 }
 
 impl Default for RawPreferences {
@@ -185,7 +196,20 @@ impl Default for RawPreferences {
             radio_mode: serde_json::Value::Null,
             world_rail,
             corner_radius: serde_json::Value::Null,
+            card_width: serde_json::Value::Null,
         }
+    }
+}
+
+/// A width clamped to `min..=max`, rounded; `default` when not a number.
+fn width(value: &serde_json::Value, min: u16, max: u16, default: u16) -> u16 {
+    match value.as_f64() {
+        // Clamped first, so the cast cannot truncate.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        Some(width) if width.is_finite() => {
+            width.clamp(f64::from(min), f64::from(max)).round() as u16
+        }
+        _ => default,
     }
 }
 
@@ -209,6 +233,7 @@ impl<'de> Deserialize<'de> for Preferences {
             radio_mode: mode,
             world_rail,
             corner_radius,
+            card_width,
         } = RawPreferences::deserialize(deserializer)?;
         Ok(Self {
             language,
@@ -218,6 +243,12 @@ impl<'de> Deserialize<'de> for Preferences {
             radio_mode: serde_json::from_value(mode).unwrap_or_default(),
             world_rail,
             corner_radius: percent(&corner_radius, MAX_CORNER_RADIUS, DEFAULT_CORNER_RADIUS),
+            card_width: width(
+                &card_width,
+                MIN_CARD_WIDTH,
+                MAX_CARD_WIDTH,
+                DEFAULT_CARD_WIDTH,
+            ),
         })
     }
 }
@@ -646,6 +677,36 @@ mod tests {
         settings.preferences.corner_radius = 40;
         save(dir.path(), &settings).unwrap();
         assert_eq!(load(dir.path()).preferences.corner_radius, 40);
+    }
+
+    #[test]
+    fn the_card_width_is_read_loosely_and_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |json: &str| std::fs::write(dir.path().join(SETTINGS_FILE), json).unwrap();
+
+        // Settings written before the setting existed: the designed width.
+        write(r#"{ "preferences": { "theme": "dark" } }"#);
+        assert_eq!(load(dir.path()).preferences.card_width, DEFAULT_CARD_WIDTH);
+
+        write(r#"{ "preferences": { "cardWidth": 1200.4 } }"#);
+        assert_eq!(load(dir.path()).preferences.card_width, 1200);
+
+        write(r#"{ "preferences": { "cardWidth": 20 } }"#);
+        assert_eq!(load(dir.path()).preferences.card_width, MIN_CARD_WIDTH);
+
+        write(r#"{ "preferences": { "theme": "dark", "cardWidth": 99999 } }"#);
+        let preferences = load(dir.path()).preferences;
+        assert_eq!(preferences.theme, Theme::Dark);
+        assert_eq!(preferences.card_width, MAX_CARD_WIDTH);
+
+        write(r#"{ "preferences": { "cardWidth": "wide" } }"#);
+        assert_eq!(load(dir.path()).preferences.card_width, DEFAULT_CARD_WIDTH);
+        assert!(!dir.path().join(CORRUPTED_FILE).exists());
+
+        let mut settings = AppSettings::default();
+        settings.preferences.card_width = 1024;
+        save(dir.path(), &settings).unwrap();
+        assert_eq!(load(dir.path()).preferences.card_width, 1024);
     }
 
     #[test]

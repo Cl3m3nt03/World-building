@@ -51,3 +51,23 @@ describe("the corner radius (#616)", () => {
     expect(scale()).toBe("1");
   });
 });
+
+describe("the card page width (#587)", () => {
+  const width = () => document.documentElement.style.getPropertyValue("--bz-card-width");
+
+  test("is set on <html> before the first render, then follows the setting, within bounds", () => {
+    useUiStore.setState({ cardWidth: 1200 });
+    initTheme();
+    expect(width()).toBe("1200px");
+
+    renderHook(() => useThemeSync());
+    act(() => useUiStore.getState().setCardWidth(700.4));
+    expect(width()).toBe("700px");
+    act(() => useUiStore.getState().setCardWidth(10));
+    expect(width()).toBe("560px");
+    act(() => useUiStore.getState().setCardWidth(9000));
+    expect(width()).toBe("1600px");
+    act(() => useUiStore.getState().setCardWidth(896));
+    expect(width()).toBe("896px");
+  });
+});

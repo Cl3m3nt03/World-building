@@ -16,6 +16,7 @@ const saved: AppSettings = {
     radioMode: "loop",
     worldRail: false,
     cornerRadius: 100,
+    cardWidth: 896,
   },
   recentWorlds: [],
   defaultWorldsDir: null,
@@ -56,6 +57,45 @@ test("loadPreferences applies the saved corner radius (#616)", async () => {
   useUiStore.setState({ cornerRadius: 100 });
 });
 
+test("loadPreferences applies the saved card width (#587)", async () => {
+  mockIPC((command) =>
+    command === "get_settings"
+      ? { ...saved, preferences: { ...saved.preferences, cardWidth: 1240 } }
+      : undefined,
+  );
+
+  await loadPreferences();
+
+  expect(useUiStore.getState().cardWidth).toBe(1240);
+  useUiStore.setState({ cardWidth: 896 });
+});
+
+test("usePreferencesSync saves the card width once the drag settles (#587)", async () => {
+  vi.useFakeTimers();
+  const updates: Preferences[] = [];
+  mockIPC((command, payload) => {
+    if (command === "update_preferences") {
+      const { preferences } = payload as { preferences: Preferences };
+      updates.push(preferences);
+      return { ...saved, preferences };
+    }
+    return undefined;
+  });
+  renderHook(() => usePreferencesSync());
+
+  act(() => {
+    for (const width of [920, 980, 1040, 1100]) useUiStore.getState().setCardWidth(width);
+  });
+  expect(updates).toEqual([]);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(400);
+  });
+
+  expect(updates.map((preferences) => preferences.cardWidth)).toEqual([1100]);
+  vi.useRealTimers();
+  useUiStore.setState({ cardWidth: 896 });
+});
+
 test("loadPreferences falls back to the defaults when Rust is unavailable", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -92,6 +132,7 @@ test("usePreferencesSync saves theme, transparency and language changes", async 
       radioMode: "loop",
       worldRail: false,
       cornerRadius: 100,
+      cardWidth: 896,
     },
     {
       language: "fr",
@@ -101,6 +142,7 @@ test("usePreferencesSync saves theme, transparency and language changes", async 
       radioMode: "loop",
       worldRail: false,
       cornerRadius: 100,
+      cardWidth: 896,
     },
     {
       language: "en",
@@ -110,6 +152,7 @@ test("usePreferencesSync saves theme, transparency and language changes", async 
       radioMode: "loop",
       worldRail: false,
       cornerRadius: 100,
+      cardWidth: 896,
     },
   ]);
   await i18n.changeLanguage("fr");

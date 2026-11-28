@@ -106,6 +106,7 @@ const SETTINGS: AppSettings = {
     radioMode: "loop",
     worldRail: false,
     cornerRadius: 100,
+    cardWidth: 896,
   },
   recentWorlds: [],
   defaultWorldsDir: null,

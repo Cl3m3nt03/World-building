@@ -1112,6 +1112,11 @@ export type Preferences = {
 	 *  (0 = square, 100 = as designed, up to 200), #616.
 	 */
 	cornerRadius: number,
+	/**
+	 *  Width of a card's page, in CSS pixels (`MIN_CARD_WIDTH` to
+	 *  `MAX_CARD_WIDTH`); narrower when the window is (#587).
+	 */
+	cardWidth: number,
 };
 
 /**

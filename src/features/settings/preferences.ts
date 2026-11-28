@@ -19,6 +19,7 @@ export async function loadPreferences(): Promise<Language> {
       radioMode: preferences.radioMode,
       worldRail: preferences.worldRail,
       cornerRadius: preferences.cornerRadius,
+      cardWidth: preferences.cardWidth,
     });
     return preferences.language;
   } catch (error) {
@@ -30,7 +31,7 @@ export async function loadPreferences(): Promise<Language> {
 function currentPreferences(): Preferences | undefined {
   const language = i18n.resolvedLanguage ?? i18n.language;
   if (!isLanguage(language)) return undefined;
-  const { theme, transparency, radioVolume, radioMode, worldRail, cornerRadius } =
+  const { theme, transparency, radioVolume, radioMode, worldRail, cornerRadius, cardWidth } =
     useUiStore.getState();
   return {
     language,
@@ -40,18 +41,19 @@ function currentPreferences(): Preferences | undefined {
     radioMode,
     worldRail,
     cornerRadius,
+    cardWidth,
   };
 }
 
 /**
- * Volume and corner changes come in bursts while dragging their slider:
- * saved once they settle.
+ * Volume, corner and card width changes come in bursts while dragging their
+ * slider or handle: saved once they settle.
  */
 const SLIDER_SAVE_DELAY_MS = 400;
 
 /**
- * Saves the preferences whenever the theme, transparency, corners, language
- * or radio settings change.
+ * Saves the preferences whenever the theme, transparency, corners, card
+ * width, language or radio settings change.
  */
 export function usePreferencesSync(): void {
   useEffect(() => {
@@ -74,7 +76,8 @@ export function usePreferencesSync(): void {
         save();
       } else if (
         state.radioVolume !== previous.radioVolume ||
-        state.cornerRadius !== previous.cornerRadius
+        state.cornerRadius !== previous.cornerRadius ||
+        state.cardWidth !== previous.cardWidth
       ) {
         clearTimeout(sliderTimer);
         sliderTimer = setTimeout(save, SLIDER_SAVE_DELAY_MS);
