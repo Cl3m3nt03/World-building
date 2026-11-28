@@ -2,7 +2,7 @@
  * M11 scenarios (docs/roadmap/M11-frise.md, 11.7), the acceptance criteria
  * of docs/features/09-frise.md:
  * - the world's calendar set (an era);
- * - a timeline with two cards placed on it, one made a period;
+ * - a timeline made with an earliest date, two cards placed on it, one made a period;
  * - « Cité dans » of a card opens the timeline on its item;
  * - an item moved a year later, kept after reopening the world.
  */
@@ -101,7 +101,30 @@ describe("M11: the timeline", () => {
   it("places two cards on a new timeline, and makes one a period", async () => {
     await $("aria/Nouveau document (carte, graphe, arbre, atelier, frise…)").click();
     await $('//*[@role="menuitem"][normalize-space()="Nouvelle frise"]').click();
+    // The new timeline's dialog: its earliest date set (year 0 AC, #623).
+    await dialog().$("aria/Date minimum").waitForDisplayed();
+    await dialog().$("aria/Date minimum").click();
+    await dialog().$("button=Créer la frise").click();
     await $(`aria/Frise ${TIMELINE}`).waitForDisplayed({ timeoutMsg: "the timeline did not open" });
+    await browser.waitUntil(
+      async () =>
+        browser.execute(async (title) => {
+          const internals = (window as unknown as { __TAURI_INTERNALS__: Invoke })
+            .__TAURI_INTERNALS__;
+          const tree = (await internals.invoke("document_tree")) as {
+            documents: { id: string; title: string; kind: string }[];
+          };
+          const made = tree.documents.find(
+            (candidate) => candidate.title === title && candidate.kind === "timeline",
+          );
+          if (!made) return false;
+          const { bounds } = (await internals.invoke("get_timeline", { id: made.id })) as {
+            bounds: { from: { days: number } | null; to: unknown };
+          };
+          return bounds.from?.days === 0 && bounds.to === null;
+        }, TIMELINE),
+      { timeoutMsg: "the timeline's earliest date was not saved" },
+    );
 
     await $("button=Ajouter").click();
     await $('//*[@role="menuitem"][normalize-space()="Des fiches…"]').click();

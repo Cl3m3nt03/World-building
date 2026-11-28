@@ -238,8 +238,13 @@ export const commands = {
 	deleteAudioCue: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("delete_audio_cue", { id })),
 	/**  Exports a story to a file (ePub); returns the path written. */
 	exportStory: (request: StoryExport) => typedError<string, AppError>(__TAURI_INVOKE("export_story", { request })),
-	/**  Creates a timeline with its first track (names translated by the front). */
-	createTimeline: (title: string, trackName: string) => typedError<Timeline, AppError>(__TAURI_INVOKE("create_timeline", { title, trackName })),
+	/**
+	 *  Creates a timeline with its first track (names translated by the front),
+	 *  between its first and last dates if they are set.
+	 */
+	createTimeline: (title: string, trackName: string, bounds: TimelineBounds) => typedError<Timeline, AppError>(__TAURI_INVOKE("create_timeline", { title, trackName, bounds })),
+	/**  Sets or clears the first and last dates of a timeline (#623). */
+	setTimelineBounds: (id: string, bounds: TimelineBounds) => typedError<Timeline, AppError>(__TAURI_INVOKE("set_timeline_bounds", { id, bounds })),
 	/**  Duplicates a timeline as `title` (translated by the front), right after it. */
 	duplicateTimeline: (id: string, title: string) => typedError<Timeline, AppError>(__TAURI_INVOKE("duplicate_timeline", { id, title })),
 	/**  Draws an arrow between two items of a timeline (« mène à »). */
@@ -1426,12 +1431,26 @@ export type Theme = "light" | "dark" | "system";
 export type Timeline = {
 	id: string,
 	title: string,
+	/**  Its first and last dates, when set. */
+	bounds: TimelineBounds,
 	/**  In order, from the top. */
 	tracks: TimelineTrack[],
 	/**  In time order. */
 	items: TimelineItem[],
 	/**  Cause and effect, oldest first. */
 	links: TimelineLink[],
+};
+
+/**
+ *  The first and last dates set on a timeline by hand (#623): they frame its
+ *  view instead of its items. A date of the world's calendar each, like a
+ *  « Date » property's (ADR 0014); either may be left out.
+ */
+export type TimelineBounds = {
+	/**  Its first day is the timeline's first. */
+	from: PropertyDate | null,
+	/**  Its last day (the year's or the month's last, when less precise) is the timeline's last. */
+	to: PropertyDate | null,
 };
 
 /**  An event (`end` none) or a period, on a track. */

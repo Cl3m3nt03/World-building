@@ -72,6 +72,7 @@ const COMMANDS: &[&str] = &[
     "save_timeline_link",
     "delete_timeline_link",
     "get_timeline",
+    "set_timeline_bounds",
     "add_timeline_track",
     "update_timeline_track",
     "move_timeline_track",

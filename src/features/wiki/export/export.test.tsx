@@ -63,6 +63,7 @@ const PAGES: WikiPage[] = [
 
 /** A timeline page (M11): Apex's coming, a war, and a hidden secret. */
 const AGES: Timeline = {
+  bounds: { from: null, to: null },
   links: [{ id: "l1", from: "coming", to: "war" }],
   id: "ages",
   title: "Les Âges",

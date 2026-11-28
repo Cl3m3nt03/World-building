@@ -1,4 +1,10 @@
-import type { DatePrecision, Era, TimelineItem, WorldCalendar } from "@/lib/bindings";
+import type {
+  DatePrecision,
+  Era,
+  TimelineBounds,
+  TimelineItem,
+  WorldCalendar,
+} from "@/lib/bindings";
 import {
   type CalendarWords,
   formatDate,
@@ -70,6 +76,96 @@ export function extent(
     to = Math.max(to, itemEnd(calendar, item));
   }
   return { from, to };
+}
+
+/** The first day and the last day a timeline's bounds name (#623), each null when not set. */
+export function boundDays(
+  calendar: WorldCalendar,
+  bounds: TimelineBounds | null | undefined,
+): { from: number | null; to: number | null } {
+  const from = bounds?.from ?? null;
+  const to = bounds?.to ?? null;
+  return {
+    from: from ? from.days : null,
+    to: to ? lastDay(calendar, fromDays(calendar, to.days), to.precision) : null,
+  };
+}
+
+/** How many days a hundred years last: a timeline framed on one bound only shows that much. */
+const century = (calendar: WorldCalendar) => 100 * yearLength(calendar);
+
+/**
+ * The days a timeline is framed on (« Tout voir », the opening view): its
+ * bounds where they are set, its items' first and last days elsewhere; null
+ * when it has neither.
+ */
+export function framed(
+  calendar: WorldCalendar,
+  timeline: { items: readonly TimelineItem[]; bounds?: TimelineBounds | null },
+): { from: number; to: number } | null {
+  const bounds = boundDays(calendar, timeline.bounds);
+  const items = extent(calendar, timeline.items);
+  let from = bounds.from ?? items?.from ?? null;
+  let to = bounds.to ?? items?.to ?? null;
+  if (from === null && to === null) return null;
+  // One bound alone, its other side out of reach of the items: a century.
+  if (from === null || (bounds.from === null && to !== null && from > to)) {
+    from = (to ?? 0) - century(calendar) + 1;
+  }
+  if (to === null || to < from) to = from + century(calendar) - 1;
+  return { from, to };
+}
+
+/** How far the view may go on each side (null: no end), or null when the timeline has no bounds. */
+export type Reach = { from: number | null; to: number | null };
+
+/**
+ * A timeline's bounds widened to its items outside them, so that none is
+ * ever out of reach; null without bounds (the view goes anywhere).
+ */
+export function reach(
+  calendar: WorldCalendar,
+  timeline: { items: readonly TimelineItem[]; bounds?: TimelineBounds | null },
+): Reach | null {
+  const bounds = boundDays(calendar, timeline.bounds);
+  if (bounds.from === null && bounds.to === null) return null;
+  const items = extent(calendar, timeline.items);
+  return {
+    from: bounds.from === null ? null : Math.min(bounds.from, items?.from ?? bounds.from),
+    to: bounds.to === null ? null : Math.max(bounds.to, items?.to ?? bounds.to),
+  };
+}
+
+/**
+ * The view kept within `limits`, with `left` and `right` pixels of room
+ * beyond them (those of « Tout voir »): it zooms out no further than the
+ * whole, and pans no further than its ends.
+ */
+export function constrain(
+  view: Viewport,
+  width: number,
+  limits: Reach | null,
+  left = 48,
+  right = left,
+): Viewport {
+  if (!limits || width <= 0) return view;
+  let { scale, start } = view;
+  if (limits.from !== null && limits.to !== null) {
+    const span = Math.max(1, limits.to - limits.from + 1);
+    const least = clampScale(Math.max(1, width - left - right) / span);
+    if (scale < least) {
+      // Zoomed out past the whole: it stays whole, around the same middle.
+      const middle = start + width / 2 / scale;
+      scale = least;
+      start = middle - width / 2 / scale;
+    }
+  }
+  const lowest = limits.from === null ? Number.NEGATIVE_INFINITY : limits.from - left / scale;
+  const highest =
+    limits.to === null ? Number.POSITIVE_INFINITY : limits.to + 1 + right / scale - width / scale;
+  if (lowest > highest) start = (lowest + highest) / 2;
+  else start = Math.min(Math.max(start, lowest), highest);
+  return start === view.start && scale === view.scale ? view : { scale, start };
 }
 
 export type Tick = { day: number; label: string; major: boolean };

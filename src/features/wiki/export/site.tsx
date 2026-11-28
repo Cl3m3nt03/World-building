@@ -8,6 +8,7 @@ import {
   eraBands,
   extent,
   frame,
+  framed,
   itemEnd,
   labelled,
   lanes,
@@ -620,8 +621,14 @@ function TimelineDrawing({ ctx, timeline }: { ctx: SiteContext; timeline: Timeli
   const calendar = ctx.data.calendar;
   const words = calendarWords(ctx.t);
   const items = timeline.items.filter((item) => !item.hidden);
-  const span = extent(calendar, items);
-  if (!span) return null;
+  // Its bounds (#623) where set, widened to the items outside them.
+  const bounded = framed(calendar, { items, bounds: timeline.bounds });
+  const shown = extent(calendar, items);
+  if (!bounded || !shown) return null;
+  const span = {
+    from: Math.min(bounded.from, shown.from),
+    to: Math.max(bounded.to, shown.to),
+  };
   const view = frame(span.from, span.to, DRAWING, 80, 160);
   const percent = (day: number) => `${(xOf(view, day) / DRAWING) * 100}%`;
   const levelOf = lanes(items, (item) => {

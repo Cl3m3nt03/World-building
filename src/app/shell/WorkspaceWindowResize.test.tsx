@@ -35,7 +35,7 @@ vi.mock("@/features/canvases", () => ({ useCreateCanvas: vi.fn() }));
 vi.mock("@/features/cards", () => ({ CreateCardMenu: vi.fn() }));
 vi.mock("@/features/graphs", () => ({ useCreateGraph: vi.fn() }));
 vi.mock("@/features/maps", () => ({ CreateMapDialog: vi.fn() }));
-vi.mock("@/features/timelines", () => ({ useCreateTimeline: vi.fn() }));
+vi.mock("@/features/timelines", () => ({ CreateTimelineDialog: () => null }));
 vi.mock("@/features/trees", () => ({ useCreateTree: vi.fn() }));
 vi.mock("./navigation", () => ({ usePageTransition: vi.fn() }));
 

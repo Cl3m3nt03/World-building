@@ -1,4 +1,4 @@
-//! Queries of the timelines (migrations 0020 to 0023).
+//! Queries of the timelines (migrations 0020 to 0023, and 0026).
 
 use sqlx::{SqliteExecutor, SqlitePool};
 
@@ -42,6 +42,41 @@ pub async fn insert(ex: impl SqliteExecutor<'_>, document_id: &str) -> AppResult
     sqlx::query!(
         "INSERT INTO timelines (document_id) VALUES (?)",
         document_id
+    )
+    .execute(ex)
+    .await?;
+    Ok(())
+}
+
+/// The first and last dates set on a timeline (migration 0026), each a day
+/// and its precision, or none.
+pub struct BoundsRow {
+    pub from_day: Option<i64>,
+    pub from_precision: Option<String>,
+    pub to_day: Option<i64>,
+    pub to_precision: Option<String>,
+}
+
+pub async fn bounds(ex: impl SqliteExecutor<'_>, id: &str) -> AppResult<Option<BoundsRow>> {
+    Ok(sqlx::query_as!(
+        BoundsRow,
+        "SELECT from_day, from_precision, to_day, to_precision FROM timelines
+         WHERE document_id = ?",
+        id
+    )
+    .fetch_optional(ex)
+    .await?)
+}
+
+pub async fn set_bounds(ex: impl SqliteExecutor<'_>, id: &str, row: &BoundsRow) -> AppResult<()> {
+    sqlx::query!(
+        "UPDATE timelines SET from_day = ?, from_precision = ?, to_day = ?, to_precision = ?
+         WHERE document_id = ?",
+        row.from_day,
+        row.from_precision,
+        row.to_day,
+        row.to_precision,
+        id
     )
     .execute(ex)
     .await?;

@@ -3,7 +3,7 @@
 use sqlx::SqlitePool;
 use tauri::State;
 
-use crate::domain::timelines::{self, Timeline, TimelineItem, TimelineLink};
+use crate::domain::timelines::{self, Timeline, TimelineBounds, TimelineItem, TimelineLink};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -17,15 +17,34 @@ async fn pool(state: &AppState, command: &str) -> AppResult<SqlitePool> {
         .ok_or_else(|| AppError::NoWorldOpen(command.into()))
 }
 
-/// Creates a timeline with its first track (names translated by the front).
+/// Creates a timeline with its first track (names translated by the front),
+/// between its first and last dates if they are set.
 #[tauri::command]
 #[specta::specta]
 pub async fn create_timeline(
     state: State<'_, AppState>,
     title: String,
     track_name: String,
+    bounds: TimelineBounds,
 ) -> AppResult<Timeline> {
-    timelines::create(&pool(&state, "create_timeline").await?, &title, &track_name).await
+    timelines::create(
+        &pool(&state, "create_timeline").await?,
+        &title,
+        &track_name,
+        &bounds,
+    )
+    .await
+}
+
+/// Sets or clears the first and last dates of a timeline (#623).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_timeline_bounds(
+    state: State<'_, AppState>,
+    id: String,
+    bounds: TimelineBounds,
+) -> AppResult<Timeline> {
+    timelines::set_bounds(&pool(&state, "set_timeline_bounds").await?, &id, &bounds).await
 }
 
 #[tauri::command]

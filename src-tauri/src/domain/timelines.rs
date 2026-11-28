@@ -12,6 +12,7 @@ use crate::db;
 use crate::db::timelines::{self as queries, ItemRow, TrackRow};
 use crate::domain::documents::{self, DocumentKind, now, validate_title};
 use crate::domain::links::{self, LinkKind};
+use crate::domain::properties::PropertyDate;
 use crate::domain::tree;
 use crate::error::{AppError, AppResult};
 
@@ -103,11 +104,25 @@ pub struct TimelineLink {
     pub to: String,
 }
 
+/// The first and last dates set on a timeline by hand (#623): they frame its
+/// view instead of its items. A date of the world's calendar each, like a
+/// « Date » property's (ADR 0014); either may be left out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineBounds {
+    /// Its first day is the timeline's first.
+    pub from: Option<PropertyDate>,
+    /// Its last day (the year's or the month's last, when less precise) is the timeline's last.
+    pub to: Option<PropertyDate>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Timeline {
     pub id: String,
     pub title: String,
+    /// Its first and last dates, when set.
+    pub bounds: TimelineBounds,
     /// In order, from the top.
     pub tracks: Vec<TimelineTrack>,
     /// In time order.
@@ -159,6 +174,55 @@ fn item_of(row: ItemRow) -> TimelineItem {
     }
 }
 
+/// A bound as it is kept: a day without a precision names its year.
+fn bound_of(day_value: Option<i64>, precision: Option<String>) -> Option<PropertyDate> {
+    day_value.map(|value| PropertyDate {
+        days: day(value),
+        precision: DatePrecision::parse(precision.as_deref().unwrap_or("year")),
+    })
+}
+
+fn bounds_of(row: queries::BoundsRow) -> TimelineBounds {
+    TimelineBounds {
+        from: bound_of(row.from_day, row.from_precision),
+        to: bound_of(row.to_day, row.to_precision),
+    }
+}
+
+/// The bounds as they are kept, once checked: the last date never comes
+/// before the first (its last day is not checked here, as the Rust does
+/// not know the calendar: a first day after it is what is refused).
+fn bounds_row(bounds: &TimelineBounds) -> AppResult<queries::BoundsRow> {
+    if let (Some(from), Some(to)) = (bounds.from, bounds.to)
+        && to.days < from.days
+    {
+        return Err(invalid("a timeline cannot end before it starts"));
+    }
+    Ok(queries::BoundsRow {
+        from_day: bounds.from.map(|date| i64::from(date.days)),
+        from_precision: bounds.from.map(|date| date.precision.as_str().to_owned()),
+        to_day: bounds.to.map(|date| i64::from(date.days)),
+        to_precision: bounds.to.map(|date| date.precision.as_str().to_owned()),
+    })
+}
+
+/// Sets (or clears) the first and last dates of a timeline.
+pub async fn set_bounds(
+    pool: &SqlitePool,
+    id: &str,
+    bounds: &TimelineBounds,
+) -> AppResult<Timeline> {
+    let row = bounds_row(bounds)?;
+    let mut tx = db::begin_write(pool).await?;
+    if queries::title(&mut *tx, id).await?.is_none() {
+        return Err(invalid(format!("timeline not found: {id}")));
+    }
+    queries::set_bounds(&mut *tx, id, &row).await?;
+    db::documents::touch(&mut tx, id, &now()).await?;
+    tx.commit().await?;
+    get(pool, id).await
+}
+
 /// The tags of an item, trimmed, without empty ones nor duplicates (case aside).
 fn check_tags(tags: &[String]) -> AppResult<Vec<String>> {
     let mut kept: Vec<String> = Vec::new();
@@ -202,7 +266,12 @@ pub async fn get(pool: &SqlitePool, id: &str) -> AppResult<Timeline> {
         .into_iter()
         .map(item_of)
         .collect();
+    let bounds = queries::bounds(pool, id)
+        .await?
+        .map(bounds_of)
+        .unwrap_or_default();
     Ok(Timeline {
+        bounds,
         links: queries::links(pool, id)
             .await?
             .into_iter()
@@ -277,13 +346,20 @@ async fn track_of(tx: &mut Transaction<'_, Sqlite>, id: &str) -> AppResult<Track
 }
 
 /// Creates a timeline named `title` with one track named `track_name` (both
-/// translated by the front).
-pub async fn create(pool: &SqlitePool, title: &str, track_name: &str) -> AppResult<Timeline> {
+/// translated by the front), between its `bounds` if any.
+pub async fn create(
+    pool: &SqlitePool,
+    title: &str,
+    track_name: &str,
+    bounds: &TimelineBounds,
+) -> AppResult<Timeline> {
     let title = validate_title(title)?;
     let track_name = check_name(track_name, "a track's name")?;
+    let bounds = bounds_row(bounds)?;
     let mut tx = db::begin_write(pool).await?;
     let document = documents::create_in(&mut tx, DocumentKind::Timeline, &title).await?;
     queries::insert(&mut *tx, &document.id).await?;
+    queries::set_bounds(&mut *tx, &document.id, &bounds).await?;
     queries::insert_track(
         &mut *tx,
         &TrackRow {
@@ -464,7 +540,7 @@ pub async fn delete_item(pool: &SqlitePool, id: &str) -> AppResult<Timeline> {
     get(pool, &track.timeline_id).await
 }
 
-/// Copies a timeline (its tracks and items, new ids) as `title`, right
+/// Copies a timeline (its bounds, tracks and items, new ids) as `title`, right
 /// after it; the copy cites the same cards.
 pub async fn duplicate(pool: &SqlitePool, id: &str, title: &str) -> AppResult<Timeline> {
     let title = validate_title(title)?;
@@ -474,6 +550,9 @@ pub async fn duplicate(pool: &SqlitePool, id: &str, title: &str) -> AppResult<Ti
     }
     let document = documents::create_in(&mut tx, DocumentKind::Timeline, &title).await?;
     queries::insert(&mut *tx, &document.id).await?;
+    if let Some(bounds) = queries::bounds(&mut *tx, id).await? {
+        queries::set_bounds(&mut *tx, &document.id, &bounds).await?;
+    }
     let mut tracks = std::collections::HashMap::new();
     for track in queries::tracks(&mut *tx, id).await? {
         let copy = Uuid::new_v4().to_string();

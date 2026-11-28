@@ -131,6 +131,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::quill::delete_audio_cue,
         commands::quill::export_story,
         commands::timelines::create_timeline,
+        commands::timelines::set_timeline_bounds,
         commands::timelines::duplicate_timeline,
         commands::timelines::save_timeline_link,
         commands::timelines::delete_timeline_link,

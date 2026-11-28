@@ -4,7 +4,7 @@ import { typeColor } from "@/features/card-types";
 import type { Timeline, WorldCalendar } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import { formatDate } from "../calendar";
-import { eraBands, extent, itemEnd } from "../scale";
+import { eraBands, extent, framed, itemEnd } from "../scale";
 import { useCalendarWords } from "../useCalendar";
 
 /** The days the view shows (left and right edges). */
@@ -32,9 +32,10 @@ export function Minimap({ timeline, calendar, shown, onCenter }: Props) {
   const strip = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const items = extent(calendar, timeline.items);
-  // The strip spans the items and the view, with a little room on both sides.
-  const low = Math.min(items?.from ?? shown.from, shown.from);
-  const high = Math.max(items?.to ?? shown.to, shown.to);
+  // The strip spans the bounds (#623), the items and the view, with a little room on both sides.
+  const whole = framed(calendar, timeline);
+  const low = Math.min(whole?.from ?? shown.from, items?.from ?? shown.from, shown.from);
+  const high = Math.max(whole?.to ?? shown.to, items?.to ?? shown.to, shown.to);
   const pad = Math.max(1, (high - low) * 0.03);
   const from = low - pad;
   const span = Math.max(1, high + pad - from);
