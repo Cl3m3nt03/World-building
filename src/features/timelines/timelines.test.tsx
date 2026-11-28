@@ -10,6 +10,7 @@ import type {
   Card,
   DocumentTree,
   Timeline,
+  TimelineBounds,
   TimelineItem,
   TimelineLink,
   WorldInfo,
@@ -52,6 +53,7 @@ const ROBERT = {
 } as unknown as Card;
 
 const HISTORY: Timeline = {
+  bounds: { from: null, to: null },
   links: [],
   id: "tl1",
   title: "Histoire de Westeros",
@@ -193,10 +195,21 @@ beforeEach(() => {
         };
         return stored;
       }
+      case "set_timeline_bounds": {
+        const { bounds } = payload as { bounds: TimelineBounds };
+        if (!stored) return null;
+        stored = { ...stored, bounds };
+        return stored;
+      }
       case "create_timeline": {
-        const { title, trackName } = payload as { title: string; trackName: string };
+        const { title, trackName, bounds } = payload as {
+          title: string;
+          trackName: string;
+          bounds: TimelineBounds;
+        };
         stored = {
           id: "tl2",
+          bounds,
           title,
           tracks: [{ id: "t", name: trackName, color: "slate" }],
           items: [],
@@ -249,13 +262,20 @@ test('"New timeline" in the sidebar creates a timeline with one track, and opens
     fireEvent.keyDown(trigger, { key: "Enter" });
   });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Nouvelle frise" }));
+  // A dialog names it (empty: « Nouvelle frise ») and may set its dates.
+  const dialog = await screen.findByRole("dialog", { name: "Nouvelle frise" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Créer la frise" }));
 
   await waitFor(() =>
     expect(router.state.location.pathname).toBe("/world/demo/world/timeline/tl2"),
   );
   expect(calls).toContainEqual({
     command: "create_timeline",
-    payload: { title: "Nouvelle frise", trackName: "Événements" },
+    payload: {
+      title: "Nouvelle frise",
+      trackName: "Événements",
+      bounds: { from: null, to: null },
+    },
   });
   expect(await screen.findByText("Cette frise est encore vide.")).toBeTruthy();
   showTracks();
@@ -397,8 +417,8 @@ test("a period's end cannot come before its start", async () => {
 
 test("tracks are renamed and recoloured from their dialog", async () => {
   await renderAt("/world/demo/world/timeline/tl1");
-  fireEvent.click(await screen.findByRole("button", { name: "Gérer les pistes" }));
-  const dialog = await screen.findByRole("dialog", { name: "Pistes de la frise" });
+  fireEvent.click(await screen.findByRole("button", { name: "Réglages de la frise" }));
+  const dialog = await screen.findByRole("dialog", { name: "Réglages de la frise" });
 
   const name = within(dialog).getByLabelText("Nom de la piste 1");
   fireEvent.change(name, { target: { value: "Guerres et batailles" } });
@@ -414,8 +434,8 @@ test("tracks are renamed and recoloured from their dialog", async () => {
 
 test("a track renamed, then its dialog closed with Escape, keeps its name (#609)", async () => {
   await renderAt("/world/demo/world/timeline/tl1");
-  fireEvent.click(await screen.findByRole("button", { name: "Gérer les pistes" }));
-  const dialog = await screen.findByRole("dialog", { name: "Pistes de la frise" });
+  fireEvent.click(await screen.findByRole("button", { name: "Réglages de la frise" }));
+  const dialog = await screen.findByRole("dialog", { name: "Réglages de la frise" });
 
   const name = within(dialog).getByLabelText("Nom de la piste 1");
   fireEvent.change(name, { target: { value: "Guerres et batailles" } });
@@ -423,6 +443,111 @@ test("a track renamed, then its dialog closed with Escape, keeps its name (#609)
   fireEvent.keyDown(name, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(stored?.tracks[0]?.name).toBe("Guerres et batailles"));
+});
+
+/** Sets the year of the date field named `legend` in `scope`. */
+function setYear(scope: HTMLElement, legend: string, year: number) {
+  const field = within(scope).getByRole("group", { name: legend });
+  fireEvent.change(within(field).getByLabelText("Année"), { target: { value: String(year) } });
+}
+
+test("a new timeline may get its earliest and latest dates, never backwards (#623)", async () => {
+  tree = { folders: [], documents: [] };
+  const router = await renderAt("/world/demo/world");
+  const trigger = await screen.findByRole("button", { name: /^Nouveau document/ });
+  await act(async () => {
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Nouvelle frise" }));
+  const dialog = await screen.findByRole("dialog", { name: "Nouvelle frise" });
+  fireEvent.change(within(dialog).getByLabelText("Nom de la frise"), {
+    target: { value: "Les âges" },
+  });
+  fireEvent.click(within(dialog).getByRole("switch", { name: "Date minimum" }));
+  setYear(dialog, "Date minimum", 100);
+  fireEvent.click(within(dialog).getByRole("switch", { name: "Date maximum" }));
+  setYear(dialog, "Date maximum", 50);
+  expect(within(dialog).getByRole("alert").textContent).toBe(
+    "La date maximum ne peut pas précéder la date minimum.",
+  );
+  const create = within(dialog).getByRole("button", { name: "Créer la frise" });
+  expect((create as HTMLButtonElement).disabled).toBe(true);
+  setYear(dialog, "Date maximum", 900);
+  expect(within(dialog).queryByRole("alert")).toBeNull();
+  fireEvent.click(create);
+
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe("/world/demo/world/timeline/tl2"),
+  );
+  expect(calls).toContainEqual({
+    command: "create_timeline",
+    payload: {
+      title: "Les âges",
+      trackName: "Événements",
+      bounds: {
+        from: { days: 100 * YEAR, precision: "year" },
+        to: { days: 900 * YEAR, precision: "year" },
+      },
+    },
+  });
+  // Framed on its dates, in the margins of « Tout voir »: shaded before and after.
+  expect(await screen.findByTestId("timeline-before")).toBeTruthy();
+  expect(screen.getByTestId("timeline-after")).toBeTruthy();
+});
+
+test("the settings set the timeline's dates: the view frames them and stops at them (#623)", async () => {
+  await renderAt("/world/demo/world/timeline/tl1");
+  const view = await screen.findByRole("application", { name: "Frise Histoire de Westeros" });
+  fireEvent.click(screen.getByRole("button", { name: "Réglages de la frise" }));
+  const dialog = await screen.findByRole("dialog", { name: "Réglages de la frise" });
+  const save = within(dialog).getByRole("button", { name: "Enregistrer les dates" });
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+  // Switched on, a date starts at the items' first (2 av. AC) or last year (283 AC).
+  fireEvent.click(within(dialog).getByRole("switch", { name: "Date minimum" }));
+  setYear(dialog, "Date minimum", 1);
+  fireEvent.click(within(dialog).getByRole("switch", { name: "Date maximum" }));
+  setYear(dialog, "Date maximum", 900);
+  // The Conquest (2 av. AC – 0 AC) starts before them.
+  expect(
+    within(dialog).getByText(
+      "1 élément est hors de ces dates : il reste sur la frise, et la vue va jusqu'à lui.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(stored?.bounds).toEqual({
+      from: { days: -1 * YEAR, precision: "year" },
+      to: { days: 900 * YEAR, precision: "year" },
+    }),
+  );
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  // 140 px of room on the left, 220 on the right: 1 av. AC to 900 AC (its last day) in 640 px.
+  const rebellion = within(view).getByRole("button", { name: /^Rébellion de Robert/ });
+  const left = () => Number.parseFloat(rebellion.style.left);
+  const scale = 640 / (902 * YEAR);
+  const framedAt = 140 + 283 * YEAR * scale;
+  await waitFor(() => expect(left()).toBeCloseTo(framedAt, 0));
+  // Already at the latest date: the view goes no further right.
+  act(() => view.focus());
+  fireEvent.keyDown(view, { key: "ArrowRight", shiftKey: true });
+  expect(left()).toBeCloseTo(framedAt, 0);
+  // Leftwards it goes, as far as the Conquest outside them.
+  fireEvent.keyDown(view, { key: "ArrowLeft", shiftKey: true });
+  expect(left()).toBeGreaterThan(framedAt);
+  fireEvent.click(screen.getByRole("button", { name: "Tout voir" }));
+  expect(left()).toBeCloseTo(framedAt, 0);
+
+  // Cleared, the view frames the items again.
+  fireEvent.click(screen.getByRole("button", { name: "Réglages de la frise" }));
+  const again = await screen.findByRole("dialog", { name: "Réglages de la frise" });
+  fireEvent.click(within(again).getByRole("switch", { name: "Date minimum" }));
+  fireEvent.click(within(again).getByRole("switch", { name: "Date maximum" }));
+  fireEvent.click(within(again).getByRole("button", { name: "Enregistrer les dates" }));
+  await waitFor(() => expect(stored?.bounds).toEqual({ from: null, to: null }));
+  await waitFor(() => expect(screen.queryByTestId("timeline-after")).toBeNull());
 });
 
 test("the keys zoom and frame the timeline again", async () => {

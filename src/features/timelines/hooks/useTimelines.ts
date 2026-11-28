@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { documentKeys } from "@/features/cards/hooks/keys";
-import { commands } from "@/lib/bindings";
+import { commands, type TimelineBounds } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 
 /** Query keys of the timelines (see the conventions in src/lib/query.ts). */
@@ -21,16 +21,33 @@ export function useTimeline(id: string) {
   return useQuery(timelineQuery(id));
 }
 
-/** Creates a timeline (one track) and opens it. */
+/** No first nor last date: the view frames the items. */
+export const NO_BOUNDS: TimelineBounds = { from: null, to: null };
+
+/** Creates a timeline (one track, its bounds if any) and opens it. */
 export function useCreateTimeline() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
-    // The world the timeline opens in, once created.
-    mutationFn: (_worldId: string) =>
-      unwrap(commands.createTimeline(t("timelines.untitled"), t("timelines.firstTrack"))),
-    onSuccess: async (timeline, worldId) => {
+    mutationFn: ({
+      title,
+      bounds = NO_BOUNDS,
+    }: {
+      /** The world the timeline opens in, once created. */
+      worldId: string;
+      /** Empty: « Nouvelle frise ». */
+      title?: string;
+      bounds?: TimelineBounds;
+    }) =>
+      unwrap(
+        commands.createTimeline(
+          title?.trim() || t("timelines.untitled"),
+          t("timelines.firstTrack"),
+          bounds,
+        ),
+      ),
+    onSuccess: async (timeline, { worldId }) => {
       queryClient.setQueryData(timelineKeys.detail(timeline.id), timeline);
       await queryClient.invalidateQueries({ queryKey: documentKeys.all() });
       await navigate({
@@ -50,5 +67,14 @@ export function useRenameTimeline(id: string) {
         queryClient.invalidateQueries({ queryKey: timelineKeys.detail(id) }),
         queryClient.invalidateQueries({ queryKey: documentKeys.all() }),
       ]),
+  });
+}
+
+/** Sets or clears the first and last dates of a timeline (#623). */
+export function useSetTimelineBounds(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bounds: TimelineBounds) => unwrap(commands.setTimelineBounds(id, bounds)),
+    onSuccess: (timeline) => queryClient.setQueryData(timelineKeys.detail(id), timeline),
   });
 }

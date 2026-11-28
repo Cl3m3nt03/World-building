@@ -57,6 +57,7 @@ const CARDS = [card("gondor", "Gondor"), card("minas", "Minas Tirith"), card("ro
 
 /** Gondor (a page) and Minas Tirith (not one) on the timeline, and a hidden item. */
 const AGES: Timeline = {
+  bounds: { from: null, to: null },
   links: [],
   id: "ages",
   title: "Les Âges",

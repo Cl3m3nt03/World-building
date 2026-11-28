@@ -18,6 +18,7 @@ import { parseContent, type TimelineBlock } from "./model";
 import { TimelineBlockView } from "./TimelineBlockView";
 
 const HISTORY: Timeline = {
+  bounds: { from: null, to: null },
   links: [],
   id: "tl1",
   title: "Histoire de Westeros",

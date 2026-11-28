@@ -74,6 +74,7 @@
     "allow-save-timeline-link",
     "allow-delete-timeline-link",
     "allow-get-timeline",
+    "allow-set-timeline-bounds",
     "allow-add-timeline-track",
     "allow-update-timeline-track",
     "allow-move-timeline-track",

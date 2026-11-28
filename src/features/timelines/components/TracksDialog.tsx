@@ -12,23 +12,27 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ChoiceTiles, colorLabel, TYPE_COLORS, typeColor } from "@/features/card-types";
-import type { Timeline, TimelineTrack } from "@/lib/bindings";
+import type { Timeline, TimelineBounds, TimelineTrack, WorldCalendar } from "@/lib/bindings";
 import type { TimelineEditor } from "../hooks/useTimelineEditor";
+import { useSetTimelineBounds } from "../hooks/useTimelines";
 import { MAX_NAME, MAX_TRACKS } from "../limits";
+import { boundDays, itemEnd } from "../scale";
+import { BoundsFields, boundsBackwards, suggestedBounds } from "./BoundsFields";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   timeline: Timeline;
+  calendar: WorldCalendar;
   editor: TimelineEditor;
 };
 
 /**
- * The tracks of a timeline (11.4): renamed, coloured, moved up or down,
- * added and deleted (a track holding items asks first; a timeline keeps
- * one track).
+ * The settings of a timeline: its first and last dates (#623), then its
+ * tracks (11.4), renamed, coloured, moved up or down, added and deleted (a
+ * track holding items asks first; a timeline keeps one track).
  */
-export function TracksDialog({ open, onOpenChange, timeline, editor }: Props) {
+export function TracksDialog({ open, onOpenChange, timeline, calendar, editor }: Props) {
   const { t } = useTranslation();
   const id = useId();
   const [name, setName] = useState("");
@@ -44,51 +48,112 @@ export function TracksDialog({ open, onOpenChange, timeline, editor }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{t("timelines.tracks.title")}</DialogTitle>
-          <DialogDescription>{t("timelines.tracks.description")}</DialogDescription>
+          <DialogTitle>{t("timelines.settings.title")}</DialogTitle>
+          <DialogDescription>{t("timelines.settings.description")}</DialogDescription>
         </DialogHeader>
-        {editor.error ? <AppErrorMessage error={editor.error} /> : null}
-        <ol className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto">
-          {timeline.tracks.map((track, index) => (
-            <TrackRow
-              key={track.id}
-              track={track}
-              index={index}
-              count={timeline.tracks.length}
-              items={timeline.items.filter((item) => item.trackId === track.id).length}
-              editor={editor}
-            />
-          ))}
-        </ol>
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            add();
-          }}
-        >
-          <div className="flex flex-1 flex-col gap-1">
-            <label htmlFor={`${id}-new`} className="text-xs text-muted-foreground">
-              {t("timelines.tracks.newName")}
-            </label>
-            <Input
-              id={`${id}-new`}
-              value={name}
-              maxLength={MAX_NAME}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={!name.trim() || timeline.tracks.length >= MAX_TRACKS}
-          >
-            <Plus />
-            {t("timelines.tracks.add")}
-          </Button>
-        </form>
+        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto pr-1">
+          {open ? <BoundsSection timeline={timeline} calendar={calendar} /> : null}
+          <section aria-labelledby={`${id}-tracks`} className="flex flex-col gap-2">
+            <h3 id={`${id}-tracks`} className="text-sm font-medium">
+              {t("timelines.tracks.title")}
+            </h3>
+            <p className="text-xs text-muted-foreground">{t("timelines.tracks.description")}</p>
+            {editor.error ? <AppErrorMessage error={editor.error} /> : null}
+            <ol className="flex flex-col gap-2">
+              {timeline.tracks.map((track, index) => (
+                <TrackRow
+                  key={track.id}
+                  track={track}
+                  index={index}
+                  count={timeline.tracks.length}
+                  items={timeline.items.filter((item) => item.trackId === track.id).length}
+                  editor={editor}
+                />
+              ))}
+            </ol>
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                add();
+              }}
+            >
+              <div className="flex flex-1 flex-col gap-1">
+                <label htmlFor={`${id}-new`} className="text-xs text-muted-foreground">
+                  {t("timelines.tracks.newName")}
+                </label>
+                <Input
+                  id={`${id}-new`}
+                  value={name}
+                  maxLength={MAX_NAME}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={!name.trim() || timeline.tracks.length >= MAX_TRACKS}
+              >
+                <Plus />
+                {t("timelines.tracks.add")}
+              </Button>
+            </form>
+          </section>
+        </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const sameBounds = (a: TimelineBounds, b: TimelineBounds) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * « Dates de la frise »: its first and last dates, saved by their button
+ * (a date being typed passes through values it does not mean). Items
+ * outside them are counted: they stay, and the view still reaches them.
+ */
+function BoundsSection({ timeline, calendar }: { timeline: Timeline; calendar: WorldCalendar }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const save = useSetTimelineBounds(timeline.id);
+  const saved = timeline.bounds ?? { from: null, to: null };
+  const [draft, setDraft] = useState<TimelineBounds>(saved);
+  const days = boundDays(calendar, draft);
+  const outside = timeline.items.filter(
+    (item) =>
+      (days.from !== null && item.start < days.from) ||
+      (days.to !== null && itemEnd(calendar, item) > days.to),
+  ).length;
+  const backwards = boundsBackwards(draft);
+  return (
+    <section aria-labelledby={`${id}-bounds`} className="flex flex-col gap-2">
+      <h3 id={`${id}-bounds`} className="text-sm font-medium">
+        {t("timelines.bounds.title")}
+      </h3>
+      <p className="text-xs text-muted-foreground">{t("timelines.bounds.hint")}</p>
+      <BoundsFields
+        calendar={calendar}
+        value={draft}
+        onChange={setDraft}
+        suggested={suggestedBounds(calendar, timeline.items)}
+      />
+      {outside > 0 && !backwards ? (
+        <p className="text-xs text-muted-foreground">
+          {t("timelines.bounds.outside", { count: outside })}
+        </p>
+      ) : null}
+      {save.error ? <AppErrorMessage error={save.error} /> : null}
+      <Button
+        type="button"
+        size="sm"
+        className="self-end"
+        disabled={backwards || save.isPending || sameBounds(draft, saved)}
+        onClick={() => save.mutate(draft)}
+      >
+        {t("timelines.bounds.save")}
+      </Button>
+    </section>
   );
 }
 

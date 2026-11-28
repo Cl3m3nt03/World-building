@@ -20,7 +20,7 @@ import { CreateCardMenu } from "@/features/cards";
 import { useCreateGraph } from "@/features/graphs";
 import { CreateMapDialog } from "@/features/maps";
 import { useSidebarState, WorldSidebar } from "@/features/sidebar";
-import { useCreateTimeline } from "@/features/timelines";
+import { CreateTimelineDialog } from "@/features/timelines";
 import { useCreateTree } from "@/features/trees";
 import { usePageTransition } from "./navigation";
 import { slideLayout } from "./useSlideCollapse";
@@ -57,9 +57,8 @@ export function StartWith() {
   const createGraph = useCreateGraph();
   const createTree = useCreateTree();
   const createCanvas = useCreateCanvas();
-  const createTimeline = useCreateTimeline();
-  const createError =
-    createGraph.error ?? createTree.error ?? createCanvas.error ?? createTimeline.error;
+  const [creatingTimeline, setCreatingTimeline] = useState(false);
+  const createError = createGraph.error ?? createTree.error ?? createCanvas.error;
   return (
     <div className="on-backdrop flex h-full flex-col items-center justify-center gap-3">
       {createError && <AppErrorMessage error={createError} />}
@@ -130,12 +129,12 @@ export function StartWith() {
             variant="secondary"
             aria-label={t("workspace.create.timeline")}
             className={TILE_CLASS}
-            disabled={createTimeline.isPending}
-            onClick={() => worldId && createTimeline.mutate(worldId)}
+            onClick={() => setCreatingTimeline(true)}
           >
             <ChartGantt />
           </Button>
           <span className="text-xs text-muted-foreground">{t("workspace.create.timeline")}</span>
+          <CreateTimelineDialog open={creatingTimeline} onOpenChange={setCreatingTimeline} />
         </div>
       </div>
     </div>

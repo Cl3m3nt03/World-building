@@ -2,14 +2,18 @@ import { expect, test } from "vitest";
 import type { TimelineItem, WorldCalendar } from "@/lib/bindings";
 import { type CalendarWords, DEFAULT_CALENDAR, toDays } from "./calendar";
 import {
+  boundDays,
   centerOn,
+  constrain,
   dayAt,
   eraBands,
   extent,
   frame,
+  framed,
   labelled,
   lanes,
   MAX_SCALE,
+  reach,
   ticks,
   tickUnit,
   xOf,
@@ -127,4 +131,115 @@ test("tick labels never run into each other, the major ones win", () => {
   ];
   // Ten pixels a day: the month's name covers the next days.
   expect([...labelled(graduation, (day) => day * 10)].sort((a, b) => a - b)).toEqual([0, 20]);
+});
+
+/** Ten months of 36 days: a year of 360 days, named months (#623). */
+const tenMonths: WorldCalendar = {
+  eras: [],
+  months: Array.from({ length: 10 }, (_, index) => ({ name: `Lune ${index + 1}`, days: 36 })),
+};
+
+const event = (id: string, start: number, end: number | null = null): TimelineItem => ({
+  id,
+  trackId: "t",
+  cardId: null,
+  title: id,
+  color: "amber",
+  description: "",
+  start,
+  end,
+  precision: "day",
+});
+
+test("bounds name their first and last days, a year's or a month's last when less precise", () => {
+  expect(boundDays(tenMonths, null)).toEqual({ from: null, to: null });
+  expect(
+    boundDays(tenMonths, {
+      from: { days: 100 * 360, precision: "year" },
+      to: { days: 900 * 360, precision: "year" },
+    }),
+  ).toEqual({ from: 100 * 360, to: 901 * 360 - 1 });
+  expect(
+    boundDays(tenMonths, { from: null, to: { days: 900 * 360 + 36, precision: "month" } }),
+  ).toEqual({ from: null, to: 900 * 360 + 71 });
+});
+
+test("a timeline is framed on its bounds where set, on its items elsewhere", () => {
+  const items = [event("a", 300 * 360), event("b", 400 * 360)];
+  // No bounds: the items, as before.
+  expect(framed(tenMonths, { items, bounds: null })).toEqual(extent(tenMonths, items));
+  expect(framed(tenMonths, { items: [], bounds: { from: null, to: null } })).toBeNull();
+  // Both.
+  expect(
+    framed(tenMonths, {
+      items,
+      bounds: {
+        from: { days: 100 * 360, precision: "year" },
+        to: { days: 900 * 360, precision: "year" },
+      },
+    }),
+  ).toEqual({ from: 100 * 360, to: 901 * 360 - 1 });
+  // One: the other side is the items'.
+  expect(
+    framed(tenMonths, { items, bounds: { from: { days: 0, precision: "year" }, to: null } }),
+  ).toEqual({ from: 0, to: 400 * 360 });
+  // One, with no item beyond it: a century.
+  expect(
+    framed(tenMonths, {
+      items: [],
+      bounds: { from: { days: 1000 * 360, precision: "year" }, to: null },
+    }),
+  ).toEqual({ from: 1000 * 360, to: 1100 * 360 - 1 });
+  expect(
+    framed(tenMonths, {
+      items,
+      bounds: { from: null, to: { days: 100 * 360, precision: "year" } },
+    }),
+  ).toEqual({ from: 1 * 360, to: 101 * 360 - 1 });
+});
+
+test("the reach of a timeline is its bounds, widened to the items outside them", () => {
+  const items = [event("early", -50), event("late", 500 * 360)];
+  expect(reach(tenMonths, { items, bounds: null })).toBeNull();
+  expect(
+    reach(tenMonths, {
+      items,
+      bounds: { from: { days: 0, precision: "year" }, to: null },
+    }),
+  ).toEqual({ from: -50, to: null });
+  expect(
+    reach(tenMonths, {
+      items,
+      bounds: {
+        from: { days: 0, precision: "year" },
+        to: { days: 900 * 360, precision: "year" },
+      },
+    }),
+  ).toEqual({ from: -50, to: 901 * 360 - 1 });
+});
+
+test("a constrained view pans and zooms out no further than its reach", () => {
+  const limits = { from: 0, to: 999 };
+  // Framed: untouched.
+  const whole = frame(0, 999, 1000, 50, 50);
+  expect(constrain(whole, 1000, limits, 50, 50)).toBe(whole);
+  // Panned past the first day: it stops with 50 px of room.
+  const before = constrain({ start: -500, scale: 2 }, 1000, limits, 50, 50);
+  expect(before).toEqual({ start: -25, scale: 2 });
+  // Past the last: the last day ends 50 px from the right edge.
+  const after = constrain({ start: 900, scale: 2 }, 1000, limits, 50, 50);
+  expect(xOf(after, 1000)).toBeCloseTo(950);
+  // Zoomed out past the whole: the whole, framed.
+  const out = constrain({ start: -10_000, scale: 0.01 }, 1000, limits, 50, 50);
+  expect(out.scale).toBeCloseTo(whole.scale);
+  expect(out.start).toBeCloseTo(whole.start);
+  // One side only: the other is free, and so is the zoom.
+  const half = constrain({ start: 5000, scale: 0.01 }, 1000, { from: 0, to: null }, 50, 50);
+  expect(half).toEqual({ start: 5000, scale: 0.01 });
+  expect(constrain({ start: -9000, scale: 0.01 }, 1000, { from: 0, to: null }, 50, 50).start).toBe(
+    -5000,
+  );
+  // No limits: as it is.
+  const free = { start: -1e9, scale: 1e-6 };
+  expect(constrain(free, 1000, null)).toBe(free);
 });

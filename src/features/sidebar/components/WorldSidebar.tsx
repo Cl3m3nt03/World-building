@@ -25,7 +25,7 @@ import { useCreateCanvas } from "@/features/canvases";
 import { CreateCardMenu, TrashDialog } from "@/features/cards";
 import { useCreateGraph } from "@/features/graphs";
 import { CreateMapDialog } from "@/features/maps";
-import { useCreateTimeline } from "@/features/timelines";
+import { CreateTimelineDialog } from "@/features/timelines";
 import { useCreateTree } from "@/features/trees";
 import { useDocumentTree } from "../hooks/useDocumentTree";
 import { useSidebarState } from "../hooks/useSidebarState";
@@ -60,10 +60,8 @@ export function WorldSidebar({ onCollapse }: { onCollapse: () => void }) {
   const newCanvas = () => {
     if (worldId) createCanvas.mutate(worldId);
   };
-  const createTimeline = useCreateTimeline();
-  const newTimeline = () => {
-    if (worldId) createTimeline.mutate(worldId);
-  };
+  const [creatingTimeline, setCreatingTimeline] = useState(false);
+  const newTimeline = () => setCreatingTimeline(true);
   const tree = useDocumentTree();
   const [trashOpen, setTrashOpen] = useState(false);
   const treeView = useRef<DocumentTreeHandle>(null);
@@ -87,8 +85,7 @@ export function WorldSidebar({ onCollapse }: { onCollapse: () => void }) {
           sidebar.error ??
           createGraph.error ??
           createTree.error ??
-          createCanvas.error ??
-          createTimeline.error) && (
+          createCanvas.error) && (
           <div className="p-2">
             <AppErrorMessage
               error={
@@ -96,8 +93,7 @@ export function WorldSidebar({ onCollapse }: { onCollapse: () => void }) {
                 sidebar.error ??
                 createGraph.error ??
                 createTree.error ??
-                createCanvas.error ??
-                createTimeline.error
+                createCanvas.error
               }
             />
           </div>
@@ -165,7 +161,7 @@ export function WorldSidebar({ onCollapse }: { onCollapse: () => void }) {
               <LayoutGrid />
               {t("sidebar.newCanvas")}
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={createTimeline.isPending} onSelect={newTimeline}>
+            <DropdownMenuItem onSelect={newTimeline}>
               <ChartGantt />
               {t("sidebar.newTimeline")}
             </DropdownMenuItem>
@@ -205,6 +201,7 @@ export function WorldSidebar({ onCollapse }: { onCollapse: () => void }) {
       </div>
       <TrashDialog open={trashOpen} onOpenChange={setTrashOpen} />
       <CreateMapDialog open={creatingMap} onOpenChange={setCreatingMap} />
+      <CreateTimelineDialog open={creatingTimeline} onOpenChange={setCreatingTimeline} />
     </aside>
   );
 }

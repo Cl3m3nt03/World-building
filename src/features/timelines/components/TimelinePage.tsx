@@ -437,8 +437,8 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
               variant="ghost"
               size="icon-sm"
               className="rounded-full"
-              aria-label={t("timelines.tracks.open")}
-              title={t("timelines.tracks.open")}
+              aria-label={t("timelines.settings.open")}
+              title={t("timelines.settings.open")}
               onClick={() => setTracksOpen(true)}
             >
               <Settings2 />
@@ -568,6 +568,7 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
         open={tracksOpen}
         onOpenChange={setTracksOpen}
         timeline={timeline}
+        calendar={calendar}
         editor={editor}
       />
     </article>

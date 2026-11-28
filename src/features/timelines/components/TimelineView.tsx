@@ -26,15 +26,18 @@ import { cn } from "@/lib/utils";
 import { type CalendarWords, formatDate } from "../calendar";
 import { moveItem, snapDay, stepOf, stretchItem, unitsIn } from "../edit";
 import {
+  boundDays,
   centerOn,
   clampScale,
+  constrain,
   dayAt,
   eraBands,
-  extent,
   frame,
+  framed,
   itemEnd,
   labelled,
   lanes,
+  reach,
   ticks,
   tickUnit,
   unitPrecision,
@@ -218,12 +221,19 @@ export function itemLabel(
   return t("timelines.item.period", { title, start, end });
 }
 
-/** The view a timeline opens on: all its items, else its eras' meeting or a century from 0. */
+/** Room around the framed days: for the names of the first and last items (bubbles are centred). */
+function pads(width: number): { left: number; right: number } {
+  return { left: Math.min(140, width / 6), right: Math.min(220, width / 4) };
+}
+
+/**
+ * The view a timeline opens on: its bounds where set, else all its items
+ * (#623); without either, its eras' meeting or a century from 0.
+ */
 function initialView(calendar: WorldCalendar, timeline: Timeline, width: number): Viewport {
-  const span = extent(calendar, timeline.items);
-  // Room for the names of the first and last items (bubbles are centred on them).
-  if (span)
-    return frame(span.from, span.to, width, Math.min(140, width / 6), Math.min(220, width / 4));
+  const span = framed(calendar, timeline);
+  const { left, right } = pads(width);
+  if (span) return frame(span.from, span.to, width, left, right);
   const year = calendar.months.reduce((sum, month) => sum + month.days, 0) || 1;
   return frame(-10 * year, 100 * year, width);
 }
@@ -262,7 +272,22 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
   const area = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
-  const [view, setView] = useState<Viewport | null>(null);
+  const [view, setRawView] = useState<Viewport | null>(null);
+  // A timeline with bounds keeps its view within them (and its items outside them, #623).
+  const limits = useMemo(() => reach(calendar, timeline), [calendar, timeline]);
+  const keep = useRef({ width, limits });
+  keep.current = { width, limits };
+  const setView = useCallback(
+    (next: Viewport | null | ((current: Viewport | null) => Viewport | null)) =>
+      setRawView((current) => {
+        const wanted = typeof next === "function" ? next(current) : next;
+        const { width: shownWidth, limits: shownLimits } = keep.current;
+        if (!wanted) return wanted;
+        const { left, right } = pads(shownWidth);
+        return constrain(wanted, shownWidth, shownLimits, left, right);
+      }),
+    [],
+  );
 
   // The width of the drawing; the first one frames the timeline.
   useEffect(() => {
@@ -285,11 +310,20 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     focused.current = focusId;
     const base = view ?? initialView(calendar, timeline, width);
     setView(item ? centerOn(base, (item.start + itemEnd(calendar, item) + 1) / 2, width) : base);
-  }, [width, view, calendar, timeline, focusId]);
+  }, [width, view, calendar, timeline, focusId, setView]);
 
   const fitAll = useCallback(() => {
     if (width > 0) setView(initialView(calendar, timeline, width));
-  }, [calendar, timeline, width]);
+  }, [calendar, timeline, width, setView]);
+
+  // Bounds set or changed (the timeline's settings): the view frames them.
+  const bounded = JSON.stringify(timeline.bounds ?? null);
+  const lastBounds = useRef(bounded);
+  useEffect(() => {
+    if (lastBounds.current === bounded) return;
+    lastBounds.current = bounded;
+    fitAll();
+  }, [bounded, fitAll]);
 
   useImperativeHandle(
     ref,
@@ -307,7 +341,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
       unit: () => unitPrecision(tickUnit(calendar, view?.scale ?? 1)),
       centerAt: (day) => setView((current) => current && centerOn(current, day, width)),
     }),
-    [fitAll, width, view, calendar],
+    [fitAll, width, view, calendar, setView],
   );
 
   // Wheel: pans; with Ctrl, zooms around the pointer. Not passive, to keep the page still.
@@ -330,7 +364,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, [embedded]);
+  }, [embedded, setView]);
 
   // A drag on the background pans; a click there (no drag) clears the selection.
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
@@ -595,6 +629,26 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
 
   const scale = view?.scale ?? 1;
   const bands = useMemo(() => eraBands(calendar), [calendar]);
+  const edges = useMemo(() => boundDays(calendar, timeline.bounds), [calendar, timeline.bounds]);
+  // Before the first date and after the last: shaded, past a dashed line.
+  const outside = view ? (
+    <>
+      {edges.from !== null && xOf(view, edges.from) > 0 && (
+        <div
+          data-testid="timeline-before"
+          className="absolute inset-y-0 left-0 border-r border-dashed border-primary/50 bg-foreground/[0.06]"
+          style={{ width: Math.min(xOf(view, edges.from), width) }}
+        />
+      )}
+      {edges.to !== null && xOf(view, edges.to + 1) < width && (
+        <div
+          data-testid="timeline-after"
+          className="absolute inset-y-0 right-0 border-l border-dashed border-primary/50 bg-foreground/[0.06]"
+          style={{ width: Math.min(width - xOf(view, edges.to + 1), width) }}
+        />
+      )}
+    </>
+  ) : null;
   const graduation = useMemo(
     () => (view && width > 0 ? ticks(calendar, view, width, words) : []),
     [calendar, view, width, words],
@@ -718,6 +772,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
             <>
               {/* Eras: soft bands, named at their visible start when there is room. */}
               <div aria-hidden className="pointer-events-none absolute inset-0">
+                {outside}
                 {bands.map((band, index) => {
                   const left = clampX(xOf(view, band.from));
                   const right = band.to === null ? width + BLEED : clampX(xOf(view, band.to + 1));
@@ -856,6 +911,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
             <>
               {/* Eras and ticks, behind everything. */}
               <div aria-hidden className="pointer-events-none absolute inset-0">
+                {outside}
                 {bands.map((band, index) => {
                   const left = clampX(xOf(view, band.from));
                   const right = band.to === null ? width + BLEED : clampX(xOf(view, band.to + 1));

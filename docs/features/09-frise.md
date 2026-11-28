@@ -107,6 +107,13 @@ Lâchée **sur un élément** (sa bulle, son segment ou sa barre, entouré penda
 
 **Cause et effet (M11+, #418)** : dans la carte d'un élément, « Cause et effet » relie l'élément à un autre de la frise (« Relier à un élément » : les éléments avec leurs dates, deux pouvant porter le même nom). La section liste ce à quoi il **mène** et ce dont il **vient** ; un clic sélectionne l'autre élément, la croix retire la flèche. Les flèches se dessinent en courbe au-dessus des bulles (vue Axe) ou des éléments (vue Pistes) ; celles de l'élément sélectionné ressortent. Supprimer un élément retire ses flèches ; Ctrl + Z rend l'élément et ses flèches. Dans le wiki et son export, la chronologie indique « Mène à : … ».
 
+**Dates de la frise (#623, partie de #589)** : une frise peut avoir une **date minimum** et une **date maximum**, fixées à la main dans le calendrier du monde (ère, année, mois et jour facultatifs, avec le champ de date de la propriété « Date »). Chacune est facultative.
+- « Nouvelle frise » (menu de la sidebar, tuile « Frise » d'un espace vide) ouvre un petit dialogue : le nom (vide, « Nouvelle frise »), puis les deux dates, chacune derrière un interrupteur. « Créer la frise » la crée et l'ouvre.
+- Le bouton « Réglages de la frise » de la barre d'outils (qui gérait les pistes) ouvre les réglages : « Dates de la frise » en haut, enregistrées par leur bouton, puis les pistes. Une date allumée part de la première ou de la dernière année des éléments (de l'an 0 à l'an 100 sans élément). Les éléments hors des dates sont comptés.
+- Avec des dates, la vue s'ouvre sur elles et « Tout voir » les cadre (avec la marge habituelle pour les bulles) ; changer les dates recadre la vue. La vue ne défile pas et ne dézoome pas au-delà, sauf jusqu'aux éléments placés hors des dates, qu'on peut toujours atteindre. Ce qui est avant la première et après la dernière est grisé, derrière un trait pointillé. Avec une seule date, l'autre côté reste libre. La mini-carte et la frise du wiki exporté couvrent les dates.
+- Une date maximum avant la date minimum est refusée (message, et le Rust la refuse aussi). Sans date, rien ne change.
+- Données : migration 0026, quatre colonnes facultatives sur `timelines` (jour et précision de chaque date). Une frise plus ancienne n'a pas de date ; dupliquer une frise copie ses dates.
+
 ## Critères d'acceptation
 
 - Un calendrier à deux ères et douze mois nommés affiche « 12 du 3e mois 298 DC ».

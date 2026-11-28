@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE timelines SET from_day = ?, from_precision = ?, to_day = ?, to_precision = ?\n         WHERE document_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "b6a5f829c9446494838d48239e7de2d91a48ec621091088033613faab0c2aad3"
+}

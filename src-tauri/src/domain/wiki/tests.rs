@@ -163,7 +163,7 @@ async fn only_visible_live_cards_and_maps_are_pages() {
     assert_eq!(shown[0].type_id.as_deref(), Some(character.as_str()));
 
     // A timeline has its page (M11).
-    let history = crate::domain::timelines::create(pool, "Histoire", "Rois")
+    let history = crate::domain::timelines::create(pool, "Histoire", "Rois", &Default::default())
         .await
         .unwrap();
     set_visible(pool, &history.id, true).await.unwrap();
