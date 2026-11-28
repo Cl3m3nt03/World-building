@@ -45,6 +45,8 @@ La pastille du type d'une carte ouvre le même sélecteur, intitulé « Changer 
 
 Une carte neuve s'ouvre toujours avec son titre sélectionné.
 
+**Largeur de la fiche (#632, retour de test de #587)** : la page d'une carte est une colonne centrée, de 56 rem (896 px) par défaut. Ses deux bords se tirent : au survol de la fiche, une fine poignée apparaît au milieu de chaque bord (curseur ↔, info-bulle « Glisser pour élargir ou rétrécir la fiche · double-clic : largeur par défaut ») ; glisser un bord élargit ou rétrécit la fiche **des deux côtés à la fois**, si bien qu'elle reste centrée, de 560 à 1 600 px, et jamais plus large que la place disponible. Le glissé suit le pointeur une fois par image au plus. Un double-clic sur un bord rend la largeur par défaut. Au clavier, chaque bord prend le focus (Tab) : les flèches gauche et droite déplacent ce bord de 32 px (Maj : 128 px), haut et bas élargissent ou rétrécissent, Début et Fin vont au minimum et au maximum, Entrée rend la largeur par défaut ; le lecteur d'écran entend « Bord droit de la fiche : largeur, séparateur, 896 px de large ». La largeur est un réglage du PC, pas du monde : elle vaut pour toutes les fiches de tous les mondes, est gardée dans `settings.json` (`cardWidth`, en pixels ; une valeur hors bornes est ramenée entre 560 et 1 600, une valeur illisible redevient 896) une fois le glissé arrêté (400 ms), et appliquée avant le premier rendu (`--bz-card-width` sur `<html>`), donc sans saut au démarrage. Une fiche plus large que la fenêtre en prend toute la largeur : tirer un bord repart alors de la largeur affichée.
+
 ## Blocs
 
 On ajoute des blocs avec un bouton « + » ou la commande `/` dans l'éditeur.

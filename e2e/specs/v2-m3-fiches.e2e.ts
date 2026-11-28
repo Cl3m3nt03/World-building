@@ -392,4 +392,34 @@ describe("V2-M3: the cards", () => {
     await expect(textBlock(2)).toHaveText("Entre les deux");
     await expect(textBlock(3)).toHaveText(expect.stringContaining("Grand banquet"));
   });
+
+  it("narrows and widens the card page from its sides, then back to the default (#587)", async () => {
+    const pageWidth = () =>
+      browser.execute(() => document.querySelector("article")?.getBoundingClientRect().width ?? 0);
+    const before = await pageWidth();
+    const right = await $("aria/Bord droit de la fiche : largeur");
+    await right.click();
+    await browser.keys("Home");
+    await browser.waitUntil(async () => Math.abs((await pageWidth()) - 560) < 2, {
+      timeoutMsg: "the page did not narrow to 560 px",
+    });
+    // Both sides moved: the page stays centred in the workspace.
+    const centred = await browser.execute(() => {
+      const page = document.querySelector("article")?.parentElement;
+      const area = page?.parentElement;
+      if (!page || !area) return false;
+      const a = page.getBoundingClientRect();
+      const b = area.getBoundingClientRect();
+      return Math.abs(a.left - b.left - (b.right - a.right)) < 2;
+    });
+    expect(centred).toBe(true);
+    await browser.keys("ArrowRight");
+    await browser.waitUntil(async () => Math.abs((await pageWidth()) - 624) < 2, {
+      timeoutMsg: "the arrow did not widen the page",
+    });
+    await right.doubleClick();
+    await browser.waitUntil(async () => Math.abs((await pageWidth()) - before) < 2, {
+      timeoutMsg: "the double-click did not give the default width back",
+    });
+  });
 });

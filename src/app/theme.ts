@@ -48,23 +48,33 @@ function applyCornerRadius(percent: number): void {
   document.documentElement.style.setProperty("--bz-radius-scale", String(percent / 100));
 }
 
+/**
+ * The width of a card's page (#587), dragged by its sides: `--bz-card-width`
+ * on <html>, read by the page as its largest width.
+ */
+function applyCardWidth(width: number): void {
+  document.documentElement.style.setProperty("--bz-card-width", `${width}px`);
+}
+
 /** Sets the initial theme before the first render to avoid a flash. */
 export function initTheme(): void {
-  const { theme, transparency, cornerRadius } = useUiStore.getState();
+  const { theme, transparency, cornerRadius, cardWidth } = useUiStore.getState();
   applyTheme(resolveTheme(theme, systemPrefersDark()));
   applyTransparency(transparency);
   applyCornerRadius(cornerRadius);
+  applyCardWidth(cardWidth);
 }
 
 /**
- * Applies the UI store's theme, transparency and corners to <html data-theme>,
- * <html data-transparency> and `--bz-radius-scale`, and follows OS theme
- * changes in "system" mode.
+ * Applies the UI store's theme, transparency, corners and card width to
+ * <html data-theme>, <html data-transparency>, `--bz-radius-scale` and
+ * `--bz-card-width`, and follows OS theme changes in "system" mode.
  */
 export function useThemeSync(): void {
   const theme = useUiStore((state) => state.theme);
   const transparency = useUiStore((state) => state.transparency);
   const cornerRadius = useUiStore((state) => state.cornerRadius);
+  const cardWidth = useUiStore((state) => state.cardWidth);
 
   useEffect(() => {
     const query = window.matchMedia(DARK_QUERY);
@@ -81,6 +91,10 @@ export function useThemeSync(): void {
   useEffect(() => {
     applyCornerRadius(cornerRadius);
   }, [cornerRadius]);
+
+  useEffect(() => {
+    applyCardWidth(cardWidth);
+  }, [cardWidth]);
 }
 
 function readTheme(): ResolvedTheme {

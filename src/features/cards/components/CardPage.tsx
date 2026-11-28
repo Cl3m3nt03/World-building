@@ -47,6 +47,7 @@ import { Backlinks } from "./Backlinks";
 import { CardContent } from "./CardContent";
 import { CardImage } from "./CardImage";
 import { CardProperties } from "./CardProperties";
+import { CardWidthFrame } from "./CardWidth";
 import { TypePicker } from "./TypePicker";
 
 /** Delay before a typed title is saved. */
@@ -282,121 +283,123 @@ export function CardPage() {
       : type;
 
   return (
-    <article
-      aria-label={card.data.title}
-      className="glass @container/card mx-auto flex h-full max-w-4xl flex-col gap-6 overflow-y-auto rounded-lg p-6"
-    >
-      <header className="flex gap-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {/* Type, eye and menu go under the title below 700 px of article content,
+    <CardWidthFrame>
+      <article
+        aria-label={card.data.title}
+        className="glass @container/card flex h-full flex-col gap-6 overflow-y-auto rounded-lg p-6"
+      >
+        <header className="flex gap-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            {/* Type, eye and menu go under the title below 700 px of article content,
               on every card: wrapping on the length of the title made the page jump
               from one card to the next. */}
-          <div className="flex flex-col gap-2 @min-[700px]/card:flex-row @min-[700px]/card:items-start">
-            <div className="min-w-0 flex-1">
-              {/* One field per card: a field kept from the previous card would
+            <div className="flex flex-col gap-2 @min-[700px]/card:flex-row @min-[700px]/card:items-start">
+              <div className="min-w-0 flex-1">
+                {/* One field per card: a field kept from the previous card would
                   show its title for a moment, and the update to the new one
                   would drop the selection of a new card's title. */}
-              <TitleField key={card.data.id} card={card.data} />
-            </div>
-            <div className="flex items-center gap-1 @min-[700px]/card:pt-1.5">
-              <CardTypeChip card={card.data} types={all} />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="rounded-full"
-                    aria-label={t("sidebar.document.wiki")}
-                    aria-pressed={inWiki}
-                    onClick={() => setWikiVisible.mutate({ id: cardId, visible: !inWiki })}
-                  >
-                    {inWiki ? <Eye /> : <EyeOff className="text-muted-foreground" />}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {inWiki ? t("cards.wikiVisible") : t("cards.wikiHidden")}
-                </TooltipContent>
-              </Tooltip>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label={t("cards.actions")}>
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuCheckboxItem
-                    checked={inWiki}
-                    onCheckedChange={(checked) =>
-                      setWikiVisible.mutate({ id: cardId, visible: checked === true })
-                    }
-                  >
-                    <Globe />
-                    {t("sidebar.document.wiki")}
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuItem
-                    disabled={!inWiki}
-                    onSelect={() => void navigate(wikiCardRoute(worldId, cardId))}
-                  >
-                    <BookOpen />
-                    {t("wiki.openInWiki")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={template.length === 0}
-                    onSelect={() => blocksRef.current?.applyTemplate()}
-                  >
-                    <ListChecks />
-                    {template.length > 0
-                      ? t("templates.apply", { type: templateSource?.name ?? "" })
-                      : t("templates.none")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() =>
-                      trash.mutate(
-                        {
-                          id: cardId,
-                          // Undone while still on the empty workspace: the card opens again.
-                          onUndone: () => {
-                            if (router.state.location.pathname === `/world/${worldId}/world`) {
-                              void router.navigate({
-                                to: "/world/$worldId/world/card/$cardId",
-                                params: { worldId, cardId },
-                              });
-                            }
+                <TitleField key={card.data.id} card={card.data} />
+              </div>
+              <div className="flex items-center gap-1 @min-[700px]/card:pt-1.5">
+                <CardTypeChip card={card.data} types={all} />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="rounded-full"
+                      aria-label={t("sidebar.document.wiki")}
+                      aria-pressed={inWiki}
+                      onClick={() => setWikiVisible.mutate({ id: cardId, visible: !inWiki })}
+                    >
+                      {inWiki ? <Eye /> : <EyeOff className="text-muted-foreground" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {inWiki ? t("cards.wikiVisible") : t("cards.wikiHidden")}
+                  </TooltipContent>
+                </Tooltip>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" aria-label={t("cards.actions")}>
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuCheckboxItem
+                      checked={inWiki}
+                      onCheckedChange={(checked) =>
+                        setWikiVisible.mutate({ id: cardId, visible: checked === true })
+                      }
+                    >
+                      <Globe />
+                      {t("sidebar.document.wiki")}
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuItem
+                      disabled={!inWiki}
+                      onSelect={() => void navigate(wikiCardRoute(worldId, cardId))}
+                    >
+                      <BookOpen />
+                      {t("wiki.openInWiki")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={template.length === 0}
+                      onSelect={() => blocksRef.current?.applyTemplate()}
+                    >
+                      <ListChecks />
+                      {template.length > 0
+                        ? t("templates.apply", { type: templateSource?.name ?? "" })
+                        : t("templates.none")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() =>
+                        trash.mutate(
+                          {
+                            id: cardId,
+                            // Undone while still on the empty workspace: the card opens again.
+                            onUndone: () => {
+                              if (router.state.location.pathname === `/world/${worldId}/world`) {
+                                void router.navigate({
+                                  to: "/world/$worldId/world/card/$cardId",
+                                  params: { worldId, cardId },
+                                });
+                              }
+                            },
                           },
-                        },
-                        {
-                          onSuccess: () =>
-                            void navigate({ to: "/world/$worldId/world", params: { worldId } }),
-                        },
-                      )
-                    }
-                  >
-                    <Trash2 />
-                    {t("cards.trash")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                          {
+                            onSuccess: () =>
+                              void navigate({ to: "/world/$worldId/world", params: { worldId } }),
+                          },
+                        )
+                      }
+                    >
+                      <Trash2 />
+                      {t("cards.trash")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
+            <Aliases card={card.data} />
+            <CardProperties key={`${card.data.id}-${card.data.typeId}`} cardId={card.data.id} />
+            {trash.isError && <AppErrorMessage error={trash.error} />}
           </div>
-          <Aliases card={card.data} />
-          <CardProperties key={`${card.data.id}-${card.data.typeId}`} cardId={card.data.id} />
-          {trash.isError && <AppErrorMessage error={trash.error} />}
-        </div>
-        {/* The portrait on the right. */}
-        <CardImage card={card.data} type={type} />
-      </header>
-      <CardContent
-        ref={blocksRef}
-        card={card.data}
-        open={(id) =>
-          void navigate({
-            to: "/world/$worldId/world/card/$cardId",
-            params: { worldId, cardId: id },
-          })
-        }
-      />
-      <Backlinks cardId={card.data.id} />
-    </article>
+          {/* The portrait on the right. */}
+          <CardImage card={card.data} type={type} />
+        </header>
+        <CardContent
+          ref={blocksRef}
+          card={card.data}
+          open={(id) =>
+            void navigate({
+              to: "/world/$worldId/world/card/$cardId",
+              params: { worldId, cardId: id },
+            })
+          }
+        />
+        <Backlinks cardId={card.data.id} />
+      </article>
+    </CardWidthFrame>
   );
 }

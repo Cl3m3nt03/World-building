@@ -10,6 +10,12 @@ export const SIDEBAR_WIDTH = { default: 280, min: 200, max: 480 } as const;
  */
 export const CORNER_RADIUS = { default: 100, min: 0, max: 200 } as const;
 
+/**
+ * Width of a card's page (#587), in CSS pixels: 56 rem by default, narrower
+ * when the window is. The bounds match the Rust side (settings.rs).
+ */
+export const CARD_WIDTH = { default: 896, min: 560, max: 1600 } as const;
+
 /** Sections of the world settings screen. */
 export const WORLD_SETTINGS_SECTIONS = [
   "general",
@@ -35,6 +41,9 @@ type UiState = {
   /** Corners of the interface, in percent (CORNER_RADIUS); saved in the app settings. */
   cornerRadius: number;
   setCornerRadius: (percent: number) => void;
+  /** Width of a card's page, in pixels (CARD_WIDTH); saved in the app settings. */
+  cardWidth: number;
+  setCardWidth: (width: number) => void;
   /** The world rail (V2-2+.1), shown or folded; saved in the app settings. */
   worldRail: boolean;
   setWorldRail: (shown: boolean) => void;
@@ -86,6 +95,12 @@ export const useUiStore = create<UiState>()((set) => ({
       set({
         cornerRadius: Math.round(Math.min(CORNER_RADIUS.max, Math.max(CORNER_RADIUS.min, percent))),
       });
+    }
+  },
+  cardWidth: CARD_WIDTH.default,
+  setCardWidth: (width) => {
+    if (Number.isFinite(width)) {
+      set({ cardWidth: Math.round(Math.min(CARD_WIDTH.max, Math.max(CARD_WIDTH.min, width))) });
     }
   },
   worldRail: false,
