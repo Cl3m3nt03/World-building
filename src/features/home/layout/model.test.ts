@@ -1,0 +1,139 @@
+import { expect, test } from "vitest";
+import type { HomeBlock, HomeBlockKind, HomeLayout } from "@/lib/bindings";
+import {
+  add,
+  addableKinds,
+  DEFAULT_LAYOUT,
+  free,
+  leaveLine,
+  maxSpan,
+  moveInLine,
+  moveLine,
+  moveToLine,
+  normalize,
+  placeBeside,
+  placeInFree,
+  remove,
+  resize,
+} from "./model";
+
+const block = (id: string, span: number, kind: HomeBlockKind = "graph"): HomeBlock => ({
+  id,
+  kind,
+  span,
+});
+
+/** Each line as `id:span` tokens. */
+const shape = (layout: HomeLayout) =>
+  layout.lines.map((line) => line.blocks.map((b) => `${b.id}:${b.span}`).join(" "));
+
+const DEFAULT_SHAPE = ["graph:9 manage:3", "recent:9"];
+
+test("the default layout is the Home of before: the graph with « Gérer », the recent documents under it", () => {
+  expect(shape(DEFAULT_LAYOUT)).toEqual(DEFAULT_SHAPE);
+  expect(normalize(DEFAULT_LAYOUT)).toEqual(DEFAULT_LAYOUT);
+  // Its free place is the one at the right of the recent documents.
+  expect(DEFAULT_LAYOUT.lines.map(free)).toEqual([0, 3]);
+});
+
+test("normalize keeps known kinds once, bounds widths and lines, drops empty lines", () => {
+  const layout = normalize({
+    lines: [
+      {
+        blocks: [
+          block("a", 1, "graph"),
+          { id: "f", kind: "future" as HomeBlockKind, span: 6 },
+          block("b", 40, "recent"),
+        ],
+      },
+      { blocks: [] },
+      // A second graph, and a line wider than the whole.
+      { blocks: [block("c", 9, "graph"), block("d", 9, "manage"), block("e", 9, "recent")] },
+    ],
+  });
+  // The first line, wider than the whole, is shared equally.
+  expect(shape(layout)).toEqual(["a:6 b:6", "d:9"]);
+});
+
+test("moving a line, or a block on its line", () => {
+  expect(shape(moveLine(DEFAULT_LAYOUT, "recent", -1))).toEqual(["recent:9", "graph:9 manage:3"]);
+  expect(moveLine(DEFAULT_LAYOUT, "graph", -1)).toBe(DEFAULT_LAYOUT);
+  expect(shape(moveInLine(DEFAULT_LAYOUT, "manage", -1))).toEqual(["manage:3 graph:9", "recent:9"]);
+  expect(moveInLine(DEFAULT_LAYOUT, "manage", 1)).toBe(DEFAULT_LAYOUT);
+});
+
+test("a block taken out of its line goes under it, as wide as it was", () => {
+  expect(shape(leaveLine(DEFAULT_LAYOUT, "manage"))).toEqual(["graph:9", "manage:3", "recent:9"]);
+  expect(leaveLine(DEFAULT_LAYOUT, "recent")).toBe(DEFAULT_LAYOUT);
+});
+
+test("a block placed beside another takes the free place, or the line is shared", () => {
+  // The recent documents' line has 3 free columns: « Gérer » takes them.
+  expect(shape(placeBeside(DEFAULT_LAYOUT, "manage", "recent", "right"))).toEqual([
+    "graph:9",
+    "recent:9 manage:3",
+  ]);
+  // No free place on the graph's line: it is shared equally.
+  expect(shape(placeBeside(DEFAULT_LAYOUT, "recent", "graph", "left"))).toEqual([
+    "recent:4 graph:4 manage:4",
+  ]);
+  // Same line: only the order changes.
+  expect(shape(placeBeside(DEFAULT_LAYOUT, "graph", "manage", "right"))).toEqual([
+    "manage:3 graph:9",
+    "recent:9",
+  ]);
+  // A full line refuses.
+  const full = normalize({
+    lines: [{ blocks: [block("a", 4), block("b", 4, "recent"), block("c", 4, "manage")] }],
+  });
+  const layout = {
+    lines: [...full.lines, { blocks: [{ id: "x", kind: "graph" as const, span: 12 }] }],
+  };
+  expect(placeBeside(layout, "x", "a", "left")).toBe(layout);
+});
+
+test("a block dropped on a free place takes it", () => {
+  expect(shape(placeInFree(DEFAULT_LAYOUT, "manage", 1))).toEqual(["graph:9", "recent:9 manage:3"]);
+  // A block wider than the free place shrinks to it.
+  const wide = resize(leaveLine(DEFAULT_LAYOUT, "manage"), "manage", 3);
+  expect(shape(placeInFree(wide, "manage", 2))).toEqual(["graph:9", "recent:9 manage:3"]);
+  // No free place: refused.
+  expect(placeInFree(DEFAULT_LAYOUT, "recent", 0)).toBe(DEFAULT_LAYOUT);
+});
+
+test("a block dropped away from the sides goes on its own line, before or after the target's", () => {
+  expect(shape(moveToLine(DEFAULT_LAYOUT, "recent", "graph"))).toEqual([
+    "recent:9",
+    "graph:9 manage:3",
+  ]);
+  expect(shape(moveToLine(DEFAULT_LAYOUT, "manage", "recent"))).toEqual([
+    "graph:9",
+    "recent:9",
+    "manage:3",
+  ]);
+});
+
+test("the border on the right of a block shares with its neighbour or uses the free place", () => {
+  // Between two blocks: neither under a quarter.
+  expect(shape(resize(DEFAULT_LAYOUT, "graph", -2))).toEqual(["graph:7 manage:5", "recent:9"]);
+  expect(shape(resize(DEFAULT_LAYOUT, "graph", -9))).toEqual(["graph:3 manage:9", "recent:9"]);
+  expect(resize(DEFAULT_LAYOUT, "graph", 1)).toBe(DEFAULT_LAYOUT);
+  // At the end of the line: the free place.
+  expect(shape(resize(DEFAULT_LAYOUT, "recent", 5))).toEqual(["graph:9 manage:3", "recent:12"]);
+  expect(shape(resize(DEFAULT_LAYOUT, "recent", -4))).toEqual(["graph:9 manage:3", "recent:5"]);
+  expect(maxSpan(DEFAULT_LAYOUT, "graph")).toBe(9);
+  expect(maxSpan(DEFAULT_LAYOUT, "recent")).toBe(12);
+});
+
+test("adding and removing blocks; single kinds once", () => {
+  const without = remove(DEFAULT_LAYOUT, "manage");
+  expect(shape(without)).toEqual(["graph:9", "recent:9"]);
+  expect(addableKinds(DEFAULT_LAYOUT)).toEqual([]);
+  expect(addableKinds(without)).toEqual(["manage"]);
+  // At a free place: as wide as it.
+  expect(shape(add(without, "manage", 0, "m").layout)).toEqual(["graph:9 m:3", "recent:9"]);
+  // On a new line.
+  expect(shape(add(without, "manage", null, "m").layout)).toEqual(["graph:9", "recent:9", "m:4"]);
+  // Everything removed: no line left.
+  expect(remove(remove(without, "graph"), "recent")).toEqual({ lines: [] });
+});

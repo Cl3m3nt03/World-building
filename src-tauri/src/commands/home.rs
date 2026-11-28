@@ -1,0 +1,37 @@
+//! The Home of the open world: its layout (ADR 0023).
+
+use sqlx::SqlitePool;
+use tauri::State;
+
+use crate::domain::ui_state::{self, HomeLayout};
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+
+/// Pool of the open world, taken without holding the lock.
+async fn pool(state: &AppState, command: &str) -> AppResult<SqlitePool> {
+    state
+        .world
+        .lock()
+        .await
+        .as_ref()
+        .map(|world| world.pool.clone())
+        .ok_or_else(|| AppError::NoWorldOpen(command.into()))
+}
+
+/// The open world's Home layout; `None`: the default one.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_home_layout(state: State<'_, AppState>) -> AppResult<Option<HomeLayout>> {
+    ui_state::home_layout(&pool(&state, "get_home_layout").await?).await
+}
+
+/// Saves the open world's Home layout (bounded) and returns it as saved;
+/// `None` goes back to the default layout.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_home_layout(
+    state: State<'_, AppState>,
+    layout: Option<HomeLayout>,
+) -> AppResult<Option<HomeLayout>> {
+    ui_state::set_home_layout(&pool(&state, "set_home_layout").await?, layout).await
+}

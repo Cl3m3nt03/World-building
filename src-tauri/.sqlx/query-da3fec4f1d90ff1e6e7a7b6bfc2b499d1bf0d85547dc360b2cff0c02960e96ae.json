@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM ui_state WHERE key = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "da3fec4f1d90ff1e6e7a7b6bfc2b499d1bf0d85547dc360b2cff0c02960e96ae"
+}

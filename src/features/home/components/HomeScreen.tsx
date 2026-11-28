@@ -1,13 +1,11 @@
-import { Link } from "@tanstack/react-router";
-import { ImagePlus, Images, Move, Palette, Settings2, Shapes } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
-import { useId, useRef } from "react";
+import { ImagePlus, Move } from "lucide-react";
+import type { CSSProperties } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Atlas } from "@/app/shell/Atlas";
 import { useUiStore } from "@/app/stores/ui";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
 import { useCardCounts, useWorldStats } from "@/features/cards";
-import { HomeGraphPreview } from "@/features/graphs";
 import {
   AssetImage,
   objectPosition,
@@ -17,40 +15,16 @@ import {
 } from "@/features/media";
 import { genreLabel, ToneList, useCurrentWorld, useSetWorldMainImageFocus } from "@/features/world";
 import { cn } from "@/lib/utils";
-import { RecentDocuments } from "./RecentDocuments";
+import { HomeBlockContent } from "./HomeBlocks";
+import { HomeLayoutBar, useHomeEditing } from "./HomeLayoutBar";
+import { HomeLayoutView } from "./HomeLayoutView";
 import { Stat } from "./Stat";
-
-const ENTRY_CLASS =
-  "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm outline-none transition-colors duration-(--bz-duration-fast) ease-atlas hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
-
-function Section({
-  title,
-  children,
-  className,
-}: {
-  title: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  const headingId = useId();
-  return (
-    <section
-      aria-labelledby={headingId}
-      className={cn("glass-panel flex flex-col gap-3 rounded-lg p-4", className)}
-    >
-      <h2 id={headingId} className="rubric">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 /**
  * Home tab: the landing page of the open world (V2, ADR 0012). Its header is
  * the world itself: its cover (or its own atlas), its name, genre,
- * description and key figures. Below, the way back into its documents, the
- * world's graph (M5) and the « Manage » block.
+ * description and key figures. Below, its blocks (the world's graph, the
+ * recent documents, « Gérer »…), laid out as the user chose (#646).
  */
 export function HomeScreen() {
   const { t } = useTranslation();
@@ -60,7 +34,7 @@ export function HomeScreen() {
   const stats = useWorldStats();
   const types = useCardTypes();
   const openWorldSettings = useUiStore((state) => state.openWorldSettings);
-  const openCardTypes = useUiStore((state) => state.setCardTypesOpen);
+  const home = useHomeEditing();
   const setCoverFocus = useSetWorldMainImageFocus();
   const reposition = useReposition(world?.mainImageFocus, (focus) => setCoverFocus.mutate(focus));
   const coverImage = useRef<HTMLImageElement>(null);
@@ -209,71 +183,39 @@ export function HomeScreen() {
           </div>
         </header>
 
-        {/* The world in three figures (V2-2+.2). */}
-        <section aria-label={t("home.stats")} className="flex flex-wrap gap-x-10 gap-y-3 px-2">
-          <Stat
-            value={stats.data?.words}
-            label={t("home.statsWords", { count: stats.data?.words ?? 0 })}
-          />
-          <Stat
-            value={stats.data?.documents}
-            label={t("home.statsDocuments", { count: stats.data?.documents ?? 0 })}
-          />
-          <Stat
-            value={stats.data?.connections}
-            label={t("home.statsConnections", { count: stats.data?.connections ?? 0 })}
-          />
-        </section>
-
-        <div className="grid gap-4 lg:grid-cols-[1fr_16rem]">
-          <div className="flex min-w-0 flex-col gap-4">
-            {/* The world's graph takes the centre of its Home. */}
-            <Section title={t("home.graph")}>
-              <HomeGraphPreview worldId={world.id} large />
-            </Section>
-
-            <Section title={t("home.recent")}>
-              <RecentDocuments worldId={world.id} />
-            </Section>
-          </div>
-
-          <Section title={t("home.manage")} className="self-start">
-            <nav aria-label={t("home.manage")} className="-mx-2 flex flex-col">
-              <button
-                type="button"
-                onClick={() => openCardTypes(true)}
-                className={cn(ENTRY_CLASS, "text-left")}
-              >
-                <Shapes aria-hidden className="size-4" />
-                {t("home.types")}
-              </button>
-              <Link
-                to="/world/$worldId/media"
-                params={{ worldId: world.id }}
-                className={ENTRY_CLASS}
-              >
-                <Images aria-hidden className="size-4" />
-                {t("media.title")}
-              </Link>
-              <button
-                type="button"
-                onClick={() => openWorldSettings("theme")}
-                className={cn(ENTRY_CLASS, "text-left")}
-              >
-                <Palette aria-hidden className="size-4" />
-                {t("home.theme")}
-              </button>
-              <button
-                type="button"
-                onClick={() => openWorldSettings("general")}
-                className={cn(ENTRY_CLASS, "text-left")}
-              >
-                <Settings2 aria-hidden className="size-4" />
-                {t("home.settings")}
-              </button>
-            </nav>
-          </Section>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          {/* The world in three figures (V2-2+.2). */}
+          <section aria-label={t("home.stats")} className="flex flex-wrap gap-x-10 gap-y-3 px-2">
+            <Stat
+              value={stats.data?.words}
+              label={t("home.statsWords", { count: stats.data?.words ?? 0 })}
+            />
+            <Stat
+              value={stats.data?.documents}
+              label={t("home.statsDocuments", { count: stats.data?.documents ?? 0 })}
+            />
+            <Stat
+              value={stats.data?.connections}
+              label={t("home.statsConnections", { count: stats.data?.connections ?? 0 })}
+            />
+          </section>
+          <HomeLayoutBar state={home} />
         </div>
+
+        <HomeLayoutView
+          layout={home.layout}
+          editing={home.editing}
+          onChange={home.update}
+          onRemove={home.remove}
+          addable={home.addable}
+          onAdd={(kind, lineIndex) => home.add(kind, lineIndex)}
+          render={(block) => <HomeBlockContent block={block} worldId={world.id} />}
+        />
+        {home.layout.lines.length === 0 && !home.editing && (
+          <p className="rounded-lg border border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
+            {t("home.layout.empty")}
+          </p>
+        )}
       </div>
     </main>
   );

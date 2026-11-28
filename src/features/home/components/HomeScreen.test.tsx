@@ -11,6 +11,7 @@ import type {
   AppSettings,
   CardType,
   GraphData,
+  HomeLayout,
   RecentDocument,
   TypeCount,
   WorldInfo,
@@ -76,6 +77,9 @@ let world: WorldInfo;
 let recent: RecentDocument[];
 let counts: TypeCount[];
 let graph: GraphData;
+let homeLayout: HomeLayout | null;
+/** Every layout sent to `set_home_layout`. */
+let savedLayouts: (HomeLayout | null)[];
 
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -85,7 +89,9 @@ beforeEach(() => {
   recent = [];
   counts = [];
   graph = { nodes: [], edges: [] };
-  mockIPC((command) => {
+  homeLayout = null;
+  savedLayouts = [];
+  mockIPC((command, payload) => {
     switch (command) {
       case "current_world":
         return world;
@@ -105,6 +111,13 @@ beforeEach(() => {
         return counts;
       case "list_cards":
         return [];
+      case "get_home_layout":
+        return homeLayout;
+      case "set_home_layout": {
+        const { layout } = payload as { layout: HomeLayout | null };
+        savedLayouts.push(layout);
+        return layout;
+      }
       default:
         return null;
     }
@@ -255,4 +268,147 @@ test("shows the world's graph once cards are linked, with its search and filters
   expect(within(toolbar).getByRole("button", { name: "Filtrer par type" })).toBeTruthy();
   // Home keeps nothing: no settings, no « Save as ».
   expect(within(toolbar).queryByRole("button", { name: "Réglages du graphe" })).toBeNull();
+});
+
+async function openMenu(trigger: HTMLElement) {
+  await act(async () => {
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  });
+}
+
+/** « Annuler » in the notification that says `message`. */
+async function undoIn(message: string) {
+  const notification = (await screen.findByText(message)).closest("li") as HTMLElement;
+  return within(notification).getByRole("button", { name: "Annuler" });
+}
+
+/** The ids of each line of a layout. */
+const lines = (layout: HomeLayout | null | undefined) =>
+  layout?.lines.map((line) => line.blocks.map((block) => `${block.id}:${block.span}`).join(" "));
+
+test("a world never laid out opens on the Home of before; a saved layout is followed", async () => {
+  await renderHome();
+  const regions = () =>
+    screen
+      .getAllByRole("region")
+      .map(
+        (region) =>
+          region.getAttribute("aria-labelledby") && region.querySelector("h2")?.textContent,
+      )
+      .filter(Boolean);
+  await screen.findByRole("region", { name: "Gérer" });
+  expect(regions()).toEqual(["Aperçu du graphe", "Gérer", "Documents récents"]);
+  cleanup();
+
+  homeLayout = { lines: [{ blocks: [{ id: "r", kind: "recent", span: 6 }] }] };
+  await renderHome();
+  await screen.findByRole("region", { name: "Documents récents" });
+  expect(regions()).toEqual(["Documents récents"]);
+  // Out of the layout mode, nothing to drag.
+  expect(screen.queryByRole("button", { name: /Déplacer le bloc/ })).toBeNull();
+});
+
+test("the layout mode moves a block from its menu, and « Terminé » leaves it", async () => {
+  await renderHome();
+  const edit = await screen.findByRole("button", { name: "Modifier l'accueil" });
+  fireEvent.click(edit);
+  const done = await screen.findByRole("button", { name: "Terminé" });
+  await waitFor(() => expect(document.activeElement).toBe(done));
+  // The blocks are shown, not used, while the layout changes.
+  expect(screen.getByRole("link", { name: "Médiathèque" }).closest("[inert]")).toBeTruthy();
+
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Gérer »" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sortir de la ligne" }));
+  await waitFor(() =>
+    expect(lines(savedLayouts.at(-1))).toEqual(["graph:9", "manage:3", "recent:9"]),
+  );
+
+  fireEvent.click(done);
+  expect(await screen.findByRole("button", { name: "Modifier l'accueil" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Disposition du bloc « Gérer »" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Médiathèque" }).closest("[inert]")).toBeNull();
+});
+
+test("the border of a block sets its width with the arrow keys", async () => {
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  const border = await screen.findByRole("separator", {
+    name: "Largeur du bloc « Documents récents »",
+  });
+  expect(border.getAttribute("aria-valuenow")).toBe("9");
+  expect(border.getAttribute("aria-valuemax")).toBe("12");
+  fireEvent.keyDown(border, { key: "ArrowLeft" });
+  fireEvent.keyDown(border, { key: "ArrowLeft" });
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("separator", { name: "Largeur du bloc « Documents récents »" })
+        .getAttribute("aria-valuetext"),
+    ).toBe("7 douzièmes de la ligne"),
+  );
+  await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:9 manage:3", "recent:7"]));
+  // Between two blocks, the border shares their width.
+  const graph = screen.getByRole("separator", { name: "Largeur du bloc « Aperçu du graphe »" });
+  fireEvent.keyDown(graph, { key: "Home" });
+  await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:3 manage:9", "recent:7"]));
+});
+
+test("a removed block comes back with « Annuler », and in a free place with « + »", async () => {
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  // Every block is on the Home: nothing to add.
+  expect(screen.getByRole("button", { name: "Ajouter un bloc" }).hasAttribute("disabled")).toBe(
+    true,
+  );
+  expect(screen.getByText("Place libre : glissez un bloc ici.")).toBeTruthy();
+
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Gérer »" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Retirer le bloc" }));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Gérer" })).toBeNull());
+  await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:9", "recent:9"]));
+  // The block is gone: the focus goes to « Ajouter un bloc ».
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ajouter un bloc" })),
+  );
+
+  fireEvent.click(await undoIn("Bloc « Gérer » retiré de l'accueil."));
+  expect(await screen.findByRole("region", { name: "Gérer" })).toBeTruthy();
+  await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:9 manage:3", "recent:9"]));
+
+  // Removed again, then added at the free place of the recent documents' line.
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Gérer »" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Retirer le bloc" }));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Gérer" })).toBeNull());
+  const here = screen.getAllByRole("button", { name: "Ajouter un bloc ici" });
+  await openMenu(here.at(-1) as HTMLElement);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Gérer" }));
+  // The new block takes the focus on its handle.
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Déplacer le bloc « Gérer » (Espace, puis flèches)",
+    ),
+  );
+  await waitFor(() => {
+    const [first, second] = lines(savedLayouts.at(-1)) ?? [];
+    expect(first).toBe("graph:9");
+    expect(second).toMatch(/^recent:9 [\w-]+:3$/);
+  });
+});
+
+test("« Rétablir la disposition » goes back to the default one, with « Annuler »", async () => {
+  homeLayout = { lines: [{ blocks: [{ id: "r", kind: "recent", span: 6 }] }] };
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rétablir la disposition" }));
+
+  expect(await screen.findByRole("region", { name: "Gérer" })).toBeTruthy();
+  await waitFor(() => expect(savedLayouts.at(-1)).toBeNull());
+  expect(
+    screen.getByRole("button", { name: "Rétablir la disposition" }).hasAttribute("disabled"),
+  ).toBe(true);
+
+  fireEvent.click(await undoIn("Disposition de l'accueil rétablie."));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Gérer" })).toBeNull());
+  await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["r:6"]));
 });

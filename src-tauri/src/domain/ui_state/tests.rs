@@ -67,3 +67,92 @@ async fn an_unreadable_or_partial_state_is_read_tolerantly() {
     assert_eq!(state.view.sort, SortBy::Name);
     assert!(state.expanded.is_empty());
 }
+
+fn block(id: &str, kind: HomeBlockKind, span: u8) -> HomeBlock {
+    HomeBlock {
+        id: id.into(),
+        kind,
+        span,
+    }
+}
+
+#[tokio::test]
+async fn a_new_world_has_no_home_layout_so_the_default_one() {
+    let (_dir, world) = world().await;
+    assert_eq!(home_layout(&world.pool).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn the_home_layout_is_saved_bounded_and_forgotten() {
+    let (_dir, world) = world().await;
+    let layout = HomeLayout {
+        lines: vec![
+            HomeLine {
+                blocks: vec![
+                    block("g", HomeBlockKind::Graph, 9),
+                    block("m", HomeBlockKind::Manage, 1),
+                ],
+            },
+            // Wider than the line: shared equally.
+            HomeLine {
+                blocks: vec![
+                    block("r", HomeBlockKind::Recent, 12),
+                    block("g", HomeBlockKind::Graph, 6),
+                    block("x", HomeBlockKind::Manage, 6),
+                ],
+            },
+            HomeLine { blocks: vec![] },
+        ],
+    };
+
+    let saved = set_home_layout(&world.pool, Some(layout)).await.unwrap();
+
+    let expected = HomeLayout {
+        lines: vec![
+            HomeLine {
+                blocks: vec![
+                    block("g", HomeBlockKind::Graph, 9),
+                    block("m", HomeBlockKind::Manage, HOME_MIN_SPAN),
+                ],
+            },
+            // The duplicate id is dropped, the empty line too.
+            HomeLine {
+                blocks: vec![
+                    block("r", HomeBlockKind::Recent, 6),
+                    block("x", HomeBlockKind::Manage, 6),
+                ],
+            },
+        ],
+    };
+    assert_eq!(saved, Some(expected.clone()));
+    assert_eq!(home_layout(&world.pool).await.unwrap(), Some(expected));
+
+    set_home_layout(&world.pool, None).await.unwrap();
+    assert_eq!(home_layout(&world.pool).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn an_unreadable_home_block_is_left_out_and_the_others_stay() {
+    let (_dir, world) = world().await;
+    queries::set(&world.pool, HOME_KEY, "not json")
+        .await
+        .unwrap();
+    assert_eq!(home_layout(&world.pool).await.unwrap(), None);
+
+    // A kind from a newer app, and an unknown field.
+    queries::set(
+        &world.pool,
+        HOME_KEY,
+        r#"{"lines":[{"blocks":[{"id":"f","kind":"future","span":6},{"id":"r","kind":"recent","span":6,"later":true}]}]}"#,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        home_layout(&world.pool).await.unwrap(),
+        Some(HomeLayout {
+            lines: vec![HomeLine {
+                blocks: vec![block("r", HomeBlockKind::Recent, 6)],
+            }],
+        })
+    );
+}

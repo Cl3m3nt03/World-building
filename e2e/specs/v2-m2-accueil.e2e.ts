@@ -25,6 +25,31 @@ describe("V2-M2: home and navigation", () => {
     await expect($("p*=Science-fiction")).toBeDisplayed();
   });
 
+  it("lays out its Home: a block taken out of its line, then the layout reset (#646)", async () => {
+    await $("button=Modifier l'accueil").click();
+    await $("button=Terminé").waitForDisplayed();
+    await $('[aria-label="Disposition du bloc « Gérer »"]').click();
+    await $('//*[@role="menuitem"][normalize-space()="Sortir de la ligne"]').click();
+    // « Gérer » now has a line of its own, between the graph and the recent documents.
+    const order = async () =>
+      browser.execute(() =>
+        Array.from(document.querySelectorAll("[data-home-line] h2")).map((h) => h.textContent),
+      );
+    await browser.waitUntil(
+      async () => (await order()).join("|") === "Aperçu du graphe|Gérer|Documents récents",
+      { timeoutMsg: "« Gérer » did not leave its line" },
+    );
+    await $("button=Rétablir la disposition").click();
+    await browser.waitUntil(
+      async () =>
+        (await order()).join("|") === "Aperçu du graphe|Gérer|Documents récents" &&
+        (await browser.execute(() => document.querySelectorAll("[data-home-line]").length)) === 2,
+      { timeoutMsg: "the layout was not reset" },
+    );
+    await $("button=Terminé").click();
+    await $("button=Modifier l'accueil").waitForDisplayed();
+  });
+
   it("asks for a name on the spot", async () => {
     await backToWorlds();
     await $("button=Créer un monde").click();

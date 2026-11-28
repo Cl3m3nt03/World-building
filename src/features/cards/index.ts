@@ -1,4 +1,4 @@
-export { normalize, rows } from "./blocks/layout";
+export { dropSide, normalize, rows } from "./blocks/layout";
 export { DEFAULT_PREFERENCES, MentionContext } from "./blocks/mentions/MentionContext";
 export { useWorldInText, WorldInTextOverlay } from "./blocks/mentions/useWorldInText";
 export type { Block } from "./blocks/model";

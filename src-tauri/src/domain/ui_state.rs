@@ -1,6 +1,6 @@
-//! Interface state of a world (ADR 0005), saved in `world.db`: for now, the
-//! sidebar's. Read tolerantly: a missing or unreadable state is the default
-//! one, never an error.
+//! Interface state of a world (ADR 0005), saved in `world.db`: the
+//! sidebar's and the layout of its Home (ADR 0023). Read tolerantly: a
+//! missing or unreadable state is the default one, never an error.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -78,4 +78,148 @@ pub async fn set_sidebar(pool: &SqlitePool, state: SidebarState) -> AppResult<Si
         .map_err(|error| crate::error::AppError::Internal(error.to_string()))?;
     queries::set(pool, SIDEBAR_KEY, &json).await?;
     Ok(state)
+}
+
+const HOME_KEY: &str = "home";
+/// A Home line is cut in twelfths; a block takes a quarter of it at least.
+pub const HOME_COLUMNS: u8 = 12;
+pub const HOME_MIN_SPAN: u8 = 3;
+/// Most blocks on one line, and most lines, of the Home.
+pub const HOME_LINE_BLOCKS: usize = 3;
+const HOME_MAX_LINES: usize = 40;
+/// Longest block id kept.
+const HOME_ID_MAX: usize = 64;
+
+/// What a block of the Home shows (docs/features/00-interface.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HomeBlockKind {
+    Graph,
+    Recent,
+    Manage,
+}
+
+/// A block of the Home, on its line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct HomeBlock {
+    pub id: String,
+    pub kind: HomeBlockKind,
+    /// Its width, in twelfths of the line.
+    pub span: u8,
+}
+
+/// A line of the Home: one to three blocks; what they leave is a free place.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct HomeLine {
+    pub blocks: Vec<HomeBlock>,
+}
+
+/// The blocks of the Home under its header, line by line (ADR 0023).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct HomeLayout {
+    pub lines: Vec<HomeLine>,
+}
+
+/// The Home as read, before each block is checked on its own.
+#[derive(Deserialize)]
+struct RawHomeLayout {
+    #[serde(default)]
+    lines: Vec<RawHomeLine>,
+}
+
+#[derive(Deserialize)]
+struct RawHomeLine {
+    #[serde(default)]
+    blocks: Vec<serde_json::Value>,
+}
+
+/// The layout within its bounds: ids short and unique, widths between a
+/// quarter and the whole line, three blocks a line at most, and a line
+/// wider than the whole shared equally. Empty lines are left out.
+fn bound_home(layout: HomeLayout) -> HomeLayout {
+    let mut seen = std::collections::HashSet::new();
+    let lines = layout
+        .lines
+        .into_iter()
+        .filter_map(|line| {
+            let mut blocks: Vec<HomeBlock> = line
+                .blocks
+                .into_iter()
+                .filter(|block| {
+                    !block.id.is_empty()
+                        && block.id.len() <= HOME_ID_MAX
+                        && seen.insert(block.id.clone())
+                })
+                .take(HOME_LINE_BLOCKS)
+                .map(|block| HomeBlock {
+                    span: block.span.clamp(HOME_MIN_SPAN, HOME_COLUMNS),
+                    ..block
+                })
+                .collect();
+            let used: u32 = blocks.iter().map(|block| u32::from(block.span)).sum();
+            if used > u32::from(HOME_COLUMNS) {
+                // At most three blocks: 12, 6 or 4 columns each.
+                let share = HOME_COLUMNS / blocks.len().max(1) as u8;
+                for block in &mut blocks {
+                    block.span = share;
+                }
+            }
+            (!blocks.is_empty()).then_some(HomeLine { blocks })
+        })
+        .take(HOME_MAX_LINES)
+        .collect();
+    HomeLayout { lines }
+}
+
+/// The Home's layout as saved, or `None` for the default one. A block that
+/// cannot be read (a kind from a newer app) is left out, the others stay.
+pub async fn home_layout(pool: &SqlitePool) -> AppResult<Option<HomeLayout>> {
+    let Some(json) = queries::get(pool, HOME_KEY).await? else {
+        return Ok(None);
+    };
+    let raw: RawHomeLayout = match serde_json::from_str(&json) {
+        Ok(raw) => raw,
+        Err(error) => {
+            tracing::warn!(%error, "unreadable Home layout, using the default one");
+            return Ok(None);
+        }
+    };
+    let lines = raw
+        .lines
+        .into_iter()
+        .map(|line| HomeLine {
+            blocks: line
+                .blocks
+                .into_iter()
+                .filter_map(|block| {
+                    serde_json::from_value(block)
+                        .inspect_err(
+                            |error| tracing::warn!(%error, "unreadable Home block, left out"),
+                        )
+                        .ok()
+                })
+                .collect(),
+        })
+        .collect();
+    Ok(Some(bound_home(HomeLayout { lines })))
+}
+
+/// Saves the Home's layout, bounded, and returns it as saved; `None` forgets
+/// it, and the Home goes back to its default layout.
+pub async fn set_home_layout(
+    pool: &SqlitePool,
+    layout: Option<HomeLayout>,
+) -> AppResult<Option<HomeLayout>> {
+    let Some(layout) = layout else {
+        queries::delete(pool, HOME_KEY).await?;
+        return Ok(None);
+    };
+    let layout = bound_home(layout);
+    let json = serde_json::to_string(&layout)
+        .map_err(|error| crate::error::AppError::Internal(error.to_string()))?;
+    queries::set(pool, HOME_KEY, &json).await?;
+    Ok(Some(layout))
 }

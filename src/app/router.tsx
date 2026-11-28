@@ -26,7 +26,7 @@ import {
 } from "@/features/cards";
 import { DesignSystemPage } from "@/features/design-system";
 import { GraphPage, graphDataQuery, graphQuery } from "@/features/graphs";
-import { HomeScreen } from "@/features/home";
+import { HomeScreen, homeLayoutQuery } from "@/features/home";
 import { MapPage, mapQuery } from "@/features/maps";
 import { MediaLibraryScreen } from "@/features/media";
 import { cardPropertiesQuery } from "@/features/properties";
@@ -189,6 +189,9 @@ const worldIndexRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => worldRoute,
   path: "home",
+  // Its blocks show in their place from the first frame.
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(homeLayoutQuery).catch(() => undefined),
   component: HomeScreen,
 });
 
