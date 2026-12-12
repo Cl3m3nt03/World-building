@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.9.0](https://github.com/Cl3m3nt03/World-building/compare/v1.8.1...v1.9.0) (2026-11-28)
+
+
+### Fonctionnalités
+
+* **cards:** card page width adjustable by dragging its sides ([#634](https://github.com/Cl3m3nt03/World-building/issues/634)) ([e6a4c67](https://github.com/Cl3m3nt03/World-building/commit/e6a4c67f3a93ad3bd0365c3318d2f0264a47b5cb))
+* **cards:** custom colour for card types, map pins and zones ([#629](https://github.com/Cl3m3nt03/World-building/issues/629)) ([d6fd0c5](https://github.com/Cl3m3nt03/World-building/commit/d6fd0c5b866ddb904d04f1c9345e538133c132f7)), closes [#627](https://github.com/Cl3m3nt03/World-building/issues/627)
+* **cards:** undo a trash from a notification, confirm a delete for good ([#607](https://github.com/Cl3m3nt03/World-building/issues/607)) ([4f5aa42](https://github.com/Cl3m3nt03/World-building/commit/4f5aa423231c8dcc58a39b247d282f4ee206e850))
+* **home:** add a « Derniers chapitres » block to the Home ([#651](https://github.com/Cl3m3nt03/World-building/issues/651)) ([3aaadac](https://github.com/Cl3m3nt03/World-building/commit/3aaadacffac0d4bc3fdffdcecb51bf641ea3efea))
+* **home:** add a « Fiches d'un type » block to the Home ([#652](https://github.com/Cl3m3nt03/World-building/issues/652)) ([bbd0ffc](https://github.com/Cl3m3nt03/World-building/commit/bbd0ffcceadc2216a25f9963c07ef7637e951fb3))
+* **home:** lay out the Home's blocks like the sections of a card ([#650](https://github.com/Cl3m3nt03/World-building/issues/650)) ([2165022](https://github.com/Cl3m3nt03/World-building/commit/21650221605235e14521d7c3df5a07a6cd235016))
+* **map:** adjustable scale of a zone's fill pattern ([#638](https://github.com/Cl3m3nt03/World-building/issues/638)) ([28ccc6f](https://github.com/Cl3m3nt03/World-building/commit/28ccc6f5eebc6796588551b2d7d61e691045517f))
+* **map:** pan with the right button, remove a vertex with Alt+click or Delete ([#636](https://github.com/Cl3m3nt03/World-building/issues/636)) ([0282816](https://github.com/Cl3m3nt03/World-building/commit/0282816a9e2f0253e02646a5156c88aef290b305))
+* **map:** smooth vertex drag, live zone redraw and insert on an edge ([#631](https://github.com/Cl3m3nt03/World-building/issues/631)) ([67a3b3f](https://github.com/Cl3m3nt03/World-building/commit/67a3b3f314762ef5e0ab112caa5fcd5b1de6ec29))
+* **map:** unfold a layer to list and select its elements ([#641](https://github.com/Cl3m3nt03/World-building/issues/641)) ([18ede91](https://github.com/Cl3m3nt03/World-building/commit/18ede9170414816afae669a81cf30212fb22316d))
+* **media:** choose the visible part of banners and card images ([#640](https://github.com/Cl3m3nt03/World-building/issues/640)) ([3d69c94](https://github.com/Cl3m3nt03/World-building/commit/3d69c94484b897bc064619580d15be2beaad0f86)), closes [#637](https://github.com/Cl3m3nt03/World-building/issues/637)
+* **quill:** align paragraphs and titles (left, center, right, justify) ([#606](https://github.com/Cl3m3nt03/World-building/issues/606)) ([7bab375](https://github.com/Cl3m3nt03/World-building/commit/7bab3754355c9af776a7d8f91e98b4aa7f8d13ab))
+* **timelines:** earliest and latest dates of a timeline ([#628](https://github.com/Cl3m3nt03/World-building/issues/628)) ([ab16037](https://github.com/Cl3m3nt03/World-building/commit/ab1603735c95177ce2b22a974881edaa2841e7ae))
+* **timelines:** place items precisely in the world calendar ([#635](https://github.com/Cl3m3nt03/World-building/issues/635)) ([693dfd5](https://github.com/Cl3m3nt03/World-building/commit/693dfd5f867d533f29cf18cb88429163905e90b6))
+* **timelines:** scroll above and below the tracks ([#639](https://github.com/Cl3m3nt03/World-building/issues/639)) ([d72aec4](https://github.com/Cl3m3nt03/World-building/commit/d72aec45079efab206c951dd6145d25b5e270847))
+* **ui:** adjustable corner radius for the whole interface ([#619](https://github.com/Cl3m3nt03/World-building/issues/619)) ([8edec1f](https://github.com/Cl3m3nt03/World-building/commit/8edec1f2ce417db34facbec4693ba0d7b4edd0df))
+
+
+### Corrections
+
+* keep typed text in fields that go away without a blur ([#614](https://github.com/Cl3m3nt03/World-building/issues/614)) ([#620](https://github.com/Cl3m3nt03/World-building/issues/620)) ([6f5859f](https://github.com/Cl3m3nt03/World-building/commit/6f5859f4fa275b147f392ee5bc164f618b312784))
+* **quill:** indent the first line of DOCX body paragraphs like the PDF ([#618](https://github.com/Cl3m3nt03/World-building/issues/618)) ([a785b94](https://github.com/Cl3m3nt03/World-building/commit/a785b94214e6ce1cd9a843c552b021e246adca0e)), closes [#610](https://github.com/Cl3m3nt03/World-building/issues/610)
+* **quill:** keep a note's text however its popover closes ([#609](https://github.com/Cl3m3nt03/World-building/issues/609)) ([#613](https://github.com/Cl3m3nt03/World-building/issues/613)) ([324a22d](https://github.com/Cl3m3nt03/World-building/commit/324a22d664c98adc3b1e903e9a52146589c858fe))
+* **settings:** keep the design system page to development builds ([#617](https://github.com/Cl3m3nt03/World-building/issues/617)) ([a4795c0](https://github.com/Cl3m3nt03/World-building/commit/a4795c007f308d07819366de99057ebc4bf9984c))
+
 ## [1.8.1](https://github.com/Cl3m3nt03/World-building/compare/v1.8.0...v1.8.1) (2026-11-18)
 
 
