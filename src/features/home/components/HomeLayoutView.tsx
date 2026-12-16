@@ -84,7 +84,7 @@ import {
   sortOf,
 } from "../layout/model";
 import { BLOCK_LOOKS, SORT_LABELS, useBlockTitle } from "./HomeBlocks";
-import { AddTypeCardsItem, TypeCardsOptions } from "./TypeMenus";
+import { AddTypeCardsItem, PropertiesDialog, TypeCardsOptions } from "./TypeMenus";
 
 /** While a block is dragged, the others stay in place: a line shows where it would land. */
 const stayInPlace: SortingStrategy = () => null;
@@ -357,6 +357,9 @@ function LayoutBlock({
   // After a move from the menu, the focus comes back to the block's menu.
   const moved = useRef(false);
   const removed = useRef(false);
+  // « Propriétés montrées… » opens its dialog once the menu is gone.
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const openingProperties = useRef(false);
   const act = (change: (layout: HomeLayout) => HomeLayout) => {
     moved.current = true;
     onChange(change);
@@ -427,6 +430,12 @@ function LayoutBlock({
                 <DropdownMenuContent
                   align="end"
                   onCloseAutoFocus={(event) => {
+                    if (openingProperties.current) {
+                      // The dialog takes the focus, not the menu's button.
+                      openingProperties.current = false;
+                      event.preventDefault();
+                      return;
+                    }
                     if (removed.current) {
                       // The block is gone: the focus goes to the layout bar.
                       removed.current = false;
@@ -496,7 +505,14 @@ function LayoutBlock({
                     <>
                       <DropdownMenuSeparator />
                       {block.kind === "typeCards" && (
-                        <TypeCardsOptions block={block} onChange={onChange} />
+                        <TypeCardsOptions
+                          block={block}
+                          onChange={onChange}
+                          onEditProperties={() => {
+                            openingProperties.current = true;
+                            setPropertiesOpen(true);
+                          }}
+                        />
                       )}
                       <DropdownMenuSub>
                         <DropdownMenuSubTrigger>
@@ -557,6 +573,17 @@ function LayoutBlock({
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              {block.kind === "typeCards" && (
+                <PropertiesDialog
+                  block={block}
+                  open={propertiesOpen}
+                  onOpenChange={setPropertiesOpen}
+                  onSave={(properties) =>
+                    onChange((layout) => setOptions(layout, block.id, { properties }))
+                  }
+                  onClosed={() => focusLater(`[data-home-menu="${block.id}"]`)}
+                />
+              )}
             </>
           )}
         </div>

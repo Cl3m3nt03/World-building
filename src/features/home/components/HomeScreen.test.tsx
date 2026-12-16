@@ -122,6 +122,8 @@ let documentSorts: string[];
 let cards: Card[];
 /** The property ids `card_property_values` was asked for. */
 let askedProperties: string[][];
+/** More properties on « Lieu » for a test. */
+let extraProperties: PropertyDefinition[];
 /** The orders the chapters were asked in. */
 let chapterSorts: string[];
 /** Every layout sent to `set_home_layout`. */
@@ -142,6 +144,7 @@ beforeEach(() => {
   documentSorts = [];
   cards = [];
   askedProperties = [];
+  extraProperties = [];
   mockIPC((command, payload) => {
     switch (command) {
       case "current_world":
@@ -176,7 +179,7 @@ beforeEach(() => {
         return cards;
       case "list_type_properties": {
         const { typeId } = payload as { typeId: string };
-        return typeId === "place" ? [CLIMATE, PEOPLE] : [];
+        return typeId === "place" ? [CLIMATE, PEOPLE, ...extraProperties] : [];
       }
       case "card_property_values": {
         const { cardIds, propertyIds } = payload as { cardIds: string[]; propertyIds: string[] };
@@ -654,7 +657,7 @@ test("a type's cards keep their image at its focal point, and say when the type 
   );
 });
 
-test("a « Fiches d'un type » block is added with its type, and its properties are ticked in its menu", async () => {
+test("a « Fiches d'un type » block is added with its type, and its properties are ticked in a dialog", async () => {
   cards = [card("ys", "Ys", "place", 3)];
   await renderHome();
   fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
@@ -676,27 +679,34 @@ test("a « Fiches d'un type » block is added with its type, and its properties 
   fireEvent.click(await screen.findByRole("menuitemradio", { name: "Lieu" }));
   expect(await screen.findByRole("region", { name: "Lieu" })).toBeTruthy();
 
+  // « Propriétés montrées… » opens a dialog: a checklist, focus on its first box.
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
-  await act(async () => {
-    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Propriétés montrées" }), {
-      key: "ArrowRight",
-    });
-  });
-  fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Habitants" }));
-  // One at a time: the menu closes, and opens again for the next one.
-  await waitFor(() => expect(screen.queryByRole("menuitemcheckbox")).toBeNull());
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(dialog).getByRole("checkbox", { name: "Climat" })),
+  );
+  expect(dialog.textContent).toContain("0 / 4 cochées");
+  // Ticked in this order, shown in this order.
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: "Habitants" }));
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: "Climat" }));
+  expect(dialog.textContent).toContain("2 / 4 cochées");
+  // « Annuler » keeps the block as it was.
+  fireEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(savedLayouts.at(-1)?.lines.at(-1)?.blocks[0]?.properties ?? []).toEqual([]);
+  // The focus is back on the block's menu.
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Disposition du bloc « Lieu »"),
+  );
+
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
-  await act(async () => {
-    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Propriétés montrées" }), {
-      key: "ArrowRight",
-    });
-  });
-  expect(
-    (await screen.findByRole("menuitemcheckbox", { name: "Habitants" })).getAttribute(
-      "aria-checked",
-    ),
-  ).toBe("true");
-  fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Climat" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  const again = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
+  fireEvent.click(within(again).getByRole("checkbox", { name: "Habitants" }));
+  fireEvent.click(within(again).getByRole("checkbox", { name: "Climat" }));
+  fireEvent.click(within(again).getByRole("button", { name: "Terminé" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() =>
     expect(savedLayouts.at(-1)?.lines.at(-1)?.blocks[0]).toMatchObject({
       kind: "typeCards",
@@ -751,4 +761,55 @@ test("the recent documents can be listed by change or creation, chosen from the 
   );
   // « Reprendre » is still the document opened last.
   expect(screen.getByRole("link", { name: "Reprendre Aria" })).toBeTruthy();
+});
+
+test("the properties dialog stops at four", async () => {
+  const many = ["a", "b", "c", "d", "e"].map((id) => property(id, `P${id}`, "text"));
+  extraProperties = many;
+  homeLayout = {
+    lines: [
+      { blocks: [{ id: "t", kind: "typeCards", span: 12, typeId: "place", properties: [] }] },
+    ],
+  };
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
+  for (const id of ["a", "b", "c", "d"])
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: `P${id}` }));
+  expect(dialog.textContent).toContain("4 / 4 cochées");
+  const fifth = within(dialog).getByRole("checkbox", { name: "Pe" }) as HTMLInputElement;
+  expect(fifth.disabled).toBe(true);
+  // Unticking one frees a place.
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: "Pb" }));
+  expect(fifth.disabled).toBe(false);
+});
+
+test("a property deleted since it was chosen is not counted in the properties dialog", async () => {
+  homeLayout = {
+    lines: [
+      {
+        blocks: [
+          {
+            id: "t",
+            kind: "typeCards",
+            span: 12,
+            typeId: "place",
+            properties: ["gone", "climate"],
+          },
+        ],
+      },
+    ],
+  };
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
+  await waitFor(() => expect(dialog.textContent).toContain("1 / 4 cochées"));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Terminé" }));
+  await waitFor(() =>
+    expect(savedLayouts.at(-1)?.lines[0]?.blocks[0]?.properties).toEqual(["climate"]),
+  );
 });

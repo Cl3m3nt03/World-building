@@ -1863,11 +1863,15 @@
   "home.typeCards.more_other": "{{shown}} cards of {{count}}",
   "home.typeCards.noTypes": "No card type",
   "home.typeCards.type": "Type",
-  "home.typeCards.properties": "Properties shown",
+  "home.typeCards.properties": "Properties shown…",
   "home.typeCards.noProperties": "This type has no property",
-  "home.typeCards.propertiesMax": "Four properties at most",
   "home.sort.name": "By name",
   "home.documentUpdated": "modified {{when}}",
   "home.documentCreated": "created {{when}}",
-  "home.documentsNone": "No document yet."
+  "home.documentsNone": "No document yet.",
+  "home.typeCards.propertiesTitle": "Properties shown: {{type}}",
+  "home.typeCards.propertiesHelp": "Tick the properties to show under each card's name, in the order they will appear.",
+  "home.typeCards.propertiesCount": "{{count}} / {{max}} ticked",
+  "home.typeCards.cancel": "Cancel",
+  "home.typeCards.done": "Done"
 }

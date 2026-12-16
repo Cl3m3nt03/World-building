@@ -1863,11 +1863,15 @@
   "home.typeCards.more_other": "{{shown}} fiches sur {{count}}",
   "home.typeCards.noTypes": "Aucun type de fiche",
   "home.typeCards.type": "Type",
-  "home.typeCards.properties": "Propriétés montrées",
+  "home.typeCards.properties": "Propriétés montrées…",
   "home.typeCards.noProperties": "Ce type n'a pas de propriété",
-  "home.typeCards.propertiesMax": "Quatre propriétés au plus",
   "home.sort.name": "Par nom",
   "home.documentUpdated": "modifié {{when}}",
   "home.documentCreated": "créé {{when}}",
-  "home.documentsNone": "Aucun document pour l'instant."
+  "home.documentsNone": "Aucun document pour l'instant.",
+  "home.typeCards.propertiesTitle": "Propriétés montrées : {{type}}",
+  "home.typeCards.propertiesHelp": "Cochez les propriétés à montrer sous le nom de chaque fiche, dans l'ordre où elles apparaîtront.",
+  "home.typeCards.propertiesCount": "{{count}} / {{max}} cochées",
+  "home.typeCards.cancel": "Annuler",
+  "home.typeCards.done": "Terminé"
 }
