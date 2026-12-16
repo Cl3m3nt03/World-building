@@ -3,7 +3,8 @@
 
 use epub_builder::{EpubBuilder, EpubContent, EpubVersion, ReferenceType, ZipLibrary};
 
-use super::{Align, Block, Book, Run};
+use super::{Align, Block, Book, Run, fonts};
+use crate::domain::fonts::{FontFace, FontStyle, FontUse, read_face};
 use crate::domain::quill::reader::{PageTheme, TextSize};
 use crate::error::{AppError, AppResult};
 
@@ -27,19 +28,134 @@ pub fn escape(text: &str) -> String {
     out
 }
 
-/// The CSS name of a reading font (the app's free fonts), with a fallback.
-pub fn font_family(key: &str) -> &'static str {
-    match key {
-        "inter" => "\"Inter\", sans-serif",
-        "cinzel" => "\"Cinzel\", serif",
-        "playfair" => "\"Playfair Display\", serif",
-        "lora" => "\"Lora\", serif",
-        "source-serif" => "\"Source Serif 4\", serif",
-        _ => "\"EB Garamond\", Georgia, serif",
+/// `text` as a CSS string (a family name comes from a font file).
+fn css_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// A font file of the ePub.
+struct EmbeddedFile<'a> {
+    path: String,
+    bytes: &'a [u8],
+    mime: &'static str,
+    family: &'a str,
+    face: FontFace,
+}
+
+/// The fonts of the book: what `font-family` says, the files that go with it
+/// and the notices their licences ask to keep.
+struct BookFont<'a> {
+    stack: String,
+    files: Vec<EmbeddedFile<'a>>,
+    notices: Vec<String>,
+}
+
+fn book_font(book: &Book) -> BookFont<'_> {
+    let mut stack = Vec::new();
+    let mut files = Vec::new();
+    let mut notices = Vec::new();
+    let mut embedded = false;
+    if let Some(font) = &book.font {
+        match font.epub {
+            FontUse::Embedded => {
+                for (index, file) in font.files.iter().enumerate() {
+                    files.push(EmbeddedFile {
+                        path: format!("fonts/world-{}.{}", index + 1, file.extension),
+                        bytes: &file.bytes,
+                        mime: if file.extension == "otf" {
+                            "font/otf"
+                        } else {
+                            "font/ttf"
+                        },
+                        family: &font.family,
+                        face: file.face.clone(),
+                    });
+                    let notice = [
+                        Some(&font.family),
+                        file.face.copyright.as_ref(),
+                        file.face.licence.as_ref(),
+                        file.face.licence_url.as_ref(),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                    if !notices.contains(&notice) {
+                        notices.push(notice);
+                    }
+                }
+                embedded = !files.is_empty();
+                stack.push(css_string(&font.family));
+            }
+            FontUse::Named => stack.push(css_string(&font.family)),
+            FontUse::Replaced => {}
+        }
+    }
+    let shipped = fonts::shipped(&book.settings.font);
+    stack.push(css_string(shipped.family));
+    stack.push(shipped.generic.to_owned());
+    // Not behind an embedded font: the book always has that one.
+    if !embedded {
+        for file in shipped.files {
+            match read_face(file.bytes) {
+                Ok(face) => files.push(EmbeddedFile {
+                    path: format!("fonts/{}", file.name),
+                    bytes: file.bytes,
+                    mime: "font/ttf",
+                    family: shipped.family,
+                    face,
+                }),
+                Err(error) => tracing::warn!(%error, file.name, "shipped font left out"),
+            }
+        }
+        notices.push(format!("{}\n{}", shipped.family, shipped.licence));
+    }
+    BookFont {
+        stack: stack.join(", "),
+        files,
+        notices,
     }
 }
 
-fn stylesheet(book: &Book) -> String {
+/// The start of the style sheet: the notices of the fonts, then their faces.
+fn font_faces(font: &BookFont) -> String {
+    let mut out = String::new();
+    for notice in &font.notices {
+        // A notice cannot close the comment it is in.
+        out.push_str(&format!("/*\n{}\n*/\n", notice.replace("*/", "* /")));
+    }
+    for file in &font.files {
+        let style = match file.face.style {
+            FontStyle::Normal => "normal",
+            FontStyle::Italic => "italic",
+            FontStyle::Oblique => "oblique",
+        };
+        let (min, max) = (file.face.weight_min, file.face.weight_max);
+        let weight = if min == max {
+            min.to_string()
+        } else {
+            format!("{min} {max}")
+        };
+        out.push_str(&format!(
+            "@font-face {{ font-family: {family}; font-style: {style}; font-weight: {weight}; src: url({path}); }}\n",
+            family = css_string(file.family),
+            path = file.path,
+        ));
+    }
+    out
+}
+
+fn stylesheet(book: &Book, fonts: &BookFont) -> String {
     let (page, text) = match book.settings.theme {
         PageTheme::Light => ("#fbf8f1", "#221d17"),
         PageTheme::Sepia => ("#f2e7d0", "#3a2d1f"),
@@ -51,7 +167,8 @@ fn stylesheet(book: &Book) -> String {
         TextSize::Medium => "1em",
         TextSize::Large => "1.15em",
     };
-    format!(
+    let mut out = font_faces(fonts);
+    out.push_str(&format!(
         "body {{ font-family: {font}; font-size: {size}; line-height: 1.6; background: {page}; color: {text}; }}\n\
          h1 {{ text-align: center; font-size: 1.8em; margin: 1em 0; }}\n\
          h2 {{ font-size: 1.4em; }} h3 {{ font-size: 1.2em; }} h4 {{ font-size: 1.05em; }}\n\
@@ -63,8 +180,9 @@ fn stylesheet(book: &Book) -> String {
          .align-right {{ text-align: right; }} .align-justify {{ text-align: justify; }}\n\
          img {{ max-width: 100%; }}\n\
          .opening img {{ width: 100%; }}\n",
-        font = font_family(&book.settings.font),
-    )
+        font = fonts.stack,
+    ));
+    out
 }
 
 fn runs(runs: &[Run]) -> String {
@@ -190,9 +308,15 @@ pub fn write(book: &Book) -> AppResult<Vec<u8>> {
     builder.set_title(book.title.clone());
     builder.set_languages(vec![book.language.clone()]);
     builder.set_generator("Atlasaga");
+    let fonts = book_font(book);
     builder
-        .stylesheet(stylesheet(book).as_bytes())
+        .stylesheet(stylesheet(book, &fonts).as_bytes())
         .map_err(failed)?;
+    for file in &fonts.files {
+        builder
+            .add_resource(&file.path, file.bytes, file.mime)
+            .map_err(failed)?;
+    }
     if let Some(cover) = &book.cover {
         builder
             .add_cover_image("cover.png", cover.as_slice(), "image/png")

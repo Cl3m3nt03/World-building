@@ -11,6 +11,7 @@ use specta::Type;
 use sqlx::SqlitePool;
 
 use crate::db::quill as queries;
+use crate::domain::fonts::FontCache;
 use crate::domain::quill::reader::ChapterLayout;
 use crate::domain::quill::{ReaderSettings, reader_settings};
 use crate::error::{AppError, AppResult};
@@ -18,6 +19,7 @@ use crate::world::assets;
 
 pub mod docx;
 pub mod epub;
+pub mod fonts;
 pub mod pdf;
 
 /// The formats a story is exported to.
@@ -131,6 +133,9 @@ pub struct Book {
     /// The language of the text (the app's), as a BCP 47 tag.
     pub language: String,
     pub settings: ReaderSettings,
+    /// The reading font when it is one of the world's (ADR 0020); else it is
+    /// the shipped font of the settings.
+    pub font: Option<fonts::WorldBookFont>,
     /// The cover, drawn by the front (PNG).
     pub cover: Option<Vec<u8>>,
     pub chapters: Vec<BookChapter>,
@@ -311,6 +316,7 @@ fn image_mime(asset_id: &str) -> Option<&'static str> {
 pub async fn load(
     pool: &SqlitePool,
     assets_dir: &Path,
+    cache: &FontCache,
     story_id: &str,
     chosen: &[ExportChapter],
     language: &str,
@@ -323,6 +329,7 @@ pub async fn load(
         return Err(invalid("an export holds at least one chapter"));
     }
     let settings = reader_settings(pool, story_id).await?;
+    let font = fonts::of_world(pool, assets_dir, cache, &settings.font).await?;
     let with_image = settings.chapter_layout != ChapterLayout::NoImage;
     let mut chapters = Vec::with_capacity(chosen.len());
     for item in chosen {
@@ -370,6 +377,7 @@ pub async fn load(
         title: story.title,
         language: language.to_owned(),
         settings,
+        font,
         cover,
         chapters,
         images,
