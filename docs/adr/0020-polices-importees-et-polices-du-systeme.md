@@ -1,6 +1,6 @@
 # ADR 0020 — Polices importées et polices du système
 
-- **Statut** : proposé (2026-11-28)
+- **Statut** : accepté (2026-12-16)
 - **Contexte** : #591, retour de test (« pouvoir ajouter ses polices, ou utiliser toutes les polices installées sur le PC »), ADR 0003, 0004, 0006, 0008, 0010, 0012, 0015
 
 ## Contexte
@@ -78,7 +78,7 @@ Une police est soit **livrée par Atlasaga**, soit **du monde** (option A), soit
 | Migration de la base | non | non | non |
 | Répond au retour de test | à moitié (« ajouter ») | à moitié (« installées ») | ✅ |
 
-## Recommandation : C, en deux temps
+## Décision : C, en deux temps
 
 D'abord **A** (polices du monde), qui répond au critère d'acceptation de #591 (« suit le monde sur un autre PC »). Ensuite **B** (polices de ce PC), avec « Ajouter au monde ». Les deux temps partagent le format ci-dessous.
 
@@ -103,7 +103,7 @@ Partout où une clé de police est enregistrée aujourd'hui, on garde **le même
 - Une police de ce PC est utilisée par son nom (`font-family`), sans fichier.
 - **Repli** : chaque endroit garde sa police par défaut derrière la police choisie (`"<famille>", <police par défaut de l'endroit>, <générique>`) : Alegreya pour les titres du monde, la police du thème fourni pour le wiki, EB Garamond pour Quill, la famille générique pour la map. Une police absente (fichier supprimé, autre PC) n'empêche jamais d'afficher.
 - Une police choisie mais absente est **signalée** là où on la choisit (« Absente de ce PC », « Retirée du monde »), jamais par une erreur ailleurs.
-- **Accessibilité** : le texte courant de l'interface reste en Alegreya Sans (ADR 0012). Une police libre ne s'applique qu'aux **titres** du thème du monde, comme aujourd'hui, et aux contenus (wiki, lecture de Quill, textes de map), où l'auteur assume son choix. Le contraste ne dépend pas de la police : les deux modes restent couverts par les tokens.
+- **Accessibilité** : le texte courant de l'interface, **texte des fiches compris**, reste en Alegreya Sans (ADR 0012). Une police libre ne s'applique qu'aux **titres** du thème du monde, comme aujourd'hui, et aux contenus (wiki, lecture de Quill, textes de map), où l'auteur assume son choix. Le contraste ne dépend pas de la police : les deux modes restent couverts par les tokens.
 
 ### Où l'on choisit
 
@@ -130,7 +130,7 @@ Une section **Polices** des réglages du monde liste les polices du monde (famil
 | Restreinte (2) | ✅ | ❌, repli et avertissement | ❌, repli et avertissement |
 | « Pas de sous-ensemble » (0x100) | ✅ | intégrée entière | intégrée entière |
 
-- **Site du wiki** : une police du monde intégrable rejoint `fonts.css` en `data:`, **réduite aux caractères du site** (`subsetter`, côté Rust, puisqu'il faut lire le fichier), avec son copyright et sa licence dans l'en-tête, comme les polices livrées (condition 2 de l'OFL). Une police de ce PC n'est jamais intégrée au site : le site la nomme, puis se rabat sur la police par défaut du thème. La boîte d'export liste les polices intégrées et celles qui ne le sont pas, avant d'exporter.
+- **Site du wiki** : une police du monde intégrable rejoint `fonts.css` en `data:`, **réduite aux caractères du site** (`subsetter`, côté Rust, puisqu'il faut lire le fichier), avec son copyright et sa licence dans l'en-tête, comme les polices livrées (condition 2 de l'OFL). Une police de ce PC n'est **jamais** intégrée au site, même si son fichier se dit installable : le site la nomme, puis se rabat sur la police par défaut du thème. Pour l'intégrer, il faut d'abord la copier dans le monde (« Ajouter au monde »). La boîte d'export liste les polices intégrées et celles qui ne le sont pas, avant d'exporter.
 - **PDF** : le `FontStore` d'un export reçoit, en plus des polices livrées, les polices du monde citées par les réglages de lecture. Typst intègre un sous-ensemble. Les polices de ce PC y sont déjà.
 - **ePub** : une police du monde intégrable devient une ressource du livre (`@font-face` dans la feuille de style). L'occasion d'intégrer aussi les polices livrées, ce que l'ePub ne fait pas aujourd'hui.
 - **DOCX** : inchangé, le nom de la police. Intégrer une police dans un DOCX demande un format obfusqué que `docx-rs` ne produit pas : hors de cet ADR.
@@ -138,24 +138,27 @@ Une section **Polices** des réglages du monde liste les polices du monde (famil
 
 ### Formats de fichier
 
-TTF et OTF (et les collections TTC) : ce sont les formats que Typst, `fontdb` et `ttf-parser` lisent. WOFF et WOFF2 sont refusés à l'import avec un message : ce sont des formats compressés pour le web, qu'il faudrait décompresser (une dépendance de plus, Brotli) pour le PDF.
+**TTF et OTF seulement** : ce sont les formats que Typst, `fontdb` et `ttf-parser` lisent sans rien de plus. WOFF et WOFF2 sont refusés à l'import avec un message : ce sont des formats compressés pour le web, qu'il faudrait décompresser (une dépendance de plus, Brotli) pour le PDF. Les collections `.ttc` sont refusées aussi dans un premier temps (un fichier, plusieurs familles : le modèle « un fichier, une famille » reste simple) ; elles pourront s'ajouter sans changer le format.
 
-## Questions pour Clément
+## Décisions de Clément
 
-1. **Ordre** : d'abord les polices importées dans le monde, puis les polices du PC ? *Par défaut : oui, dans cet ordre.*
-2. **WOFF2** : faut-il l'accepter dès le départ (une dépendance de décompression en plus), ou seulement TTF et OTF ? *Par défaut : TTF et OTF seulement.*
-3. **Bibliothèque partagée** (ADR 0006) : une police importée peut-elle aussi aller dans la bibliothèque Atlasaga, pour la retrouver dans tous les mondes (copiée dans le monde quand on la choisit) ? *Par défaut : oui, dans un second temps.*
-4. **Texte des fiches** : une police libre doit-elle aussi pouvoir s'appliquer au texte courant des fiches dans l'app, ou rester limitée aux titres du monde, au wiki, à Quill et aux maps ? *Par défaut : limitée (le texte de l'interface reste Alegreya Sans).*
-5. **Polices de ce PC dans le site du wiki** : jamais intégrées (le site les nomme et se rabat), même si leur fichier se dit installable ? *Par défaut : jamais, sauf à les copier d'abord dans le monde.*
+Réglages par défaut acceptés le 2026-12-16 :
+
+1. **Ordre** : d'abord les polices importées dans le monde (option A), ensuite les polices de ce PC (option B, avec « Ajouter au monde »).
+2. **Formats** : TTF et OTF seulement ; WOFF, WOFF2 et TTC refusés avec un message.
+3. **Bibliothèque partagée** (ADR 0006) : plus tard, hors des étapes ci-dessous.
+4. **Texte des fiches** : une police libre ne s'y applique pas ; le texte courant de l'app reste en Alegreya Sans. Les polices libres servent aux titres du monde, au wiki, à Quill et aux maps.
+5. **Polices de ce PC et site du wiki** : jamais intégrées au site ; les copier d'abord dans le monde pour qu'elles le soient.
 
 ## Plan de réalisation
 
 Chaque étape est une PR, avec la spec (`docs/features/00-interface.md`, `07-wiki.md`, `08-quill.md`, `03-map.md`) à jour.
 
-1. **Rust : polices du monde.** Type MIME des polices, lecture des métadonnées à l'import (`ttf-parser` en dépendance directe, même version), refus des fichiers illisibles et des WOFF, commande `list_world_fonts`, type « référence de police » (lecture tolérante, écriture stricte) à la place de `HeadingFont` et de `check_key`. Tests sur des fichiers OFL de `licenses/fonts/`.
+1. **Rust : polices du monde.** Type MIME des polices, lecture des métadonnées à l'import (`ttf-parser` en dépendance directe, même version), refus des fichiers illisibles, des WOFF, WOFF2 et TTC, commande `list_world_fonts`, type « référence de police » (lecture tolérante, écriture stricte) à la place de `HeadingFont` et de `check_key`. Tests sur des fichiers OFL de `licenses/fonts/`.
 2. **Front : chargement et sélecteur.** Chargement `FontFace` des polices du monde citées, repli, composant « sélecteur de police » (sans les polices du PC), section « Polices » des réglages du monde avec « Utilisé par ». Les deux modes, clavier, lecteur d'écran.
 3. **Brancher les quatre endroits** : thème du monde, wiki, Quill, map. Une PR par module si le diff est gros.
 4. **Exports** : site du wiki (sous-ensemble par `subsetter`, en-tête de licence), PDF (`FontStore` par export), ePub (polices intégrées, livrées comprises). Liste des polices intégrées ou non dans les boîtes d'export.
 5. **Polices de ce PC** : commande `list_system_fonts` (`fontdb` en dépendance directe, liste partagée avec Typst, lue une fois par session), groupe « Ce PC » du sélecteur, pastilles et replis, avertissements d'export.
-6. **« Ajouter au monde »** pour une police de ce PC installable ou modifiable, et (selon la question 3) la bibliothèque partagée.
-7. **Recette** : un monde avec une police importée, ouvert depuis un autre dossier `BUILDERZ_HOME` (un « autre PC »), puis exporté en site, PDF et ePub ; un monde avec une police de ce PC absente ailleurs.
+6. **« Ajouter au monde »** pour une police de ce PC installable ou modifiable.
+7. **Plus tard (hors de cet ADR)** : les polices dans la bibliothèque partagée (ADR 0006), copiées dans le monde quand on les choisit ; les collections TTC si le besoin vient.
+8. **Recette** : un monde avec une police importée, ouvert depuis un autre dossier `BUILDERZ_HOME` (un « autre PC »), puis exporté en site, PDF et ePub ; un monde avec une police de ce PC absente ailleurs.
