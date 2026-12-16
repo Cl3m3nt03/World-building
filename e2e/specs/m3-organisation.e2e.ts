@@ -156,9 +156,17 @@ describe("M3: organisation of the sidebar", () => {
   });
 
   it("keeps three pins in the order chosen", async () => {
-    for (const title of ["Sam", "Aragorn", "Royaume"]) await menu(title, "Épingler");
-    await browser.waitUntil(async () => (await pins()).length === 3);
-    expect(await pins()).toEqual(["Sam", "Aragorn", "Royaume"]);
+    // Each pin shown before the next right click: the first one brings the
+    // pinned section, which moves the rows down a few ms after the menu closes.
+    // A click aimed before that landed on Royaume instead of Aragorn (#692).
+    const pinned: string[] = [];
+    for (const title of ["Sam", "Aragorn", "Royaume"]) {
+      await menu(title, "Épingler");
+      pinned.push(title);
+      await browser.waitUntil(async () => JSON.stringify(await pins()) === JSON.stringify(pinned), {
+        timeoutMsg: `the pins are not ${pinned.join(", ")}`,
+      });
+    }
     // Royaume first, with the keyboard: Space, arrows, Space.
     await browser.execute(() =>
       document.querySelectorAll<HTMLElement>('[aria-labelledby="pinned-title"] a')[2]?.focus(),
