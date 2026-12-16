@@ -1,9 +1,11 @@
+import { cn } from "cn";
 import { LayoutGrid, Palette, Settings2 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiStore } from "@/app/stores/ui";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AssetImage } from "@/features/media";
 import { useSettings } from "@/features/settings";
 import {
@@ -25,9 +27,11 @@ const ENTRY =
 /**
  * Left island of the top bar: the open world. It opens a card of the world
  * (its cover or atlas, name, genre, description), the way to its settings
- * and theme, and a quick switch to the other recent worlds.
+ * and theme, and a quick switch to the other recent worlds. `compact`: only
+ * its image, its name in a tooltip and its label, when the document tabs
+ * need the room (ADR 0021).
  */
-export function WorldIsland() {
+export function WorldIsland({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { data: world } = useCurrentWorld();
   const settings = useSettings();
@@ -47,25 +51,35 @@ export function WorldIsland() {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          aria-label={t("shell.world.label", { name: world?.name ?? "" })}
-          disabled={!world}
-          className="glass-veil h-10 max-w-64 rounded-lg px-2.5 font-heading text-sm"
-        >
-          {world?.mainImage ? (
-            <AssetImage
-              assetId={world.mainImage}
-              alt=""
-              className="size-5 shrink-0 rounded-sm object-cover"
-            />
-          ) : (
-            <span aria-hidden className="size-5 shrink-0 rounded-sm bg-primary/80" />
-          )}
-          <span className="truncate">{world?.name}</span>
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              data-world-island
+              data-compact={compact}
+              aria-label={t("shell.world.label", { name: world?.name ?? "" })}
+              disabled={!world}
+              className={cn(
+                "glass-veil h-10 shrink-0 rounded-lg font-heading text-sm",
+                compact ? "w-10 px-0" : "max-w-64 px-2.5",
+              )}
+            >
+              {world?.mainImage ? (
+                <AssetImage
+                  assetId={world.mainImage}
+                  alt=""
+                  className="size-5 shrink-0 rounded-sm object-cover"
+                />
+              ) : (
+                <span aria-hidden className="size-5 shrink-0 rounded-sm bg-primary/80" />
+              )}
+              {!compact && <span className="truncate">{world?.name}</span>}
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        {compact && world && !open && <TooltipContent>{world.name}</TooltipContent>}
+      </Tooltip>
       {world && (
         <PopoverContent
           align="start"
