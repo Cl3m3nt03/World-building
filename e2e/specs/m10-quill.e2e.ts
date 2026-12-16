@@ -174,6 +174,42 @@ describe("M10: Quill, advanced", () => {
     expect(page).toBe("rgb(242, 231, 208)");
   });
 
+  it("reads the story in a font of the world (ADR 0020)", async () => {
+    await invoke("import_world_font", {
+      path: path.resolve(
+        import.meta.dirname,
+        "..",
+        "..",
+        "src-tauri",
+        "fonts",
+        "SpaceMono-Regular.ttf",
+      ),
+    });
+    const font = () => $('//button[starts-with(normalize-space(), "EB Garamond")]');
+    await font().waitForDisplayed();
+    await font().click();
+    await $('//*[@role="option"][contains(., "Space Mono")]').click();
+    await $("aria/Rechercher une police").waitForExist({ reverse: true });
+    const id = await storyId();
+    await browser.waitUntil(
+      async () =>
+        (await invoke<{ font: string }>("reader_settings", { storyId: id })).font ===
+        "world:Space Mono",
+      { timeoutMsg: "the reading font was not kept" },
+    );
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() => {
+          const preview = document.querySelector('[aria-label^="Aperçu de lecture"]') as Element;
+          return (
+            getComputedStyle(preview).fontFamily.startsWith('"world:Space Mono"') &&
+            document.fonts.check('16px "world:Space Mono"')
+          );
+        }),
+      { timeoutMsg: "the preview was not in the world's font" },
+    );
+  });
+
   it("exports the story as ePub, PDF and Word in the files chosen", async function () {
     // Three exports, the PDF's first one slow on the CI runner.
     this.timeout(300_000);

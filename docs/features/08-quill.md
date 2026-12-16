@@ -123,9 +123,11 @@ La couverture est présentée en **vue 3D** d'un livre, qu'on peut faire tourner
 - Le mode est dans l'adresse (`?mode=publish`), et un autre chapitre s'ouvre dans le même mode.
 - Publier montre le livre comme un lecteur : la couverture, puis chaque chapitre (son brouillon courant) avec son ouverture (image au-dessus du titre, titre sur l'image, ou sans image) et son texte. On y voit les titres, citations, listes, séparateurs et images ; les mentions sont écrites, les notes ne se voient pas.
 - La barre propose trois gabarits : **Navigateur**, **Mobile** (texte aligné à gauche) et **Liseuse**.
-- Le panneau de droite devient **Style** : thème de page (clair, sépia, sombre), mode de lecture (défilement, ou pages tournées avec les boutons ou les flèches, « Page 2 sur 3 »), fond de page (celui du thème ou neuf autres, le texte restant lisible), police (les six polices libres de l'app), taille du texte et mise en page des chapitres.
+- Le panneau de droite devient **Style** : thème de page (clair, sépia, sombre), mode de lecture (défilement, ou pages tournées avec les boutons ou les flèches, « Page 2 sur 3 »), fond de page (celui du thème ou neuf autres, le texte restant lisible), police (les six polices libres de l'app ou, depuis #682, une police du monde), taille du texte et mise en page des chapitres.
 - Chaque réglage se voit aussitôt et reste avec l'histoire.
 - En défilement, le chapitre ouvert vient à l'écran.
+
+**Polices du monde (#682, ADR 0020)** : la police de lecture se choisit dans le sélecteur commun (`00-interface.md`, « Polices du monde »), parmi les six polices de l'app et celles du monde. L'aperçu de « Publier » et la lecture de « Lecture » la montrent aussitôt, avec EB Garamond derrière elle ; une police supprimée du monde est signalée sous le choix, et l'histoire la garde en réglage. En pages tournées, le nombre de pages suit le texte : il est recompté quand la police est chargée, ou quand la taille change.
 
 **Réalisé en M10 (10.4)** : le mode **Audio** de la barre.
 - Sur un passage sélectionné, le menu propose « Effet sonore » ou « Ambiance » (plus de carte ni de note dans ce mode).

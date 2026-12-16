@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useFont } from "@/features/fonts";
 import { AssetImage, objectPosition } from "@/features/media";
 import type { Chapter, ReaderSettings, StoryOutline } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
@@ -124,6 +125,7 @@ function Paged({ children, label }: { children: ReactNode; label: string }) {
   const [page, setPage] = useState(0);
   const [count, setCount] = useState(1);
   const [width, setWidth] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the sections observed come with the children
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
@@ -137,9 +139,11 @@ function Paged({ children, label }: { children: ReactNode; label: string }) {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    if (flow.current) observer.observe(flow.current);
+    // The text itself: longer or shorter, in another size or once its font is
+    // loaded, it changes the number of pages while the frame stays the same.
+    for (const section of flow.current?.children ?? []) observer.observe(section);
     return () => observer.disconnect();
-  }, []);
+  }, [children]);
   const go = (next: number) => setPage(Math.min(Math.max(next, 0), count - 1));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "ArrowRight" || event.key === "PageDown") go(page + 1);
@@ -225,6 +229,7 @@ export function ReaderView({ outline, settings, template, chapterId }: Props) {
   const { t, i18n } = useTranslation();
   const texts = useChapterTexts(outline.chapters);
   const scroller = useRef<HTMLDivElement>(null);
+  useFont(settings.font);
   const colors = pageColors(settings);
   const style = {
     "--reader-page": colors.page,

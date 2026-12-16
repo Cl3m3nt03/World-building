@@ -76,7 +76,13 @@ export function FontPicker({
           </span>
           <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-84 p-0" aria-label={label}>
+        <PopoverContent
+          align="start"
+          collisionPadding={8}
+          // The list gives way when neither side has room for all of it.
+          className="flex max-h-(--radix-popover-content-available-height) w-84 flex-col p-0"
+          aria-label={label}
+        >
           <FontList
             label={label}
             value={value}
@@ -188,7 +194,7 @@ function FontList({
     const titleId = `${listId}-${name}`;
     return (
       // biome-ignore lint/a11y/useSemanticElements: a group of options of a listbox, not of fields
-      <div role="group" aria-labelledby={titleId} className="flex flex-col pb-1">
+      <div role="group" aria-labelledby={titleId} className="flex shrink-0 flex-col pb-1">
         <p id={titleId} className="rubric px-2 pt-1.5 pb-1">
           {title}
         </p>
@@ -226,8 +232,8 @@ function FontList({
   };
 
   return (
-    <div className="flex flex-col">
-      <div className="relative p-2 pb-1">
+    <div className="flex min-h-0 flex-col">
+      <div className="relative shrink-0 p-2 pb-1">
         <Search
           aria-hidden
           className="pointer-events-none absolute top-1/2 left-4.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -255,7 +261,7 @@ function FontList({
         id={listId}
         role="listbox"
         aria-label={label}
-        className="flex max-h-64 flex-col overflow-y-auto px-1.5"
+        className="flex max-h-64 min-h-20 flex-col overflow-y-auto px-1.5"
       >
         {group("shipped", t("fonts.group.shipped"))}
         {group(
@@ -270,7 +276,7 @@ function FontList({
         </p>
       )}
       {current && (
-        <div className="flex flex-col gap-1 border-t border-border px-3 py-2.5">
+        <div className="flex shrink-0 flex-col gap-1 border-t border-border px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-xs text-muted-foreground">
               {t("fonts.previewOf", { name: current.name })}
@@ -288,7 +294,7 @@ function FontList({
           )}
         </div>
       )}
-      <div className="flex flex-col gap-1.5 border-t border-border p-1.5">
+      <div className="flex shrink-0 flex-col gap-1.5 border-t border-border p-1.5">
         <button
           type="button"
           onClick={() => void addFont()}
