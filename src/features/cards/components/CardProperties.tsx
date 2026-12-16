@@ -1,6 +1,6 @@
 import { Link as RouterLink } from "@tanstack/react-router";
 import { Plus, Settings2, X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,11 @@ function fromText(kind: CardProperty["definition"]["kind"], text: string): Prope
   return { kind: "text", value: text };
 }
 
+/** Whether `text` is typed in a number field and is not a number. */
+function isInvalid(kind: CardProperty["definition"]["kind"], text: string): boolean {
+  return kind === "number" && text.trim() !== "" && fromText(kind, text) === null;
+}
+
 /** Cards a link value points to. */
 function linkedIds(value: PropertyValue | null): string[] {
   if (value?.kind === "card") return [value.value];
@@ -79,42 +84,75 @@ function LinkedCard({
 
 type FieldProps = { cardId: string; property: CardProperty; inputId: string };
 
+/**
+ * A text or number value, saved shortly after the last keystroke, on blur,
+ * and when the field goes away without a blur (the card left, #614).
+ *
+ * The saved value is shown only when nothing typed could be lost by it: not
+ * between the first keystroke and the blur (a number keeps what was typed,
+ * "1,5", until then), nor while a typed value waits or is on its way (#621).
+ * A field that is only focused still follows a change made elsewhere.
+ */
 function TextValue({ cardId, property, inputId }: FieldProps) {
   const { t } = useTranslation();
   const setValue = useSetPropertyValue(cardId);
+  const { definition } = property;
   const saved = toText(property.value);
   const [text, setText] = useState(saved);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const { definition } = property;
-  const invalid =
-    definition.kind === "number" && text.trim() !== "" && fromText("number", text) === null;
+  const invalid = isInvalid(definition.kind, text);
 
-  // The value sent last, until the saved one changes: a blur, then the card
-  // left, send it once.
-  const sent = useRef<string | null>(null);
-  useEffect(() => {
-    sent.current = null;
-    setText(saved);
-  }, [saved]);
+  /** The last value known to be saved. */
+  const known = useRef(saved);
+  /** Typed and not sent yet (`null`: nothing). */
+  const typed = useRef<string | null>(null);
+  /** The value sent last, until its save returns. */
+  const sending = useRef<{ text: string; done: Promise<unknown> } | null>(null);
+  /** From the first keystroke to the blur. */
+  const editing = useRef(false);
 
-  // Returns the save, awaited before the world or the window closes. Also
-  // sent when the field goes away without a blur (the card left, #614).
-  const save = (value: string) => {
-    clearTimeout(timer.current);
-    if (value === (sent.current ?? saved)) return undefined;
-    if (definition.kind === "number" && value.trim() !== "" && fromText("number", value) === null) {
-      return undefined;
+  const showSaved = useCallback(() => {
+    if (!editing.current && typed.current === null && sending.current === null) {
+      setText(known.current);
     }
-    sent.current = value;
-    // A failure is shown under the field (`setValue.error`); the value is
-    // sent again with the next change or on the way out.
-    return setValue
-      .mutateAsync({ propertyId: definition.id, value: fromText(definition.kind, value) })
-      .catch(() => {
-        if (sent.current === value) sent.current = null;
-      });
+  }, []);
+  useEffect(() => {
+    known.current = saved;
+    showSaved();
+  }, [saved, showSaved]);
+
+  // Returns the save in progress, awaited before the world or the window
+  // closes. An unreadable number is not sent: it stays in the field.
+  const save = () => {
+    clearTimeout(timer.current);
+    const value = typed.current;
+    if (value === null || isInvalid(definition.kind, value)) return sending.current?.done;
+    typed.current = null;
+    const next = fromText(definition.kind, value);
+    const nextText = toText(next);
+    if (nextText === (sending.current?.text ?? known.current)) return sending.current?.done;
+    const done = setValue.mutateAsync({ propertyId: definition.id, value: next }).then(
+      () => {
+        known.current = nextText;
+        if (sending.current !== current) return;
+        sending.current = null;
+        showSaved();
+      },
+      () => {
+        // Shown under the field (`setValue.error`); the value is sent again
+        // with the next change or on the way out.
+        if (sending.current !== current) return;
+        sending.current = null;
+        typed.current ??= value;
+      },
+    );
+    const current = { text: nextText, done };
+    sending.current = current;
+    return done;
   };
-  useSaveOnLeave(() => save(text));
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useSaveOnLeave(save);
 
   return (
     <div className="flex flex-col gap-1">
@@ -129,10 +167,16 @@ function TextValue({ cardId, property, inputId }: FieldProps) {
         onChange={(event) => {
           const value = event.target.value;
           setText(value);
+          editing.current = true;
+          typed.current = value;
           clearTimeout(timer.current);
-          timer.current = setTimeout(() => save(value), SAVE_DELAY_MS);
+          timer.current = setTimeout(() => void saveRef.current(), SAVE_DELAY_MS);
         }}
-        onBlur={() => void save(text)}
+        onBlur={() => {
+          editing.current = false;
+          void save();
+          showSaved();
+        }}
       />
       {invalid && <p className="text-xs text-destructive">{t("properties.notANumber")}</p>}
       {setValue.isError && <AppErrorMessage error={setValue.error} />}

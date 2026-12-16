@@ -5,6 +5,7 @@ import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CardType, TemplateSection } from "@/lib/bindings";
+import { useSaveOnLeave } from "@/lib/pendingSaves";
 import { useUpdateCardType } from "../hooks/useCardTypes";
 
 /** Delay before an edited template is saved. */
@@ -20,6 +21,7 @@ export function TemplateEditor({ type, parent }: { type: CardType; parent: CardT
   const [sections, setSections] = useState<TemplateSection[]>(type.guidedTemplate);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pending = useRef<TemplateSection[] | null>(null);
+  const saving = useRef<Promise<unknown> | undefined>(undefined);
   // A section just added takes the focus, to be titled at once.
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const focusRef = useRef<HTMLInputElement>(null);
@@ -29,19 +31,24 @@ export function TemplateEditor({ type, parent }: { type: CardType; parent: CardT
     setFocusIndex(null);
   }, [focusIndex]);
 
+  // Returns the save in progress, awaited before the world or the window
+  // closes. Also saved when another type is selected or the screen closes.
   const flush = () => {
     clearTimeout(timer.current);
     if (pending.current) {
       // Sections without a title are not kept.
       const kept = pending.current.filter((section) => section.title.trim() !== "");
-      update.mutate({ id: type.id, patch: { guidedTemplate: kept } });
+      // A failure is shown under the sections (`update.error`).
+      saving.current = update
+        .mutateAsync({ id: type.id, patch: { guidedTemplate: kept } })
+        .catch(() => {});
       pending.current = null;
     }
+    return saving.current;
   };
   const flushRef = useRef(flush);
   flushRef.current = flush;
-  // Saved when another type is selected or the screen closes.
-  useEffect(() => () => flushRef.current(), []);
+  useSaveOnLeave(flush);
 
   const change = (next: TemplateSection[], immediately = false) => {
     setSections(next);

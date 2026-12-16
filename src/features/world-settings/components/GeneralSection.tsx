@@ -1,5 +1,5 @@
 import { FolderOpen, ImagePlus, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { MiddleTruncate } from "@/components/MiddleTruncate";
@@ -22,6 +22,7 @@ import {
   useUpdateWorld,
 } from "@/features/world";
 import type { WorldInfo, WorldPatch } from "@/lib/bindings";
+import { useSaveOnLeave } from "@/lib/pendingSaves";
 
 /** Delay before a typed change is saved. */
 const SAVE_DELAY_MS = 500;
@@ -40,29 +41,32 @@ export function GeneralSection({ world }: { world: WorldInfo }) {
   const [description, setDescription] = useState(world.description);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pending = useRef<WorldPatch>({});
+  const saving = useRef<Promise<unknown> | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const nameId = useId();
   const genreId = useId();
   const descriptionId = useId();
   const nameEmpty = name.trim() === "";
 
+  // Returns the save in progress, awaited before the world or the window
+  // closes. Also saved when the section is left or the screen closes.
   const flush = () => {
     clearTimeout(timer.current);
     const patch = pending.current;
     pending.current = {};
-    if (Object.keys(patch).length > 0) update.mutate(patch);
+    if (Object.keys(patch).length > 0) {
+      // A failure is shown at the bottom of the section (`update.error`).
+      saving.current = update.mutateAsync(patch).catch(() => {});
+    }
+    return saving.current;
   };
+  useSaveOnLeave(flush);
 
   const schedule = (patch: WorldPatch) => {
     pending.current = { ...pending.current, ...patch };
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_DELAY_MS);
   };
-
-  // Pending changes are saved when the section is left or the screen closes.
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  useEffect(() => () => flushRef.current(), []);
 
   const changeName = (value: string) => {
     setName(value);
