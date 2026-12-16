@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
   BookOpen,
+  CalendarDays,
   CalendarSearch,
   CircleHelp,
   Diamond,
@@ -38,12 +39,14 @@ import { useSetWikiVisible, useWikiPages } from "@/features/wiki/hooks/useWiki";
 import type { Card, DatePrecision, Timeline, TimelineItem, WorldCalendar } from "@/lib/bindings";
 import { documentRoute, wikiTimelineRoute } from "@/lib/documentRoute";
 import { livesAt } from "../ages";
-import { formatDate } from "../calendar";
+import { formatDate, weekday, weekLength } from "../calendar";
+import { type CalendarScale, openingDay, type TimelineSearch } from "../calendarGrid";
 import { shiftDay, snapDay } from "../edit";
 import { useTimelineEditor } from "../hooks/useTimelineEditor";
 import { useRenameTimeline, useTimeline } from "../hooks/useTimelines";
 import { useCalendar, useCalendarWords } from "../useCalendar";
 import { AddCardsDialog } from "./AddCardsDialog";
+import { CalendarView } from "./CalendarView";
 import { DateField, type DateValue } from "./DateField";
 import { ItemEditor } from "./ItemEditor";
 import { Minimap, type Shown } from "./Minimap";
@@ -102,6 +105,43 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
   const [tracksOpen, setTracksOpen] = useState(false);
   const [addingCards, setAddingCards] = useState<{ trackId: string; date: DateValue } | null>(null);
   const selected = timeline.items.find((item) => item.id === selectedId) ?? null;
+
+  // Frise or Calendrier (ADR 0022): the address keeps the view, the scale
+  // and the day, so the calendar reopens where it was.
+  const search = useSearch({ from: "/world/$worldId/world/timeline/$timelineId" });
+  const display = search.view === "calendar" ? "calendar" : "timeline";
+  const scale: CalendarScale = search.scale ?? "month";
+  const [openDay] = useState(() =>
+    openingDay(timeline.items, selected, timeline.bounds.from?.days ?? null),
+  );
+  const at = search.at ?? openDay;
+  const setSearch = (patch: { [K in keyof TimelineSearch]?: TimelineSearch[K] | undefined }) =>
+    void navigate({
+      from: "/world/$worldId/world/timeline/$timelineId",
+      search: (previous) => {
+        // A key set to `undefined` leaves the address.
+        const next: Record<string, unknown> = { ...previous };
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === undefined) delete next[key];
+          else next[key] = value;
+        }
+        return next as TimelineSearch;
+      },
+      replace: true,
+    });
+  // Back from the calendar, the timeline opens centred on its day.
+  const [backAt, setBackAt] = useState<number | null>(null);
+  const showDisplay = (next: "timeline" | "calendar") => {
+    if (next === display) return;
+    if (next === "calendar") {
+      const center = view.current?.center();
+      setSearch({ view: "calendar", at: center === undefined ? at : Math.round(center) });
+    } else {
+      setBackAt(at);
+      // « Cité dans » asked for a card's item: the day of the calendar wins now.
+      setSearch({ view: undefined, card: undefined });
+    }
+  };
 
   // Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for the timeline; fields keep their own.
   const history = useRef(editor);
@@ -279,59 +319,106 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
               </Link>
             </Button>
           )}
-          <GoToDate calendar={calendar} view={view} />
+          <ToggleGroup
+            type="single"
+            value={display}
+            onValueChange={(next) => {
+              if (next === "timeline" || next === "calendar") showDisplay(next);
+            }}
+            aria-label={t("timelines.display.label")}
+            className="rounded-full border border-border p-0.5"
+          >
+            <ToggleGroupItem value="timeline" className="rounded-full px-3">
+              <GitCommitHorizontal />
+              {t("timelines.display.timeline")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="calendar" className="rounded-full px-3">
+              <CalendarDays />
+              {t("timelines.display.calendar")}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <GoToDate
+            calendar={calendar}
+            view={view}
+            calendarAt={display === "calendar" ? at : null}
+            onCalendarGo={(day) => setSearch({ at: day })}
+          />
         </div>
       </header>
       {editor.error ? <AppErrorMessage error={editor.error} /> : null}
       <div className="relative flex min-h-0 flex-1">
-        <TimelineView
-          ref={view}
-          timeline={timeline}
-          calendar={calendar}
-          cardsById={cardsById}
-          label={t("timelines.viewLabel", { name: timeline.title })}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onChange={(item) => void editor.apply({ kind: "save", item })}
-          onCreate={(trackId, day, precision) => create(trackId, day, precision, "event")}
-          onDelete={remove}
-          onOpen={(item) => {
-            if (item.cardId) void navigate(documentRoute(worldId, "card", item.cardId));
-          }}
-          focusId={revealId ?? focusId}
-          mode={mode}
-          dimmedIds={dimmedIds}
-          onSelectedSide={setItemSide}
-          onShownChange={setShown}
-          onCardDrop={(cardId, day, precision, trackId, itemId) => {
-            // Dropped on an item: the item now stands for the card.
-            const target = itemId ? timeline.items.find((each) => each.id === itemId) : undefined;
-            if (target) {
-              void editor.apply({ kind: "save", item: { ...target, cardId } });
-              setSelectedId(target.id);
-              return;
-            }
-            // Without a track under it (axis view): the selected item's, or the first.
-            const track =
-              timeline.tracks.find((each) => each.id === trackId) ??
-              timeline.tracks.find((each) => each.id === selected?.trackId) ??
-              timeline.tracks[0];
-            if (!track) return;
-            const item = {
-              id: crypto.randomUUID(),
-              trackId: track.id,
-              cardId,
-              title: "",
-              color: track.color,
-              description: "",
-              start: day,
-              end: null,
-              precision,
-            };
-            void editor.apply({ kind: "save", item });
-            setSelectedId(item.id);
-          }}
-        />
+        {display === "calendar" ? (
+          <CalendarView
+            timeline={timeline}
+            calendar={calendar}
+            cardsById={cardsById}
+            scale={scale}
+            at={at}
+            onAtChange={(day) => setSearch({ at: day })}
+            onScaleChange={(next) => setSearch({ scale: next })}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              setSelectedId(id);
+              // The item's card floats on the side away from its weekday.
+              const item = timeline.items.find((each) => each.id === id);
+              if (item) {
+                const column = weekday(calendar, item.start);
+                setItemSide(column < weekLength(calendar) / 2 ? "left" : "right");
+              }
+            }}
+            dimmedIds={dimmedIds}
+          />
+        ) : (
+          <TimelineView
+            ref={view}
+            timeline={timeline}
+            calendar={calendar}
+            cardsById={cardsById}
+            label={t("timelines.viewLabel", { name: timeline.title })}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onChange={(item) => void editor.apply({ kind: "save", item })}
+            onCreate={(trackId, day, precision) => create(trackId, day, precision, "event")}
+            onDelete={remove}
+            onOpen={(item) => {
+              if (item.cardId) void navigate(documentRoute(worldId, "card", item.cardId));
+            }}
+            focusId={revealId ?? focusId}
+            mode={mode}
+            dimmedIds={dimmedIds}
+            onSelectedSide={setItemSide}
+            onShownChange={setShown}
+            onCardDrop={(cardId, day, precision, trackId, itemId) => {
+              // Dropped on an item: the item now stands for the card.
+              const target = itemId ? timeline.items.find((each) => each.id === itemId) : undefined;
+              if (target) {
+                void editor.apply({ kind: "save", item: { ...target, cardId } });
+                setSelectedId(target.id);
+                return;
+              }
+              // Without a track under it (axis view): the selected item's, or the first.
+              const track =
+                timeline.tracks.find((each) => each.id === trackId) ??
+                timeline.tracks.find((each) => each.id === selected?.trackId) ??
+                timeline.tracks[0];
+              if (!track) return;
+              const item = {
+                id: crypto.randomUUID(),
+                trackId: track.id,
+                cardId,
+                title: "",
+                color: track.color,
+                description: "",
+                start: day,
+                end: null,
+                precision,
+              };
+              void editor.apply({ kind: "save", item });
+              setSelectedId(item.id);
+            }}
+            openAt={backAt}
+          />
+        )}
 
         {selected ? (
           <ItemEditor
@@ -345,6 +432,7 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
             onDelete={remove}
             onClose={() => setSelectedId(null)}
             side={itemSide === "right" ? "left" : "right"}
+            low={display === "calendar"}
             lives={livesAt(calendar, timeline.items, selected.start, selected.id).map((life) => {
               const lived = life.item.cardId ? cardsById.get(life.item.cardId) : undefined;
               return {
@@ -367,7 +455,7 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
         ) : null}
 
         {/* The whole timeline, above the tools. */}
-        {shown ? (
+        {shown && display === "timeline" ? (
           <div className="absolute right-16 bottom-16 left-14 z-20">
             <Minimap
               timeline={timeline}
@@ -392,47 +480,51 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
             aria-label={t("timelines.toolbar")}
             className="glass-float float-in absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full p-1 shadow-lg"
           >
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" className="rounded-full">
-                  <Plus />
-                  {t("timelines.add")}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start">
-                <DropdownMenuItem onSelect={() => createHere("event")}>
-                  <Diamond />
-                  {t("timelines.addEvent")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => createHere("period")}>
-                  <RectangleHorizontal />
-                  {t("timelines.addPeriod")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={addCards}>
-                  <IdCard />
-                  {t("timelines.addCards.open")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {display === "timeline" ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" className="rounded-full">
+                    <Plus />
+                    {t("timelines.add")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="start">
+                  <DropdownMenuItem onSelect={() => createHere("event")}>
+                    <Diamond />
+                    {t("timelines.addEvent")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => createHere("period")}>
+                    <RectangleHorizontal />
+                    {t("timelines.addPeriod")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={addCards}>
+                    <IdCard />
+                    {t("timelines.addCards.open")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
             <TagFilter all={allTags} chosen={tags} onChange={setTags} />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="rounded-full"
-              aria-label={t("timelines.story.start")}
-              title={t("timelines.story.start")}
-              disabled={told.length === 0}
-              onClick={() =>
-                tell(
-                  Math.max(
-                    0,
-                    told.findIndex((item) => item.id === selectedId),
-                  ),
-                )
-              }
-            >
-              <Play />
-            </Button>
+            {display === "timeline" ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-full"
+                aria-label={t("timelines.story.start")}
+                title={t("timelines.story.start")}
+                disabled={told.length === 0}
+                onClick={() =>
+                  tell(
+                    Math.max(
+                      0,
+                      told.findIndex((item) => item.id === selectedId),
+                    ),
+                  )
+                }
+              >
+                <Play />
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="icon-sm"
@@ -466,66 +558,72 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
             >
               <Redo2 />
             </Button>
-            <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
-            <ToggleGroup
-              type="single"
-              value={mode}
-              onValueChange={(next) => {
-                if (next === "axis" || next === "tracks") setMode(next);
-              }}
-              aria-label={t("timelines.mode.label")}
-              className="gap-0.5"
-            >
-              <ToggleGroupItem
-                value="axis"
-                aria-label={t("timelines.mode.axis")}
-                title={t("timelines.mode.axis")}
-                className="rounded-full"
-              >
-                <GitCommitHorizontal />
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="tracks"
-                aria-label={t("timelines.mode.tracks")}
-                title={t("timelines.mode.tracks")}
-                className="rounded-full"
-              >
-                <Rows3 />
-              </ToggleGroupItem>
-            </ToggleGroup>
+            {display === "timeline" ? (
+              <>
+                <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
+                <ToggleGroup
+                  type="single"
+                  value={mode}
+                  onValueChange={(next) => {
+                    if (next === "axis" || next === "tracks") setMode(next);
+                  }}
+                  aria-label={t("timelines.mode.label")}
+                  className="gap-0.5"
+                >
+                  <ToggleGroupItem
+                    value="axis"
+                    aria-label={t("timelines.mode.axis")}
+                    title={t("timelines.mode.axis")}
+                    className="rounded-full"
+                  >
+                    <GitCommitHorizontal />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="tracks"
+                    aria-label={t("timelines.mode.tracks")}
+                    title={t("timelines.mode.tracks")}
+                    className="rounded-full"
+                  >
+                    <Rows3 />
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </>
+            ) : null}
           </div>
         )}
 
         {/* Zoom, at the bottom right. */}
-        <div className="glass-float absolute right-3 bottom-3 z-20 flex flex-col gap-0.5 rounded-xl p-1 shadow-lg">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("timelines.zoomIn")}
-            title={t("timelines.zoomIn")}
-            onClick={() => view.current?.zoom(ZOOM_STEP)}
-          >
-            <ZoomIn />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("timelines.zoomOut")}
-            title={t("timelines.zoomOut")}
-            onClick={() => view.current?.zoom(1 / ZOOM_STEP)}
-          >
-            <ZoomOut />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("timelines.fitAll")}
-            title={t("timelines.fitAll")}
-            onClick={() => view.current?.fitAll()}
-          >
-            <Maximize />
-          </Button>
-        </div>
+        {display === "timeline" ? (
+          <div className="glass-float absolute right-3 bottom-3 z-20 flex flex-col gap-0.5 rounded-xl p-1 shadow-lg">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("timelines.zoomIn")}
+              title={t("timelines.zoomIn")}
+              onClick={() => view.current?.zoom(ZOOM_STEP)}
+            >
+              <ZoomIn />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("timelines.zoomOut")}
+              title={t("timelines.zoomOut")}
+              onClick={() => view.current?.zoom(1 / ZOOM_STEP)}
+            >
+              <ZoomOut />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("timelines.fitAll")}
+              title={t("timelines.fitAll")}
+              onClick={() => view.current?.fitAll()}
+            >
+              <Maximize />
+            </Button>
+          </div>
+        ) : null}
 
         <Popover>
           <PopoverTrigger asChild>
@@ -540,7 +638,7 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
             </Button>
           </PopoverTrigger>
           <PopoverContent side="top" align="start" className="w-80 text-sm">
-            {t("timelines.navigationHint")}
+            {t(display === "calendar" ? "timelines.calendar.hint" : "timelines.navigationHint")}
           </PopoverContent>
         </Popover>
       </div>
@@ -658,9 +756,14 @@ function TagFilter({
 function GoToDate({
   calendar,
   view,
+  calendarAt,
+  onCalendarGo,
 }: {
   calendar: WorldCalendar;
   view: React.RefObject<TimelineViewHandle | null>;
+  /** In the calendar: its day (the timeline's centre otherwise). */
+  calendarAt: number | null;
+  onCalendarGo: (day: number) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -670,7 +773,10 @@ function GoToDate({
       open={open}
       onOpenChange={(next) => {
         // Opens on the year in the middle of the view.
-        if (next) setDate({ days: Math.round(view.current?.center() ?? 0), precision: "year" });
+        if (next) {
+          const day = calendarAt ?? Math.round(view.current?.center() ?? 0);
+          setDate({ days: day, precision: "year" });
+        }
         setOpen(next);
       }}
     >
@@ -685,7 +791,8 @@ function GoToDate({
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            view.current?.goTo(date.days, date.precision);
+            if (calendarAt !== null) onCalendarGo(date.days);
+            else view.current?.goTo(date.days, date.precision);
             setOpen(false);
           }}
         >
