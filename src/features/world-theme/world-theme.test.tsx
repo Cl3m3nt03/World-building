@@ -288,6 +288,25 @@ test("the edit tab makes the world's own theme from the current accent", async (
   expect(within(dialog).getByText("Ce monde utilise son propre thème.")).toBeTruthy();
 });
 
+test("the edit tab changes the title font, and keeps the rest of an ambiance", async () => {
+  world = { ...WORLD, theme: { kind: "preset", id: "grimoire" } };
+  const dialog = await renderThemeSection();
+  fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Modifier" }));
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Police des titres Cinzel" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Oxanium" }));
+  await waitFor(() =>
+    expect(saved.at(-1)).toMatchObject({
+      kind: "custom",
+      material: "parchment",
+      ornament: "rules",
+      headingFont: "oxanium",
+    }),
+  );
+  expect(
+    await within(dialog).findByRole("button", { name: "Police des titres Oxanium" }),
+  ).toBeTruthy();
+});
+
 test("the edit tab keeps both accents of an ambiance and its mode", async () => {
   world = { ...WORLD, theme: { kind: "preset", id: "crypt" } };
   const dialog = await renderThemeSection();

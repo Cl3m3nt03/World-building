@@ -1,4 +1,10 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 import { mediaKeys } from "@/features/media/hooks/keys";
 import { useCurrentWorld } from "@/features/world";
@@ -32,6 +38,15 @@ export function useWorldFontFaces(): void {
   }, [fonts]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the world changes
   useEffect(() => () => keepWorldFonts([]), [worldId]);
+}
+
+/** Loads the world's font `value` refers to, if any; the world list is asked for once. */
+export async function loadFontOf(queryClient: QueryClient, value: string): Promise<void> {
+  const font = parseFont(value);
+  if (font.origin !== "world") return;
+  const fonts = await queryClient.ensureQueryData(worldFontsQuery);
+  const found = fonts.find((each) => each.family === font.family);
+  if (found) await loadWorldFont(found);
 }
 
 /** What prevents a chosen font from showing; `null`: nothing. */

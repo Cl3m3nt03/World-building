@@ -10,6 +10,10 @@ export function FontBadge({ children }: { children: ReactNode }) {
   );
 }
 
+/** Whether an export cannot take the font with it. */
+export const isLimited = (embedding: FontEmbedding) =>
+  embedding === "restricted" || embedding === "previewAndPrint";
+
 /** Says when the exports cannot embed the font, or the PDF only. Nothing otherwise. */
 export function RightsBadge({ embedding }: { embedding: FontEmbedding }) {
   const { t } = useTranslation();

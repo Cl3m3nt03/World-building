@@ -1,3 +1,4 @@
+import { customFontStack } from "@/features/fonts/fontRef";
 import type { WorldTheme } from "@/lib/bindings";
 import { findPreset } from "./presets";
 
@@ -41,6 +42,23 @@ export function themeHeadingFont(theme: WorldTheme): ShippedHeadingFont {
   return isHeadingFont(theme.headingFont) ? theme.headingFont : "alegreya";
 }
 
+/** Behind a font of the world or of this PC: Alegreya, as in src/styles/fonts.css. */
+export const HEADING_FALLBACK = '"Alegreya Variable", "Alegreya", ui-serif, Georgia, serif';
+
+/**
+ * The heading font of `theme` as saved (ADR 0020): a shipped font's key, or
+ * a font of the world or of this PC.
+ */
+export function themeHeadingRef(theme: WorldTheme): string {
+  const saved = theme.kind === "custom" ? theme.headingFont : undefined;
+  return saved && customFontStack(saved, HEADING_FALLBACK) !== null
+    ? saved
+    : themeHeadingFont(theme);
+}
+
+/** The CSS `font-family` of a heading font that is not shipped with the app. */
+export const customHeadingStack = (ref: string) => customFontStack(ref, HEADING_FALLBACK);
+
 /** The CSS font shorthand that makes the browser load `font`'s Latin faces. */
 export function fontQuery(font: ShippedHeadingFont): string {
   return `700 1em "${HEADING_FONTS[font]}"`;
@@ -63,14 +81,26 @@ const LOAD_TIMEOUT_MS = 300;
 /**
  * Resolves once `font` is loaded (at once if it is, or Alegreya), and after
  * LOAD_TIMEOUT_MS at most: the world's route waits on it, so that its first
- * frame is already in its font. Never rejects.
+ * frame is already in its font. Never rejects. `loadCustom` loads a font that
+ * is not shipped with the app (ADR 0020).
  */
-export async function loadHeadingFont(font: ShippedHeadingFont): Promise<void> {
+export async function loadHeadingFont(
+  font: string,
+  loadCustom?: (ref: string) => Promise<unknown>,
+): Promise<void> {
   const fonts = typeof document === "undefined" ? undefined : document.fonts;
-  if (font === "alegreya" || !fonts || fonts.check(fontQuery(font))) return;
+  if (font === "alegreya" || !fonts) return;
+  let loading: Promise<unknown>;
+  if (isHeadingFont(font)) {
+    if (fonts.check(fontQuery(font))) return;
+    loading = fonts.load(fontQuery(font));
+  } else {
+    if (!loadCustom) return;
+    loading = loadCustom(font);
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    fonts.load(fontQuery(font)).catch(() => undefined),
+    loading.catch(() => undefined),
     new Promise((resolve) => {
       timer = setTimeout(resolve, LOAD_TIMEOUT_MS);
     }),

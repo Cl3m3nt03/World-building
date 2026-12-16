@@ -1,5 +1,6 @@
 /**
- * The world's own fonts (ADR 0020): imported, loaded, deleted.
+ * The world's own fonts (ADR 0020): imported, loaded, chosen for the titles
+ * and kept when the world is reopened, then deleted.
  */
 
 import path from "node:path";
@@ -60,6 +61,37 @@ describe("ADR 0020: the fonts of a world", () => {
     );
   });
 
+  it("uses it for the world's titles, kept after reopening the world", async () => {
+    await $('//*[@role="dialog"]//*[@role="tab"][normalize-space()="Thème"]').click();
+    await $('//*[@role="dialog"]//*[@role="tab"][normalize-space()="Modifier"]').click();
+    await $("aria/Police des titres Alegreya").click();
+    await $('//*[@role="option"][contains(., "Space Mono")]').click();
+    await $("aria/Police des titres Space Mono").waitForDisplayed();
+    await browser.keys("Escape");
+    await $('[role="dialog"]').waitForExist({ reverse: true });
+
+    await $("button=Mondes").click();
+    await $("h1=Mondes").waitForDisplayed();
+    // The world's font leaves with it.
+    await browser.waitUntil(async () => (await loadedFonts()).length === 0, {
+      timeoutMsg: "the font stayed after leaving the world",
+    });
+    await $(`aria/Ouvrir ${WORLD}`).click();
+    await browser.waitUntil(
+      async () =>
+        (await loadedFonts()).join() === "world:Space Mono loaded" &&
+        (await browser.execute(() => {
+          const title = document.querySelector("main h1");
+          return (
+            title !== null && getComputedStyle(title).fontFamily.startsWith('"world:Space Mono"')
+          );
+        })),
+      { timeoutMsg: "the world's titles were not in its font after reopening" },
+    );
+    await openFonts();
+    await $(`p*=police des titres du monde « ${WORLD} »`).waitForDisplayed();
+  });
+
   it("refuses a file that is not a font", async () => {
     await answerDialog([path.resolve(import.meta.dirname, "..", "..", "package.json")]);
     await $('//*[@role="dialog"]//button[normalize-space()="Importer"]').click();
@@ -73,11 +105,15 @@ describe("ADR 0020: the fonts of a world", () => {
     await $("aria/Supprimer la police Space Mono").click();
     const confirm = await $('//*[@role="dialog"][.//h2[contains(., "Supprimer « Space Mono »")]]');
     await confirm.waitForDisplayed();
-    await confirm.$("button=Supprimer").click();
+    // Used by the titles: said first.
+    await confirm.$("button=Supprimer quand même").click();
     await $("p=« Space Mono » a été supprimée du monde.").waitForDisplayed();
     await browser.waitUntil(async () => (await loadedFonts()).length === 0, {
       timeoutMsg: "the deleted font stayed in the document",
     });
+    // Nothing is rewritten: the theme says what is missing.
+    await $('//*[@role="dialog"]//*[@role="tab"][normalize-space()="Thème"]').click();
+    await $("p*=« Space Mono » n'est plus dans ce monde").waitForDisplayed();
     await browser.keys("Escape");
     await $('[role="dialog"]').waitForExist({ reverse: true });
   });

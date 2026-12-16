@@ -225,7 +225,7 @@ test("lists the fonts by origin, each in its own font, and marks the one in use"
   expect(within(list).getByRole("option", { selected: true }).textContent).toBe("Cinzel");
   expect(activeName(search)).toBe("Cinzel");
   const plume = within(list).getByRole("option", { name: /Plume/ });
-  expect(plume.textContent).toContain("Non intégrable aux exports");
+  expect(plume.textContent).toContain("Dans l'app seulement");
   expect(within(plume).getByText("Plume").style.fontFamily).toBe('"world:Plume", serif');
   await waitFor(() => expect(faces.size).toBe(3));
 });
@@ -249,6 +249,23 @@ test("is used with the keyboard alone", async () => {
   expect(onChange).toHaveBeenCalledExactlyOnceWith("world:Plume");
   await screen.findByRole("button", { name: /Police des titres Plume/ });
   expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+test("closes without a fault where scrollIntoView answers a promise (WebView2)", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as never;
+  try {
+    const onChange = vi.fn();
+    show(<Picker start="alegreya" onChange={onChange} />);
+    const search = await openPicker(/Alegreya/);
+    fireEvent.keyDown(search, { key: "End" });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("world:Runes du Nord");
+    expect(await screen.findByRole("button", { name: /Police des titres Runes/ })).toBeTruthy();
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  }
 });
 
 test("says when nothing matches, and Enter then does nothing", async () => {
@@ -299,7 +316,7 @@ test("shows each font with its styles, its rights, its licence and its uses", as
       .map((item) => item.textContent),
   ).toEqual(["Regular · 400", "Bold · 700", "Regular · 400Remplacé"]);
   expect(within(list).getByText("Regular · 300 à 900")).toBeTruthy();
-  expect(within(list).getByText(/ne permet pas de joindre la police aux exports/)).toBeTruthy();
+  expect(within(list).getByText(/Dans vos exports .* une autre police la remplacera/)).toBeTruthy();
   // The same notice in three files is shown once.
   expect(within(list).getAllByText("SIL Open Font License")).toHaveLength(2);
   await waitFor(() =>

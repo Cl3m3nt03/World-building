@@ -10,7 +10,7 @@ import { loadWorldFont } from "../fontFaces";
 import { customFontStack, parseFont, worldFontRef } from "../fontRef";
 import { useFont, useImportFonts, useWorldFonts } from "../hooks/useWorldFonts";
 import { pickFontFiles } from "../pickFontFiles";
-import { FontBadge, RightsBadge } from "./FontBadge";
+import { FontBadge, isLimited, RightsBadge } from "./FontBadge";
 
 /** A font the place offers besides the world's: shipped with the app, or generic. */
 export type ShippedFont = {
@@ -145,8 +145,11 @@ function FontList({
   const current = options[index];
   const optionId = (i: number) => `${listId}-${i}`;
 
-  const show = (id: string) =>
+  // Returns nothing: scrollIntoView answers a promise in recent WebView2
+  // versions, which an effect must not hand to React as its cleanup.
+  const show = (id: string) => {
     list.current?.querySelector(`[id="${id}"]`)?.scrollIntoView?.({ block: "nearest" });
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the list opens
   useEffect(() => show(optionId(index)), []);
 
@@ -278,6 +281,11 @@ function FontList({
             <p className="truncate text-xl leading-8 font-bold">{t("fonts.sampleTitle")}</p>
             <p className="line-clamp-2 text-sm leading-5">{t("fonts.sampleText")}</p>
           </div>
+          {current.font && isLimited(current.font.embedding) && (
+            <p className="text-xs text-muted-foreground">
+              {t(`fonts.rightsDetail.${current.font.embedding}`)}
+            </p>
+          )}
         </div>
       )}
       <div className="flex flex-col gap-1.5 border-t border-border p-1.5">

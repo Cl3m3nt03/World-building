@@ -1969,12 +1969,12 @@
   "fonts.weights": "{{min}} à {{max}}",
   "fonts.replaced": "Remplacé",
   "fonts.replacedHint": "Un fichier plus récent a le même style : c'est lui qui sert. Le fichier remplacé peut être supprimé sans rien changer.",
-  "fonts.rights.restricted": "Non intégrable aux exports",
-  "fonts.rights.previewAndPrint": "Intégrable au PDF seulement",
-  "fonts.rightsDetail.installable": "Le fichier permet de joindre la police à tous les exports.",
-  "fonts.rightsDetail.editable": "Le fichier permet de joindre la police à tous les exports.",
-  "fonts.rightsDetail.previewAndPrint": "Le fichier permet de joindre la police à un PDF, mais pas au site du wiki ni à un ePub.",
-  "fonts.rightsDetail.restricted": "Le fichier ne permet pas de joindre la police aux exports : une autre police la remplacera.",
+  "fonts.rights.restricted": "Dans l'app seulement",
+  "fonts.rights.previewAndPrint": "Dans l'app et en PDF",
+  "fonts.rightsDetail.installable": "S'affiche dans l'app et accompagne tous les exports (PDF, ePub, site du wiki).",
+  "fonts.rightsDetail.editable": "S'affiche dans l'app et accompagne tous les exports (PDF, ePub, site du wiki).",
+  "fonts.rightsDetail.previewAndPrint": "S'affiche dans l'app et dans vos PDF. Dans un ePub ou sur le site du wiki, une autre police la remplacera : son auteur n'autorise pas à y joindre le fichier.",
+  "fonts.rightsDetail.restricted": "S'affiche dans l'app. Dans vos exports (PDF, ePub, site du wiki), une autre police la remplacera : le fichier ne dit pas que son auteur autorise à l'y joindre.",
   "fonts.usedBy": "Utilisée par :",
   "fonts.unused": "Utilisée nulle part pour l'instant.",
   "fonts.licence": "Licence et copyright",
@@ -1997,5 +1997,7 @@
   "fonts.followsWorld": "Suit le monde",
   "fonts.addToWorld": "Ajouter une police au monde…",
   "fonts.sampleTitle": "Les veilleurs du cap",
-  "fonts.sampleText": "Au lever du jour, le phare s'éteignit. Nul n'osa demander pourquoi, pas même à 6 h 30."
+  "fonts.sampleText": "Au lever du jour, le phare s'éteignit. Nul n'osa demander pourquoi, pas même à 6 h 30.",
+  "worldTheme.headingFont": "Police des titres",
+  "worldTheme.headingFontHint": "Pour les titres et les noms des documents. Le texte courant garde la police de l'app."
 }

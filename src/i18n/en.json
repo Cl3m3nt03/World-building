@@ -1969,12 +1969,12 @@
   "fonts.weights": "{{min}} to {{max}}",
   "fonts.replaced": "Replaced",
   "fonts.replacedHint": "A more recent file has the same style: that one is used. The replaced file can be deleted without changing anything.",
-  "fonts.rights.restricted": "Not embedded in exports",
-  "fonts.rights.previewAndPrint": "Embedded in PDF only",
-  "fonts.rightsDetail.installable": "The file allows the font to be included in every export.",
-  "fonts.rightsDetail.editable": "The file allows the font to be included in every export.",
-  "fonts.rightsDetail.previewAndPrint": "The file allows the font to be included in a PDF, but not in the wiki site or an ePub.",
-  "fonts.rightsDetail.restricted": "The file does not allow the font to be included in exports: another font will replace it.",
+  "fonts.rights.restricted": "In the app only",
+  "fonts.rights.previewAndPrint": "In the app and in PDF",
+  "fonts.rightsDetail.installable": "Shows in the app and goes with every export (PDF, ePub, wiki site).",
+  "fonts.rightsDetail.editable": "Shows in the app and goes with every export (PDF, ePub, wiki site).",
+  "fonts.rightsDetail.previewAndPrint": "Shows in the app and in your PDFs. In an ePub or on the wiki site, another font will replace it: its author does not allow the file to be included there.",
+  "fonts.rightsDetail.restricted": "Shows in the app. In your exports (PDF, ePub, wiki site), another font will replace it: the file does not say that its author allows including it there.",
   "fonts.usedBy": "Used by:",
   "fonts.unused": "Not used anywhere yet.",
   "fonts.licence": "Licence and copyright",
@@ -1997,5 +1997,7 @@
   "fonts.followsWorld": "Follows the world",
   "fonts.addToWorld": "Add a font to the world…",
   "fonts.sampleTitle": "The Keepers of the Cape",
-  "fonts.sampleText": "At daybreak the lighthouse went dark. No one dared to ask why, not even at 6:30."
+  "fonts.sampleText": "At daybreak the lighthouse went dark. No one dared to ask why, not even at 6:30.",
+  "worldTheme.headingFont": "Title font",
+  "worldTheme.headingFontHint": "For titles and document names. Running text keeps the app's font."
 }
