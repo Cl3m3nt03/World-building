@@ -50,6 +50,17 @@ describe("opening a document", () => {
     expect(next.active).toBe("t1");
   });
 
+  test("an empty active tab takes the document even for a new tab", () => {
+    const state = { tabs: tabs("a", null), active: "s2" };
+    expect(openDocument(state, "c", { newTab: true }, ids()).state).toEqual({
+      tabs: [
+        { id: "s1", document: "a" },
+        { id: "s2", document: "c" },
+      ],
+      active: "s2",
+    });
+  });
+
   test("with no tab active (World's home), it opens in a new tab at the end", () => {
     const state = { tabs: tabs("a", "b"), active: null };
     const { state: next } = openDocument(state, "c", {}, ids());

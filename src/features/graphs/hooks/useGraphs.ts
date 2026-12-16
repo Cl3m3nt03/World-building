@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { documentKeys } from "@/features/cards/hooks/keys";
+import { openInNewTab } from "@/features/document-tabs";
 import { commands } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 
@@ -49,6 +50,8 @@ export function useCreateGraph() {
     onSuccess: async (graph, worldId) => {
       queryClient.setQueryData(graphKeys.detail(graph.id), graph);
       await queryClient.invalidateQueries({ queryKey: documentKeys.all() });
+      // A new document opens in a new tab (ADR 0021).
+      openInNewTab(graph.id);
       await navigate({
         to: "/world/$worldId/world/graph/$graphId",
         params: { worldId, graphId: graph.id },
@@ -81,6 +84,8 @@ export function useSaveGraphAs(id: string, worldId: string) {
     onSuccess: async (graph) => {
       queryClient.setQueryData(graphKeys.detail(graph.id), graph);
       await queryClient.invalidateQueries({ queryKey: documentKeys.all() });
+      // A new document opens in a new tab (ADR 0021).
+      openInNewTab(graph.id);
       await navigate({
         to: "/world/$worldId/world/graph/$graphId",
         params: { worldId, graphId: graph.id },

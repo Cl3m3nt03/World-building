@@ -30,6 +30,7 @@ import {
   PinOff,
   Shapes,
   Share2,
+  SquarePlus,
   Trash2,
 } from "lucide-react";
 import {
@@ -55,6 +56,7 @@ import {
 } from "@/components/ui/context-menu";
 import { useCardTypes } from "@/features/card-types";
 import { CreateCardContextMenu, useTrashDocument } from "@/features/cards";
+import { openInNewTab, wantsNewTab } from "@/features/document-tabs";
 import { useSetWikiVisible } from "@/features/wiki";
 import type { CardType, DocumentTree } from "@/lib/bindings";
 import { dragCard, dropCard } from "@/lib/cardDrop";
@@ -334,10 +336,12 @@ export function DocumentTreeView({
       .catch(() => {});
   };
 
-  const activate = (row: TreeRow) => {
+  /** Opens a row: a document in the active tab (or a new one, ADR 0021), a parent or folder. */
+  const activate = (row: TreeRow, { newTab = false }: { newTab?: boolean } = {}) => {
     setActiveKey(row.node.key);
     if (row.node.kind === "document") {
       revealed.current = row.node.key;
+      if (newTab) openInNewTab(row.node.document.id);
       void navigate(documentRoute(worldId, row.node.document.kind, row.node.document.id));
     } else if (row.node.children.length > 0) {
       setOpen(row.node.key, !expanded.has(row.node.key));
@@ -372,7 +376,8 @@ export function DocumentTreeView({
         break;
       case "Enter":
       case " ":
-        activate(row);
+        // Ctrl+Enter: in a new tab.
+        activate(row, { newTab: event.key === "Enter" && (event.ctrlKey || event.metaKey) });
         break;
       case "F2":
         setEditingKey(row.node.key);
@@ -548,9 +553,9 @@ export function DocumentTreeView({
   const documentMenu = menuDocumentNode && (
     <DocumentMenu
       node={menuDocumentNode}
-      onOpen={() => {
+      onOpen={(newTab) => {
         const row = rows[indexOf.get(menuDocumentNode.key) ?? -1];
-        if (row) activate(row);
+        if (row) activate(row, { newTab });
       }}
       onRename={() => {
         afterMenu.current = () => setEditingKey(menuDocumentNode.key);
@@ -854,9 +859,10 @@ export function DocumentTreeView({
                     isContext={shown.context.has(node.key)}
                     drop={indicator}
                     visual={nodeVisual(node, isOpen, typesById)}
-                    onClick={() => {
-                      if (!justDropped.current) activate(row);
+                    onClick={(event) => {
+                      if (!justDropped.current) activate(row, { newTab: wantsNewTab(event) });
                     }}
+                    onMiddleClick={() => activate(row, { newTab: true })}
                     onToggle={(event) => {
                       event.stopPropagation();
                       setActiveKey(node.key);
@@ -904,7 +910,8 @@ export function DocumentTreeView({
 
 type DocumentMenuProps = {
   node: TreeNode & { kind: "document" };
-  onOpen: () => void;
+  /** `true`: « Ouvrir dans un nouvel onglet ». */
+  onOpen: (newTab: boolean) => void;
   onRename: () => void;
   onPin: (pinned: boolean) => void;
   onDuplicate: () => void;
@@ -929,10 +936,15 @@ function DocumentMenu({
   const pinned = node.document.pinnedOrder !== null;
   return (
     <>
-      <ContextMenuItem onSelect={onOpen}>
+      <ContextMenuItem onSelect={() => onOpen(false)}>
         <ArrowUpRight />
         {t("sidebar.document.open")}
         <ContextMenuShortcut>{t("sidebar.document.openKey")}</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => onOpen(true)}>
+        <SquarePlus />
+        {t("sidebar.document.openNewTab")}
+        <ContextMenuShortcut>{t("sidebar.document.openNewTabKey")}</ContextMenuShortcut>
       </ContextMenuItem>
       <ContextMenuItem onSelect={onRename}>
         <Pencil />
@@ -1017,7 +1029,9 @@ type TreeItemProps = {
   isContext: boolean;
   drop: DropPosition | "refused" | undefined;
   visual: Visual;
-  onClick: () => void;
+  onClick: (event: MouseEvent) => void;
+  /** A middle click: the document opens in a new tab. */
+  onMiddleClick: () => void;
   onToggle: (event: MouseEvent) => void;
   onFocus: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
@@ -1039,6 +1053,7 @@ function TreeItem({
   drop,
   visual: { Icon, color, label },
   onClick,
+  onMiddleClick,
   onToggle,
   onFocus,
   onKeyDown,
@@ -1075,6 +1090,13 @@ function TreeItem({
       aria-current={isCurrent ? "page" : undefined}
       data-context={isContext || undefined}
       onClick={onClick}
+      onAuxClick={(event) => {
+        if (event.button === 1 && node.kind === "document") onMiddleClick();
+      }}
+      // No autoscroll on a middle press.
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
       className={`group/row absolute left-0 flex w-full cursor-default items-center gap-1.5 rounded-md pr-2 text-sm text-muted-foreground outline-none select-none transition-colors duration-(--bz-duration-fast) ease-atlas hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-[color-mix(in_oklab,var(--bz-accent)_14%,transparent)] aria-[current=page]:font-medium aria-[current=page]:text-foreground data-[drop=after]:shadow-[inset_0_-2px_0_0_var(--color-primary)] data-[drop=before]:shadow-[inset_0_2px_0_0_var(--color-primary)] data-[drop=inside]:bg-primary/15 data-[drop=inside]:ring-1 data-[drop=inside]:ring-primary data-[drop=refused]:cursor-not-allowed data-[drop=refused]:bg-destructive/10 data-[drop=refused]:ring-1 data-[drop=refused]:ring-destructive data-context:opacity-60 ${isDragged ? "opacity-40" : ""}`}

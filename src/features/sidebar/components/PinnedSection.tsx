@@ -28,6 +28,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useCardTypes } from "@/features/card-types";
+import { useNewTabLink } from "@/features/document-tabs";
 import { AssetImage } from "@/features/media";
 import type { DocumentTree, TreeDocument } from "@/lib/bindings";
 import { documentRoute } from "@/lib/documentRoute";
@@ -144,6 +145,8 @@ function PinTile({
   const type = types.data?.find((candidate) => candidate.id === document.typeId);
   const { Icon, color } = documentVisual(document.kind, type);
   const sortable = useSortable({ id: document.id });
+  const newTabLink = useNewTabLink();
+  const link = documentRoute(worldId, document.kind, document.id);
 
   return (
     <li
@@ -157,8 +160,9 @@ function PinTile({
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <Link
-            {...documentRoute(worldId, document.kind, document.id)}
+            {...link}
             {...sortable.listeners}
+            {...newTabLink(link, document.id)}
             // Of dnd-kit's attributes, only the instructions: the link keeps its role.
             aria-describedby={sortable.attributes["aria-describedby"]}
             aria-current={isCurrent ? "page" : undefined}

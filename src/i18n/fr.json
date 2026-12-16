@@ -315,6 +315,8 @@
   "sidebar.view.backToManual": "Ordre manuel",
   "sidebar.document.open": "Ouvrir",
   "sidebar.document.openKey": "Entrée",
+  "sidebar.document.openNewTab": "Ouvrir dans un nouvel onglet",
+  "sidebar.document.openNewTabKey": "Ctrl+Entrée",
   "sidebar.document.name": "Nom du document",
   "sidebar.document.duplicate": "Dupliquer",
   "sidebar.document.copyTitle": "{{title}} (copie)",

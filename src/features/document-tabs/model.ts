@@ -52,7 +52,8 @@ function replaceDocument(state: TabsState, id: string, document: string): TabsSt
  * - it already has a tab: that tab becomes active;
  * - else in the active tab, unless `newTab` (Ctrl+click, a new document) or
  *   no tab is active (World's home): then in a new tab, right of the active
- *   one (at the end with none);
+ *   one (at the end with none). An empty active tab always takes it: it was
+ *   opened for that;
  * - at the limit, a new tab is not made: the document opens in the active
  *   tab (the last one with none active), and `full` says so.
  */
@@ -65,7 +66,9 @@ export function openDocument(
   const existing = state.tabs.find((tab) => tab.document === document);
   if (existing) return { state: { ...state, active: existing.id }, full: false };
   const active = state.tabs.find((tab) => tab.id === state.active);
-  if (active && !newTab) return { state: replaceDocument(state, active.id, document), full: false };
+  if (active && (!newTab || active.document === null)) {
+    return { state: replaceDocument(state, active.id, document), full: false };
+  }
   if (state.tabs.length < MAX_TABS) {
     return { state: insertAfterActive(state, { id: makeId(), document }), full: false };
   }

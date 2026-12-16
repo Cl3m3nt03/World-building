@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { documentKeys } from "@/features/cards/hooks/keys";
+import { openInNewTab } from "@/features/document-tabs";
 import { commands, type RelationTypeInput } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 
@@ -57,6 +58,8 @@ export function useCreateTree() {
     onSuccess: async (tree, worldId) => {
       queryClient.setQueryData(treeKeys.detail(tree.id), tree);
       await queryClient.invalidateQueries({ queryKey: documentKeys.all() });
+      // A new document opens in a new tab (ADR 0021).
+      openInNewTab(tree.id);
       await navigate({
         to: "/world/$worldId/world/tree/$treeId",
         params: { worldId, treeId: tree.id },

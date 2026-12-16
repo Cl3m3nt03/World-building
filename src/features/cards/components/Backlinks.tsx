@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
+import { useNewTabLink } from "@/features/document-tabs";
 import { type Backlink, type BacklinkSource, type BacklinkVia, commands } from "@/lib/bindings";
 import { ChapterLinksContext, chapterRoute, useDocumentLink } from "@/lib/documentLinks";
 import { timelineCardRoute } from "@/lib/documentRoute";
@@ -63,6 +64,7 @@ export function Backlinks({ cardId }: { cardId: string }) {
       ? chapterRoute(worldId, backlink.storyId, backlink.sourceId)
       : null;
   };
+  const newTabLink = useNewTabLink();
   const shown = backlinks.data?.flatMap((backlink) => {
     const link = linkFor(backlink);
     return link ? [{ backlink, link }] : [];
@@ -91,6 +93,7 @@ export function Backlinks({ cardId }: { cardId: string }) {
               <li key={backlink.sourceId}>
                 <Link
                   {...link}
+                  {...newTabLink(link, backlink.sourceId)}
                   className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <Icon

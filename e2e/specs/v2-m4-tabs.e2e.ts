@@ -1,7 +1,8 @@
 /**
- * ADR 0021, step 1 (#666): the document tabs in the top bar. A document
- * opens in the active tab, « + » opens an empty one, going back to World
- * finds the active tab, and the tabs come back when the world is reopened.
+ * ADR 0021, step 1 (#666, #667): the document tabs in the top bar. A new
+ * document opens in a tab of its own, one already open activates its tab,
+ * « + » opens an empty tab, the document menu opens in a new tab, going back
+ * to World finds the active tab, and the tabs come back with the world.
  */
 
 import { createCard, createWorld, openCard, openTab, sidebarItem } from "../helpers";
@@ -35,16 +36,20 @@ describe("ADR 0021: document tabs", () => {
     await createCard("Personnage", "Fondcombe");
   });
 
-  it("opens a document in the active tab", async () => {
+  it("opens a new document in a new tab", async () => {
     await strip().waitForDisplayed();
-    await browser.waitUntil(async () => (await tabNames()).join("|") === "Fondcombe", {
-      timeoutMsg: "the created card did not fill the active tab",
+    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond|Fondcombe", {
+      timeoutMsg: "the new cards did not open in tabs of their own",
     });
-    await openCard("Elrond");
-    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond", {
-      timeoutMsg: "the card did not open in the active tab",
-    });
-    expect(await selectedTab()).toBe("Elrond");
+    expect(await selectedTab()).toBe("Fondcombe");
+  });
+
+  it("switches tabs with a click; a document with a tab activates it", async () => {
+    await $('//*[@role="tab"][@aria-label="Elrond"]').click();
+    await browser.waitUntil(async () => (await $("aria/Nom de la fiche").getValue()) === "Elrond");
+    await openCard("Fondcombe");
+    expect(await tabNames()).toEqual(["Elrond", "Fondcombe"]);
+    expect(await selectedTab()).toBe("Fondcombe");
   });
 
   it("« + » opens an empty tab, which the next document fills", async () => {
@@ -53,21 +58,39 @@ describe("ADR 0021: document tabs", () => {
       timeoutMsg: "« + » did not open an empty tab",
     });
     await $("p=Commencer avec…").waitForDisplayed();
-    await sidebarItem("Fondcombe").click();
-    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond|Fondcombe", {
-      timeoutMsg: "the document did not fill the empty tab",
-    });
+    await createCard("Personnage", "Galadriel");
+    await browser.waitUntil(
+      async () => (await tabNames()).join("|") === "Elrond|Fondcombe|Galadriel",
+      { timeoutMsg: "the new card did not fill the empty tab" },
+    );
   });
 
-  it("switches tabs with a click, and back to World finds the active tab", async () => {
-    await $('//*[@role="tab"][@aria-label="Elrond"]').click();
-    await browser.waitUntil(async () => (await $("aria/Nom de la fiche").getValue()) === "Elrond");
+  it("closes a tab with Delete and opens a document in a new tab from its menu", async () => {
+    await browser.execute(() =>
+      document.querySelector<HTMLElement>('[role="tab"][aria-label="Fondcombe"]')?.focus(),
+    );
+    await browser.keys("Delete");
+    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond|Galadriel", {
+      timeoutMsg: "Delete did not close the tab",
+    });
+    await sidebarItem("Fondcombe").click({ button: "right" });
+    await $(
+      '//*[@role="menuitem"][starts-with(normalize-space(), "Ouvrir dans un nouvel onglet")]',
+    ).click();
+    await browser.waitUntil(
+      async () => (await tabNames()).join("|") === "Elrond|Galadriel|Fondcombe",
+      { timeoutMsg: "« Ouvrir dans un nouvel onglet » did not open a tab" },
+    );
+    expect(await selectedTab()).toBe("Fondcombe");
+  });
+
+  it("back to World finds the active tab", async () => {
     await openTab("Accueil");
     await openTab("Monde");
-    await browser.waitUntil(async () => (await $("aria/Nom de la fiche").getValue()) === "Elrond", {
-      timeoutMsg: "back to World did not show the active tab",
-    });
-    expect(await selectedTab()).toBe("Elrond");
+    await browser.waitUntil(
+      async () => (await $("aria/Nom de la fiche").getValue()) === "Fondcombe",
+      { timeoutMsg: "back to World did not show the active tab" },
+    );
   });
 
   it("brings the tabs back when the world is reopened", async () => {
@@ -75,12 +98,14 @@ describe("ADR 0021: document tabs", () => {
     await $("h1=Mondes").waitForDisplayed();
     await $(`aria/Ouvrir ${WORLD}`).click();
     await strip().waitForDisplayed();
-    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond|Fondcombe", {
-      timeoutMsg: "the tabs did not come back",
-    });
+    await browser.waitUntil(
+      async () => (await tabNames()).join("|") === "Elrond|Galadriel|Fondcombe",
+      { timeoutMsg: "the tabs did not come back" },
+    );
     await openTab("Monde");
-    await browser.waitUntil(async () => (await $("aria/Nom de la fiche").getValue()) === "Elrond", {
-      timeoutMsg: "the active tab did not come back",
-    });
+    await browser.waitUntil(
+      async () => (await $("aria/Nom de la fiche").getValue()) === "Fondcombe",
+      { timeoutMsg: "the active tab did not come back" },
+    );
   });
 });

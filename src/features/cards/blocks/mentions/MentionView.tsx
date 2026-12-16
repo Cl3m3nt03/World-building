@@ -1,6 +1,7 @@
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { typeColor, typeIcon } from "@/features/card-types";
+import { openInNewTab, wantsNewTab } from "@/features/document-tabs";
 import { forgetFresh, isFresh } from "./fresh";
 import { useMentionWorld } from "./MentionContext";
 
@@ -54,7 +55,18 @@ export function MentionView({ node }: ReactNodeViewProps) {
         aria-label={t("mentions.open", { name: card.title })}
         onClick={(event) => {
           event.preventDefault();
+          // Ctrl+click: in a new tab (ADR 0021); only World has tabs.
+          if (wantsNewTab(event)) openInNewTab(card.id);
           open(card.id);
+        }}
+        onAuxClick={(event) => {
+          if (event.button !== 1) return;
+          event.preventDefault();
+          openInNewTab(card.id);
+          open(card.id);
+        }}
+        onMouseDown={(event) => {
+          if (event.button === 1) event.preventDefault();
         }}
         className="mention-link"
       >
