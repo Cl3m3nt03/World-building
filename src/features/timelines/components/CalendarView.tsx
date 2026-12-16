@@ -350,6 +350,14 @@ export function CalendarView({
     const delta = pressed.to - pressed.grab;
     return { from: span.from + delta, to: span.to + delta };
   })();
+  /** The item being dragged, and where it would land (drawn over the days). */
+  const dragged =
+    pressed?.kind === "item" && pressed.moved && pressed.to !== pressed.grab
+      ? {
+          id: pressed.item.id,
+          ghost: moveItem(calendar, pressed.item, "day", pressed.to - pressed.grab),
+        }
+      : null;
 
   // The days are one roving tab stop: the focused day, `at`.
   const cellProps = (day: number) => ({
@@ -516,6 +524,7 @@ export function CalendarView({
                   iconOf={(item) => icons.get(item.id)}
                   onMore={(day) => openDay(day)}
                   pressedDays={pressedDays}
+                  dragged={dragged}
                   draggable={onChange !== undefined}
                   cellProps={cellProps}
                   onCellKey={onCellKey}
@@ -769,6 +778,7 @@ function WeekRow({
   labelOf,
   iconOf,
   pressedDays,
+  dragged,
   draggable,
   cellProps,
   onCellKey,
@@ -791,6 +801,8 @@ function WeekRow({
   iconOf: (item: TimelineItem) => LucideIcon | undefined;
   /** The days a drag shows (a period being made, or where an item lands). */
   pressedDays: { from: number; to: number } | null;
+  /** An item being dragged: faded where it is, its name where it would land. */
+  dragged: { id: string; ghost: TimelineItem } | null;
   draggable: boolean;
   cellProps: CellProps;
   onCellKey: CellKey;
@@ -893,11 +905,34 @@ function WeekRow({
             label={labelOf(segment.item)}
             icon={iconOf(segment.item)}
             selected={segment.item.id === selectedId}
-            dimmed={dimmedIds?.has(segment.item.id) ?? false}
+            dimmed={(dimmedIds?.has(segment.item.id) ?? false) || segment.item.id === dragged?.id}
             draggable={draggable && !isCardDate(segment.item.id)}
             onSelect={() => onSelect(segment.item.id)}
           />
         ))}
+      {dragged
+        ? rowSegments(calendar, [dragged.ghost], cells).map((segment) => (
+            <span
+              key={`ghost-${segment.item.id}`}
+              aria-hidden
+              className={cn(
+                "pointer-events-none z-30 my-px flex min-w-0 items-center gap-1 overflow-hidden rounded-md border border-dashed border-[var(--item)] bg-background/90 px-1.5 text-xs font-medium whitespace-nowrap shadow-md",
+                segment.starts ? "ml-1" : "",
+                segment.ends ? "mr-1" : "",
+              )}
+              style={
+                {
+                  "--item": typeColor(segment.item.color),
+                  gridColumn: `${segment.first + 1} / ${segment.last + 2}`,
+                  gridRow: 2,
+                } as CSSProperties
+              }
+            >
+              <ItemMark icon={undefined} />
+              <span className="truncate">{nameOf(segment.item)}</span>
+            </span>
+          ))
+        : null}
       {cells.map((day, column) => {
         const count = hidden(column);
         if (day === null || count === 0) return null;

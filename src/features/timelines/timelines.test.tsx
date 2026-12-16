@@ -1237,6 +1237,12 @@ test("an item is dragged to another day, keeps its length, and Ctrl+Z undoes it"
   fireEvent.pointerDown(bar, { button: 0, pointerId: 1 });
   under = cell(12);
   fireEvent.pointerMove(under, { pointerId: 1 });
+  // While it is dragged, the siege fades where it is and its name shows where it lands.
+  await waitFor(() => expect(bar.className).toContain("opacity-30"));
+  const ghosts = [...grid.querySelectorAll('[aria-hidden="true"]')].filter(
+    (element) => element.textContent === "Siège" && element.className.includes("border-dashed"),
+  );
+  expect(ghosts.length).toBeGreaterThan(0);
   fireEvent.pointerUp(under, { pointerId: 1 });
   Reflect.deleteProperty(document, "elementsFromPoint");
   await waitFor(() =>
