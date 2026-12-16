@@ -40,6 +40,7 @@ import {
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type KeyboardEventHandler,
   type PointerEvent,
   type ReactNode,
   useEffect,
@@ -62,9 +63,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { dropSide } from "@/features/cards";
 import type { HomeBlock, HomeBlockKind, HomeLayout, HomeSort } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
+import { applyDrop, type Drop, dropAt, type Ghost, ghostOf } from "../layout/drop";
 import {
   type BlockOptions,
   COLUMNS,
@@ -81,9 +82,7 @@ import {
   maxSpan,
   moveInLine,
   moveLine,
-  moveToLine,
   placeBeside,
-  placeInFree,
   ROW_REM,
   resize,
   setOptions,
@@ -106,12 +105,6 @@ const collision: CollisionDetection = (args) => {
 const freeId = (lineIndex: number) => `free:${lineIndex}`;
 const freeLine = (id: UniqueIdentifier) =>
   typeof id === "string" && id.startsWith("free:") ? Number(id.slice(5)) : null;
-
-/** Where a dragged block would land. */
-type Drop =
-  | { kind: "side"; id: string; side: "left" | "right" }
-  | { kind: "line"; lineIndex: number; where: "before" | "after" }
-  | { kind: "free"; lineIndex: number };
 
 /** Gives the focus to the first element matching `selector`, once the page has changed. */
 export function focusLater(selector: string) {
@@ -187,44 +180,51 @@ export function HomeLayoutView({
   };
 
   /**
-   * With the pointer, a block carried sideways over the left or right
-   * quarter of another goes beside it (unless that line is full); over a
-   * free place, into it; otherwise before or after the other's line.
+   * With the pointer (#657), over another block: its left or right quarter
+   * puts the dragged one beside it (unless that line is full), its upper or
+   * lower half on a line of its own before or after the other's line; over
+   * a free place, into it. With the keyboard, the block goes before or
+   * after the line it reaches, or into a free place. A preview shows where
+   * it lands, and how wide.
    */
   const onDragMove = ({ active, over, activatorEvent, delta }: DragMoveEvent) => {
-    if (!over || over.id === active.id) return setDrop(null);
-    const id = String(active.id);
-    const from = find(layout, id);
-    const line = freeLine(over.id);
-    if (line !== null) return setDrop({ kind: "free", lineIndex: line });
-    const target = find(layout, String(over.id));
-    if (!from || !target) return setDrop(null);
-    const pointer = activatorEvent as Partial<MouseEvent>;
-    if (typeof pointer.clientX === "number") {
-      const side = dropSide(pointer.clientX + delta.x, delta.x, over.rect);
-      const room =
-        from.lineIndex === target.lineIndex || target.line.blocks.length < MAX_LINE_BLOCKS;
-      if (side && room) return setDrop({ kind: "side", id: String(over.id), side });
-    }
-    setDrop({
-      kind: "line",
-      lineIndex: target.lineIndex,
-      where: from.lineIndex < target.lineIndex ? "after" : "before",
-    });
+    const next = (() => {
+      if (!over || over.id === active.id) return null;
+      const id = String(active.id);
+      const line = freeLine(over.id);
+      if (line !== null) return { kind: "free", lineIndex: line } as const;
+      const pointer = activatorEvent as Partial<MouseEvent>;
+      if (typeof pointer.clientX === "number" && typeof pointer.clientY === "number")
+        return dropAt(
+          layout,
+          id,
+          String(over.id),
+          over.rect,
+          pointer.clientX + delta.x,
+          pointer.clientY + delta.y,
+        );
+      const from = find(layout, id);
+      const target = find(layout, String(over.id));
+      if (!from || !target) return null;
+      return {
+        kind: "line",
+        lineIndex: target.lineIndex,
+        where: from.lineIndex < target.lineIndex ? "after" : "before",
+      } as const;
+    })();
+    // A drop that changes nothing shows nothing.
+    setDrop(next && ghostOf(layout, String(active.id), next) ? next : null);
   };
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
+  const onDragEnd = ({ active }: DragEndEvent) => {
     const hint = drop;
     setDrop(null);
     setDragged(null);
-    if (!over || active.id === over.id || !hint) return;
+    if (!hint) return;
     const id = String(active.id);
-    onChange((previous) => {
-      if (hint.kind === "free") return placeInFree(previous, id, hint.lineIndex);
-      if (hint.kind === "side") return placeBeside(previous, id, hint.id, hint.side);
-      return moveToLine(previous, id, String(over.id));
-    });
+    onChange((previous) => applyDrop(previous, id, hint));
     focusLater(`[data-home-handle="${id}"]`);
   };
+  const ghost = dragged && drop ? ghostOf(layout, dragged.id, drop) : null;
 
   return (
     <DndContext
@@ -249,7 +249,6 @@ export function HomeLayoutView({
         <div className="@container flex flex-col gap-4">
           {layout.lines.map((line, lineIndex) => {
             const room = free(line);
-            const lineHint = drop?.kind === "line" && drop.lineIndex === lineIndex ? drop : null;
             return (
               <div
                 // The first block names the line: it keeps its place in the page while it stays first.
@@ -257,14 +256,8 @@ export function HomeLayoutView({
                 data-home-line={lineIndex}
                 className="relative grid items-start gap-4 @min-[40rem]:grid-cols-12"
               >
-                {lineHint && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute inset-x-0 h-0.5 rounded-full bg-primary",
-                      lineHint.where === "before" ? "-top-2.5" : "-bottom-2.5",
-                    )}
-                  />
+                {ghost?.lineIndex === lineIndex && dragged && (
+                  <DropPreview ghost={ghost} name={name(dragged)} kind={dragged.kind} />
                 )}
                 {line.blocks.map((block, column) => (
                   <LayoutBlock
@@ -272,7 +265,6 @@ export function HomeLayoutView({
                     block={block}
                     name={name(block)}
                     editing={editing}
-                    hint={drop?.kind === "side" && drop.id === block.id ? drop.side : null}
                     place={{
                       lineIndex,
                       column,
@@ -306,14 +298,59 @@ export function HomeLayoutView({
       </SortableContext>
       {/* No drop animation: the block lands where the line showed, not where it came from. */}
       <DragOverlay dropAnimation={null}>
-        {dragged && (
-          <div className="glass-panel flex w-56 cursor-grabbing items-center gap-2 rounded-lg px-3 py-2.5 shadow-(--bz-shadow-panel)">
-            <GripVertical aria-hidden className="size-4 text-muted-foreground" />
-            <span className="rubric truncate">{name(dragged)}</span>
-          </div>
-        )}
+        {dragged && <DraggedBlock name={name(dragged)} kind={dragged.kind} />}
       </DragOverlay>
     </DndContext>
+  );
+}
+
+/** The block under the pointer while it is carried: its emblem and its name. */
+function DraggedBlock({ name, kind }: { name: string; kind: HomeBlockKind }) {
+  const Icon = BLOCK_LOOKS[kind].icon;
+  return (
+    <div className="glass-panel flex w-64 max-w-[60vw] cursor-grabbing items-center gap-2 rounded-lg px-3 py-2.5 shadow-(--bz-shadow-panel) ring-1 ring-primary/40">
+      <GripVertical aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <Icon aria-hidden className="size-4 shrink-0 text-primary" />
+      <span className="rubric truncate">{name}</span>
+    </div>
+  );
+}
+
+/**
+ * Where the dragged block will land (#657), drawn over the layout as it is,
+ * nothing moving under the pointer: in a line, a dashed box at its place
+ * and width (the other blocks of that line may share theirs once it is
+ * dropped); for a new line, a band of its width in the gap before or after
+ * the line.
+ */
+function DropPreview({ ghost, name, kind }: { ghost: Ghost; name: string; kind: HomeBlockKind }) {
+  const Icon = BLOCK_LOOKS[kind].icon;
+  const box = (
+    <div
+      data-home-drop-preview={ghost.at}
+      style={{ "--start": ghost.start, "--span": ghost.span } as CSSProperties}
+      className={cn(
+        "flex min-w-0 items-start gap-2 rounded-lg border-2 border-dashed border-primary bg-primary/15 px-3 py-2 text-primary @min-[40rem]:col-span-(--span) @min-[40rem]:col-start-(--start)",
+        ghost.at !== "in" && "items-center",
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span className="rubric truncate">{name}</span>
+    </div>
+  );
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-x-0 z-20 grid gap-4 @min-[40rem]:grid-cols-12",
+        ghost.at === "in" && "inset-y-0",
+        // A band of 2.5 rem centred on the gap between two lines.
+        ghost.at === "before" && "top-[-0.5rem] h-10 -translate-y-1/2",
+        ghost.at === "after" && "bottom-[-0.5rem] h-10 translate-y-1/2",
+      )}
+    >
+      {box}
+    </div>
   );
 }
 
@@ -330,7 +367,6 @@ function LayoutBlock({
   block,
   name,
   editing,
-  hint,
   place,
   maxSpan: widest,
   onChange,
@@ -340,7 +376,6 @@ function LayoutBlock({
   block: HomeBlock;
   name: string;
   editing: boolean;
-  hint: "left" | "right" | null;
   place: Place;
   maxSpan: number;
   onChange: Props["onChange"];
@@ -385,15 +420,6 @@ function LayoutBlock({
       }
       className={cn("relative min-w-0 @min-[40rem]:col-span-(--span)", isDragging && "opacity-50")}
     >
-      {hint && (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute inset-y-0 z-10 w-0.5 rounded-full bg-primary",
-            hint === "left" ? "-left-2.5" : "-right-2.5",
-          )}
-        />
-      )}
       <section
         aria-labelledby={headingId}
         data-home-section={block.id}
@@ -404,7 +430,27 @@ function LayoutBlock({
           editing && "ring-1 ring-border-strong",
         )}
       >
-        <div className="flex min-h-6 items-center gap-1">
+        {/* In the layout mode, the whole header carries the block (#657), its buttons aside. */}
+        <div
+          className={cn(
+            "flex min-h-6 items-center gap-1",
+            editing && "cursor-grab touch-none select-none active:cursor-grabbing",
+          )}
+          data-home-header={block.id}
+          onPointerDown={
+            editing
+              ? (event) => {
+                  const target = event.target as Element;
+                  // Its buttons keep their own click; the handle carries the block too.
+                  if (
+                    target.closest("button:not([data-home-handle]), a, input, [role='separator']")
+                  )
+                    return;
+                  listeners?.onPointerDown?.(event);
+                }
+              : undefined
+          }
+        >
           <h2 id={headingId} className="rubric min-w-0 truncate">
             {name}
           </h2>
@@ -425,7 +471,10 @@ function LayoutBlock({
                 aria-label={t("home.layout.drag", { name })}
                 className="cursor-grab"
                 {...attributes}
-                {...listeners}
+                // The pointer goes through the header; the keyboard through the handle.
+                onKeyDown={
+                  listeners?.onKeyDown as KeyboardEventHandler<HTMLButtonElement> | undefined
+                }
               >
                 <GripVertical />
               </Button>
