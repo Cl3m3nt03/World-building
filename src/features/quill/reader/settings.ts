@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { WIKI_FONTS, type WikiFontKey } from "@/features/wiki";
+import { customFontStack } from "@/features/fonts";
+import { FONT_NAMES, WIKI_FONTS, type WikiFontKey } from "@/features/wiki";
 import { commands, type PageTheme, type ReaderSettings, type TextSize } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 import { lightText } from "../cover/coverArt";
@@ -52,9 +53,27 @@ export function pageColors(settings: ReaderSettings) {
   return { page: settings.background, text: base.text, muted: base.muted };
 }
 
-/** The CSS font of a font key (the wiki's free fonts), or the default one. */
-export function readerFont(key: string): string {
-  return key in WIKI_FONTS ? WIKI_FONTS[key as WikiFontKey] : WIKI_FONTS.garamond;
+/** The font of a story never set, and behind a font of the world (ADR 0020). */
+export const READER_FALLBACK = WIKI_FONTS.garamond;
+
+/** The reading fonts shipped with the app, for the font picker. */
+export const READER_FONTS = (Object.keys(WIKI_FONTS) as WikiFontKey[]).map((key) => ({
+  value: key,
+  name: FONT_NAMES[key],
+  family: WIKI_FONTS[key],
+}));
+
+/** The reading font as shown: an unknown key (a newer app's) is the default one. */
+export function shownFont(font: string): string {
+  const known = Object.hasOwn(WIKI_FONTS, font) || customFontStack(font, READER_FALLBACK) !== null;
+  return known ? font : DEFAULT_READER.font;
+}
+
+/** The CSS font of a reading font: one of the app's, of the world or of this PC. */
+export function readerFont(font: string): string {
+  const custom = customFontStack(font, READER_FALLBACK);
+  if (custom !== null) return custom;
+  return Object.hasOwn(WIKI_FONTS, font) ? WIKI_FONTS[font as WikiFontKey] : READER_FALLBACK;
 }
 
 const settingsKey = (storyId: string) => [...quillKeys.all(), "reader", storyId] as const;

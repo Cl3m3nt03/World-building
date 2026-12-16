@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { FONT_NAMES, WIKI_FONTS, type WikiFontKey } from "@/features/wiki";
+import { FontPicker } from "@/features/fonts";
 import type {
   ChapterLayout,
   PageTheme,
@@ -12,13 +12,18 @@ import type {
   ReadingMode,
   TextSize,
 } from "@/lib/bindings";
-import { PAGE_BACKGROUNDS, PAGE_THEMES } from "./settings";
+import {
+  PAGE_BACKGROUNDS,
+  PAGE_THEMES,
+  READER_FALLBACK,
+  READER_FONTS,
+  shownFont,
+} from "./settings";
 
 const THEMES: PageTheme[] = ["light", "sepia", "dark"];
 const MODES: ReadingMode[] = ["scroll", "pages"];
 const SIZES: TextSize[] = ["small", "medium", "large"];
 const LAYOUTS: ChapterLayout[] = ["imageAbove", "titleOver", "noImage"];
-const FONTS = Object.keys(WIKI_FONTS) as WikiFontKey[];
 
 const swatch =
   "flex size-7 items-center justify-center rounded-full border border-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:ring-2 aria-pressed:ring-primary";
@@ -114,25 +119,13 @@ export function ReaderStyle({ settings, onChange, error }: Props) {
           })}
         </div>
       </fieldset>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-sm font-medium">{t("quill.reader.font")}</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {FONTS.map((font) => (
-            <button
-              key={font}
-              type="button"
-              aria-pressed={settings.font === font}
-              onClick={() => onChange({ font })}
-              className="flex flex-col items-center gap-0.5 rounded-md border border-border px-2 py-1.5 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-secondary"
-            >
-              <span aria-hidden className="text-lg" style={{ fontFamily: WIKI_FONTS[font] }}>
-                {t("quill.reader.fontSample")}
-              </span>
-              <span className="truncate text-xs">{FONT_NAMES[font]}</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <FontPicker
+        label={t("quill.reader.font")}
+        value={shownFont(settings.font)}
+        shipped={READER_FONTS}
+        fallback={READER_FALLBACK}
+        onChange={(font) => onChange({ font })}
+      />
       <Choice
         legend={t("quill.reader.size")}
         value={settings.textSize}

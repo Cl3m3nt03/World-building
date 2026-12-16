@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useFont } from "@/features/fonts";
 import type { Chapter } from "@/lib/bindings";
 import { useSoundNames } from "../audio/CueMargin";
 import { cueSpans } from "../audio/cueMark";
@@ -185,6 +186,7 @@ export function PlayView({ chapter, draftId }: Props) {
     if (block && Number.isInteger(index)) go(index);
   };
 
+  useFont(reader.settings.font);
   const colors = pageColors(reader.settings);
   const style = {
     "--reader-page": colors.page,
