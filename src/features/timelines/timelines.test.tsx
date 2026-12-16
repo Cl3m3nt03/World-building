@@ -1138,3 +1138,185 @@ test("Frise / Calendrier switches the view; week and year views", async () => {
   expect(await screen.findByRole("application")).toBeTruthy();
   expect(router.state.location.search).not.toHaveProperty("view");
 });
+
+// --- Placing events from the calendar (#663) ---------------------------------
+
+const saves = () =>
+  calls
+    .filter((call) => call.command === "save_timeline_item")
+    .map((call) => (call.payload as { item: TimelineItem }).item);
+
+/** A click on a cell, as the pointer makes it. */
+function press(cell: Element, options: { shiftKey?: boolean } = {}) {
+  fireEvent.pointerDown(cell, { button: 0, pointerId: 1, ...options });
+  fireEvent.pointerUp(cell, { button: 0, pointerId: 1 });
+}
+
+test("a click on a day adds an event there, on the chosen track; the timeline has it", async () => {
+  withDayItems();
+  await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3}`);
+  const grid = await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  press(within(grid).getByRole("gridcell", { name: /^20 du 3e mois/ }));
+
+  const popover = await screen.findByRole("dialog");
+  expect(within(popover).getByText("Le 20 du 3e mois 283 AC")).toBeTruthy();
+  const name = within(popover).getByLabelText("Nouvel événement ce jour");
+  await waitFor(() => expect(document.activeElement).toBe(name));
+  fireEvent.change(name, { target: { value: "Noces pourpres" } });
+  fireEvent.click(within(popover).getByRole("combobox", { name: "Piste" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Guerres" }));
+  fireEvent.click(within(popover).getByRole("button", { name: "Ajouter" }));
+
+  await waitFor(() =>
+    expect(saves()).toContainEqual(
+      expect.objectContaining({
+        title: "Noces pourpres",
+        trackId: "wars",
+        color: "red",
+        start: MONTH3 + 19,
+        end: null,
+        precision: "day",
+      }),
+    ),
+  );
+  expect(
+    await within(grid).findByRole("gridcell", {
+      name: /^20 du 3e mois 283 AC, .*: Noces pourpres$/,
+    }),
+  ).toBeTruthy();
+
+  // The next one starts on the same track; Enter adds it.
+  press(within(grid).getByRole("gridcell", { name: /^21 du 3e mois/ }));
+  const next = await screen.findByRole("dialog");
+  expect(within(next).getByRole("combobox", { name: "Piste" }).textContent).toBe("Guerres");
+  const field = within(next).getByLabelText("Nouvel événement ce jour");
+  fireEvent.change(field, { target: { value: "Banquet" } });
+  fireEvent.submit(field);
+  await waitFor(() =>
+    expect(saves()).toContainEqual(
+      expect.objectContaining({ title: "Banquet", trackId: "wars", start: MONTH3 + 20 }),
+    ),
+  );
+
+  // The same item, on the timeline.
+  fireEvent.click(screen.getByRole("radio", { name: "Frise" }));
+  expect(await screen.findByRole("button", { name: /^Noces pourpres, / })).toBeTruthy();
+});
+
+test("Shift + click on a second day adds a period across the days", async () => {
+  withDayItems();
+  await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3 + 1}`);
+  const grid = await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  press(within(grid).getByRole("gridcell", { name: /^5 du 3e mois/ }), { shiftKey: true });
+  const popover = await screen.findByRole("dialog");
+  expect(within(popover).getByText("Du 2 du 3e mois 283 AC au 5 du 3e mois 283 AC")).toBeTruthy();
+  fireEvent.click(within(popover).getByRole("button", { name: "Ajouter" }));
+  await waitFor(() =>
+    expect(saves()).toContainEqual(
+      expect.objectContaining({
+        title: "Nouvelle période",
+        start: MONTH3 + 1,
+        end: MONTH3 + 4,
+        precision: "day",
+      }),
+    ),
+  );
+});
+
+test("an item is dragged to another day, keeps its length, and Ctrl+Z undoes it", async () => {
+  withDayItems();
+  await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3}`);
+  const grid = await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  // The siege (6th to 13th) taken by its bar over the 10th, dropped on the 12th.
+  // jsdom lays nothing out: the day under the pointer is given.
+  const cell = (date: number) =>
+    within(grid).getByRole("gridcell", { name: new RegExp(`^${date} du 3e mois`) });
+  let under = cell(10);
+  Object.assign(document, { elementsFromPoint: () => [under] });
+  const bar = within(grid).getAllByRole("button", { name: /^Siège, / })[1] as HTMLElement;
+  fireEvent.pointerDown(bar, { button: 0, pointerId: 1 });
+  under = cell(12);
+  fireEvent.pointerMove(under, { pointerId: 1 });
+  fireEvent.pointerUp(under, { pointerId: 1 });
+  Reflect.deleteProperty(document, "elementsFromPoint");
+  await waitFor(() =>
+    expect(saves()).toContainEqual(
+      expect.objectContaining({ id: "siege", start: MONTH3 + 7, end: MONTH3 + 14 }),
+    ),
+  );
+
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true }));
+  });
+  await waitFor(() =>
+    expect(stored?.items.find((item) => item.id === "siege")).toMatchObject({
+      start: MONTH3 + 5,
+      end: MONTH3 + 12,
+    }),
+  );
+});
+
+test("Alt + arrows move the selected item by a day or a week; with Shift, stretch its end", async () => {
+  withDayItems();
+  await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3 + 9}`);
+  const grid = await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  fireEvent.click(within(grid).getByRole("button", { name: /^Tournoi, / }));
+  const tenth = within(grid).getByRole("gridcell", { name: /^10 du 3e mois/ });
+  act(() => tenth.focus());
+
+  fireEvent.keyDown(tenth, { key: "ArrowRight", altKey: true });
+  await waitFor(() =>
+    expect(stored?.items.find((item) => item.id === "tourney")?.start).toBe(MONTH3 + 10),
+  );
+  // The focus follows the item.
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^11 du 3e mois/),
+  );
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown", altKey: true });
+  await waitFor(() =>
+    expect(stored?.items.find((item) => item.id === "tourney")?.start).toBe(MONTH3 + 17),
+  );
+  // An event has no end to stretch.
+  fireEvent.keyDown(document.activeElement as Element, {
+    key: "ArrowRight",
+    altKey: true,
+    shiftKey: true,
+  });
+  expect(stored?.items.find((item) => item.id === "tourney")?.end).toBeNull();
+
+  // A month item moves by a month, and stays dated to the month.
+  fireEvent.click(
+    within(screen.getByRole("group", { name: "Tout le mois" })).getByRole("button", {
+      name: /^Robert Baratheon, /,
+    }),
+  );
+  const day = within(await screen.findByRole("grid", { name: /3e mois 283 AC$/ })).getByRole(
+    "gridcell",
+    { name: /^18 du 3e mois/ },
+  );
+  act(() => day.focus());
+  fireEvent.keyDown(day, { key: "ArrowRight", altKey: true });
+  await waitFor(() =>
+    expect(stored?.items.find((item) => item.id === "crowned")).toMatchObject({
+      start: 283 * YEAR + 90,
+      precision: "month",
+    }),
+  );
+});
+
+test("« Ajouter › Un événement » in the calendar puts it on the focused day", async () => {
+  withDayItems();
+  await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3 + 3}`);
+  await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  const add = screen.getByRole("button", { name: "Ajouter" });
+  await act(async () => {
+    add.focus();
+    fireEvent.keyDown(add, { key: "Enter" });
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Un événement" }));
+  await waitFor(() =>
+    expect(saves()).toContainEqual(
+      expect.objectContaining({ start: MONTH3 + 3, end: null, precision: "day" }),
+    ),
+  );
+});

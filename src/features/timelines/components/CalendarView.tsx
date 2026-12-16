@@ -1,15 +1,27 @@
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Grid3x3 } from "lucide-react";
 import {
   type CSSProperties,
+  type FormEvent,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { typeColor } from "@/features/card-types";
 import type { Card, Timeline, TimelineItem, WorldCalendar } from "@/lib/bindings";
@@ -31,6 +43,7 @@ import {
   weekStartOf,
   yearSpan,
 } from "../calendarGrid";
+import { moveItem, stretchItem } from "../edit";
 import { useCalendarWords, useWeekWords } from "../useCalendar";
 
 /** Lines of items a week of the month view shows before « + N ». */
@@ -49,7 +62,37 @@ type Props = {
   onSelect: (id: string | null) => void;
   /** Items left out by the tag filter: shown faded. */
   dimmedIds?: ReadonlySet<string> | undefined;
+  /**
+   * A new item from a day (or days) of the calendar, on a track chosen
+   * there; without it, the calendar is read-only.
+   */
+  onCreate?: (draft: NewItem) => void;
+  /** An item moved by a drag or Alt + arrows; without it, items stay put. */
+  onChange?: (item: TimelineItem) => void;
+  /** The track a new item goes to at first (the last one used). */
+  trackId?: string | undefined;
 };
+
+/** What « Ajouter » of a day makes: an event, or a period over days. */
+export type NewItem = { title: string; trackId: string; start: number; end: number | null };
+
+/** A press on the grid: making a period across days, or moving an item. */
+type Press =
+  | { kind: "days"; from: number; to: number; moved: boolean }
+  | { kind: "item"; item: TimelineItem; grab: number; to: number; moved: boolean };
+
+/** The day under the pointer (its cell, under any item drawn on it). */
+function dayAt(event: PointerEvent): number | null {
+  const under = document.elementsFromPoint?.(event.clientX, event.clientY) ?? [];
+  for (const element of [...under, event.target as Element]) {
+    const day = element.closest?.("[data-day]")?.getAttribute("data-day");
+    if (day !== null && day !== undefined) return Number(day);
+  }
+  return null;
+}
+
+/** How long after a drag its final click is not taken as a click. */
+const CLICK_AFTER_DRAG_MS = 300;
 
 /**
  * A timeline drawn on the world's calendar (ADR 0022): a month (the
@@ -67,6 +110,9 @@ export function CalendarView({
   selectedId,
   onSelect,
   dimmedIds,
+  onCreate,
+  onChange,
+  trackId,
 }: Props) {
   const { t } = useTranslation();
   const words = useCalendarWords();
@@ -90,8 +136,13 @@ export function CalendarView({
     wantsFocus.current = false;
     grid.current?.querySelector<HTMLElement>(`[data-day="${at}"]`)?.focus();
   });
-  // The items of a day, listed in a popover (« + N », or Enter on a day).
-  const [listed, setListed] = useState<number | null>(null);
+  // A day's popover (« + N », Enter or a click on a day): its items, and
+  // « Ajouter » for the days from `from` to `to` when the calendar edits.
+  const [opened, setOpened] = useState<{ day: number; from: number; to: number } | null>(null);
+  const listed = opened?.day ?? null;
+  const openDay = (day: number, from = day, to = day) =>
+    setOpened({ day, from: Math.min(from, to), to: Math.max(from, to) });
+  const editable = onCreate !== undefined;
 
   // « 12 Brume 300 AdA, Forgeron, 2 éléments : Bataille, Couronnement ».
   const dayLabel = (day: number, count: number, titles: string[]) => {
@@ -110,16 +161,46 @@ export function CalendarView({
       return covered.from <= day && day <= covered.to;
     });
 
+  // Alt + arrows move the selected item, as on the timeline: a day (up and
+  // down: a week) for an item dated to the day, else its own unit; with
+  // Shift, left and right stretch a period's end.
+  const selected = timeline.items.find((item) => item.id === selectedId) ?? null;
+  const moveSelected = (key: string, stretch: boolean): boolean => {
+    if (!selected || !onChange) return false;
+    const sideways = key === "ArrowLeft" || key === "ArrowRight";
+    if (!sideways && key !== "ArrowUp" && key !== "ArrowDown") return false;
+    const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+    let next: TimelineItem;
+    if (sideways && stretch) {
+      next = stretchItem(calendar, selected, "end", selected.precision, sign);
+    } else if (sideways) {
+      next = moveItem(calendar, selected, selected.precision, sign);
+    } else if (selected.precision === "day") {
+      next = moveItem(calendar, selected, "day", sign * weekLength(calendar));
+    } else return false;
+    if (next === selected) return true;
+    onChange(next);
+    if (next.precision === "day") {
+      wantsFocus.current = true;
+      onAtChange(next.start);
+    }
+    return true;
+  };
+
   const onCellKey = (event: KeyboardEvent, day: number) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.ctrlKey || event.metaKey) return;
+    if (event.altKey) {
+      if (moveSelected(event.key, event.shiftKey)) event.preventDefault();
+      return;
+    }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       if (scale === "year") {
         wantsFocus.current = true;
         onScaleChange("month");
         onAtChange(day);
-      } else if (dayItems(day).length > 0) {
-        setListed(day);
+      } else if (editable || dayItems(day).length > 0) {
+        openDay(day);
       }
       return;
     }
@@ -152,6 +233,67 @@ export function CalendarView({
       className={className}
     />
   );
+
+  // A press on a day: a click opens it, Shift + click or a drag to another
+  // day makes a period; a press on an item dated to the day drags it.
+  const press = useRef<Press | null>(null);
+  const [pressed, setPressed] = useState<Press | null>(null);
+  // When a press last ended: its click (if the browser sends one) is not a selection.
+  const pressEnded = useRef(0);
+  const onGridPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || scale === "year") return;
+    const target = event.target as Element;
+    const day = dayAt(event);
+    if (day === null) return;
+    const itemId = target.closest("[data-item-id]")?.getAttribute("data-item-id");
+    if (itemId) {
+      const item = timeline.items.find((each) => each.id === itemId);
+      if (!item || !onChange || item.precision !== "day") return;
+      press.current = { kind: "item", item, grab: day, to: day, moved: false };
+    } else {
+      if (!editable || target.closest("button")) return;
+      press.current = event.shiftKey
+        ? { kind: "days", from: at, to: day, moved: true }
+        : { kind: "days", from: day, to: day, moved: false };
+    }
+    setPressed(press.current);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onGridPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const current = press.current;
+    if (!current) return;
+    const day = dayAt(event);
+    if (day === null || day === current.to) return;
+    press.current = { ...current, to: day, moved: true };
+    setPressed(press.current);
+  };
+  const onGridPointerUp = () => {
+    const current = press.current;
+    press.current = null;
+    setPressed(null);
+    if (!current) return;
+    pressEnded.current = performance.now();
+    if (current.kind === "item") {
+      // A press without a move is a click: the item is selected.
+      if (current.to !== current.grab) {
+        onChange?.(moveItem(calendar, current.item, "day", current.to - current.grab));
+      }
+      onSelect(current.item.id);
+      return;
+    }
+    onAtChange(current.to);
+    openDay(current.to, current.from, current.to);
+  };
+  /** The days a press shows: the period being made, or where the item lands. */
+  const pressedDays = (() => {
+    if (!pressed?.moved) return null;
+    if (pressed.kind === "days") {
+      return { from: Math.min(pressed.from, pressed.to), to: Math.max(pressed.from, pressed.to) };
+    }
+    const span = itemSpan(calendar, pressed.item);
+    const delta = pressed.to - pressed.grab;
+    return { from: span.from + delta, to: span.to + delta };
+  })();
 
   // The days are one roving tab stop: the focused day, `at`.
   const cellProps = (day: number) => ({
@@ -224,12 +366,23 @@ export function CalendarView({
       ) : null}
 
       <Popover
-        open={listed !== null}
+        open={opened !== null}
         onOpenChange={(open) => {
-          if (!open) setListed(null);
+          if (!open) setOpened(null);
         }}
       >
-        <div ref={grid} className="min-h-0 flex-1 overflow-auto pb-16">
+        <div
+          ref={grid}
+          // No text selection: a drag across days would scroll the grid with it.
+          className="min-h-0 flex-1 overflow-auto pb-16 select-none"
+          onPointerDown={onGridPointerDown}
+          onPointerMove={onGridPointerMove}
+          onPointerUp={onGridPointerUp}
+          onPointerCancel={() => {
+            press.current = null;
+            setPressed(null);
+          }}
+        >
           {scale === "year" ? (
             <YearView
               calendar={calendar}
@@ -295,8 +448,13 @@ export function CalendarView({
                   datesOf={datesOf}
                   selectedId={selectedId}
                   dimmedIds={dimmedIds}
-                  onSelect={onSelect}
-                  onMore={setListed}
+                  onSelect={(id) => {
+                    // The click that ends a press was already taken by it.
+                    if (performance.now() - pressEnded.current > CLICK_AFTER_DRAG_MS) onSelect(id);
+                  }}
+                  onMore={(day) => openDay(day)}
+                  pressedDays={pressedDays}
+                  draggable={onChange !== undefined}
                   cellProps={cellProps}
                   onCellKey={onCellKey}
                   dayLabel={(day) => {
@@ -308,10 +466,18 @@ export function CalendarView({
             </div>
           )}
         </div>
-        {listed !== null ? (
+        {opened !== null ? (
           <PopoverContent
             align="start"
-            className="w-72"
+            className="w-80"
+            onOpenAutoFocus={(event) => {
+              // Straight to the new item's name.
+              const field = (event.currentTarget as HTMLElement | null)?.querySelector("input");
+              if (field) {
+                event.preventDefault();
+                field.focus();
+              }
+            }}
             onCloseAutoFocus={(event) => {
               // Back on the day, not on the page.
               event.preventDefault();
@@ -319,38 +485,122 @@ export function CalendarView({
             }}
           >
             <p className="mb-2 text-sm font-medium">
-              {t("timelines.calendar.dayItems", {
-                date: formatDate(calendar, listed, "day", words),
-              })}
+              {opened.from === opened.to
+                ? t("timelines.calendar.dayItems", {
+                    date: formatDate(calendar, opened.day, "day", words),
+                  })
+                : t("timelines.calendar.days", {
+                    from: formatDate(calendar, opened.from, "day", words),
+                    to: formatDate(calendar, opened.to, "day", words),
+                  })}
             </p>
-            <ul className="flex flex-col gap-1">
-              {dayItems(listed).map((item) => (
-                <li key={item.id}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto w-full justify-start py-1.5 text-left"
-                    style={{ "--item": typeColor(item.color) } as CSSProperties}
-                    onClick={() => {
-                      onSelect(item.id);
-                      setListed(null);
-                    }}
-                  >
-                    <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--item)]" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{nameOf(item)}</span>
-                      <span className="truncate text-xs font-normal text-muted-foreground">
-                        {datesOf(item)}
+            {opened.from === opened.to && dayItems(opened.day).length > 0 ? (
+              <ul className="mb-2 flex max-h-56 flex-col gap-1 overflow-y-auto">
+                {dayItems(opened.day).map((item) => (
+                  <li key={item.id}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto w-full justify-start py-1.5 text-left"
+                      style={{ "--item": typeColor(item.color) } as CSSProperties}
+                      onClick={() => {
+                        onSelect(item.id);
+                        setOpened(null);
+                      }}
+                    >
+                      <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--item)]" />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{nameOf(item)}</span>
+                        <span className="truncate text-xs font-normal text-muted-foreground">
+                          {datesOf(item)}
+                        </span>
                       </span>
-                    </span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {onCreate ? (
+              <NewItemForm
+                timeline={timeline}
+                trackId={trackId}
+                period={opened.from !== opened.to}
+                onAdd={(title, track) => {
+                  onCreate({
+                    title,
+                    trackId: track,
+                    start: opened.from,
+                    end: opened.from === opened.to ? null : opened.to,
+                  });
+                  setOpened(null);
+                }}
+              />
+            ) : null}
           </PopoverContent>
         ) : null}
       </Popover>
     </section>
+  );
+}
+
+/** « Ajouter » in a day's popover: a name and a track. */
+function NewItemForm({
+  timeline,
+  trackId,
+  period,
+  onAdd,
+}: {
+  timeline: Timeline;
+  trackId: string | undefined;
+  period: boolean;
+  onAdd: (title: string, trackId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [title, setTitle] = useState("");
+  const [track, setTrack] = useState(
+    timeline.tracks.find((each) => each.id === trackId)?.id ?? timeline.tracks[0]?.id ?? "",
+  );
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!track) return;
+    onAdd(title.trim() || t(period ? "timelines.newPeriod" : "timelines.newEvent"), track);
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 border-t border-border pt-2">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-title`}>
+          {t(period ? "timelines.calendar.newPeriod" : "timelines.calendar.newEvent")}
+        </Label>
+        <Input
+          id={`${id}-title`}
+          value={title}
+          maxLength={200}
+          placeholder={t(period ? "timelines.newPeriod" : "timelines.newEvent")}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </div>
+      <div className="flex items-end gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Label htmlFor={`${id}-track`}>{t("timelines.editor.track")}</Label>
+          <Select value={track} onValueChange={setTrack}>
+            <SelectTrigger id={`${id}-track`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {timeline.tracks.map((each) => (
+                <SelectItem key={each.id} value={each.id}>
+                  {each.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button type="submit" size="sm">
+          {t("timelines.calendar.add")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -441,6 +691,8 @@ function WeekRow({
   dimmedIds,
   onSelect,
   onMore,
+  pressedDays,
+  draggable,
   cellProps,
   onCellKey,
   dayLabel,
@@ -459,6 +711,9 @@ function WeekRow({
   dimmedIds: ReadonlySet<string> | undefined;
   onSelect: (id: string) => void;
   onMore: (day: number) => void;
+  /** The days a drag shows (a period being made, or where an item lands). */
+  pressedDays: { from: number; to: number } | null;
+  draggable: boolean;
   cellProps: CellProps;
   onCellKey: CellKey;
   dayLabel: (day: number) => string;
@@ -518,6 +773,10 @@ function WeekRow({
               column < lastColumn && "border-r border-border",
               "focus-visible:relative focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               day === at && "bg-accent/50",
+              pressedDays &&
+                day >= pressedDays.from &&
+                day <= pressedDays.to &&
+                "bg-primary/15 ring-1 ring-primary/50 ring-inset",
             )}
             style={place}
             {...cellProps(day)}
@@ -556,6 +815,7 @@ function WeekRow({
             label={`${nameOf(segment.item)}, ${datesOf(segment.item)}`}
             selected={segment.item.id === selectedId}
             dimmed={dimmedIds?.has(segment.item.id) ?? false}
+            draggable={draggable}
             onSelect={() => onSelect(segment.item.id)}
           />
         ))}
@@ -590,6 +850,7 @@ function SegmentChip({
   label,
   selected,
   dimmed,
+  draggable,
   onSelect,
 }: {
   segment: Segment;
@@ -597,6 +858,7 @@ function SegmentChip({
   label: string;
   selected: boolean;
   dimmed: boolean;
+  draggable: boolean;
   onSelect: () => void;
 }) {
   const { item, first, last, lane, starts, ends } = segment;
@@ -607,6 +869,7 @@ function SegmentChip({
       tabIndex={-1}
       title={label}
       aria-label={label}
+      data-item-id={item.id}
       onClick={onSelect}
       style={
         {
@@ -626,6 +889,7 @@ function SegmentChip({
           : "mx-1 rounded-md hover:bg-accent/70",
         selected && "ring-2 ring-ring",
         dimmed && "opacity-30",
+        draggable && "cursor-grab touch-none",
       )}
     >
       {period ? null : (

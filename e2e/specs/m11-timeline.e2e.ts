@@ -5,7 +5,8 @@
  * - a timeline made with an earliest date, two cards placed on it, one made a period;
  * - « Cité dans » of a card opens the timeline on its item;
  * - an item moved a year later, kept after reopening the world;
- * - the timeline shown as a calendar, its year items in « Toute l'année » (ADR 0022).
+ * - the timeline shown as a calendar, its year items in « Toute l'année » (ADR 0022),
+ *   and an event added on a day there, found on the timeline.
  */
 
 import {
@@ -240,9 +241,23 @@ describe("M11: the timeline", () => {
     });
     await $("aria/Fermer le détail").click();
 
+    // A click on a day adds an event there (#663), and the timeline has it.
+    const day = '//*[@role="gridcell"][starts-with(@aria-label, "15 du 1er mois 284 AC, ")]';
+    await $(day).click();
+    const name = await $('[role="dialog"]').$("aria/Nouvel événement ce jour");
+    await name.waitForDisplayed({ timeoutMsg: "the day did not open its « Ajouter »" });
+    await name.setValue("Tournoi");
+    await $('[role="dialog"]').$("button=Ajouter").click();
+    await $(`${day}[contains(@aria-label, "Tournoi")]`).waitForExist({
+      timeoutMsg: "the new event is not on its day",
+    });
+
     await $('//*[@role="radio"][normalize-space()="Frise"]').click();
     await $("aria/Robert Baratheon, 284 AC").waitForDisplayed({
       timeoutMsg: "the timeline did not come back",
+    });
+    await $("aria/Tournoi, 15 du 1er mois 284 AC").waitForExist({
+      timeoutMsg: "the event made in the calendar is not on the timeline",
     });
   });
 });
