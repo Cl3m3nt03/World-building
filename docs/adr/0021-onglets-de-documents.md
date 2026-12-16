@@ -207,3 +207,17 @@ Chaque étape est une PR, avec `docs/features/00-interface.md` et `02-organisati
 ### Plus tard (hors de cet ADR)
 
 Panneaux empilés verticalement, glisser un document de la sidebar vers un bord, onglets vivants (option C) si le besoin se confirme.
+
+## Addendum (2026-12-16, #676) — la barre du haut en une rangée
+
+Décision de Clément après avoir vu l'étape 1 (#675) : la bande d'onglets, un îlot de verre posé à côté de la pastille des espaces, faisait deux pilules presque identiques côte à côte, et les onglets étaient vite tassés et coupés. Elle remplace les règles 1, 2 et 3 de l'étape 1 ; tout le reste de l'ADR tient (un onglet = un document, ouverture, persistance, étape 2).
+
+1. **Une rangée, plus de grille `1fr auto 1fr`.** Dans l'ordre : le bouton du rail (s'il est replié), l'îlot du monde, les onglets de documents, puis, à droite, les **espaces** (Home, World, Wiki, Quill) et les outils. Les espaces ne sont plus centrés sur la fenêtre : ils sont collés aux outils, en **icônes seules** (nom en infobulle et pour le lecteur d'écran, libellés inchangés), l'actif sur sa pastille qui glisse. Ils ne bougent ni quand des onglets s'ouvrent ou se ferment, ni quand on change d'espace.
+2. **Des onglets sans îlot.** Posés à plat sur la barre, sur le fond du monde, dans l'encre lisible sur ce fond (`on-backdrop`, que le voile calculé garde à 4,5:1). L'actif a l'encre forte et un **soulignement d'accent** ; les espaces gardent leur pastille de verre : les deux ne se ressemblent plus. La croix paraît au survol et au focus, le nom s'efface sous elle au lieu d'être coupé.
+3. **Toute la place entre le monde et les espaces**, du plus large au plus étroit :
+   - les onglets montrent leur nom, de 12 rem jusqu'à **4,5 rem** (nom tronqué) ; avant d'en arriver là, l'îlot du monde se réduit à son image ;
+   - puis les onglets inactifs ne montrent que leur icône, ou la **vignette** de la fiche quand elle a une image (cadrée sur son point focal), l'actif garde son nom (7 rem au moins) ;
+   - puis seulement les onglets **entiers** qui tiennent autour de l'onglet actif, jamais un onglet coupé au bord (plus de défilement horizontal) ;
+   - enfin « Tous les onglets » et « + » seuls.
+   « Tous les onglets » n'apparaît que lorsqu'un onglet n'est plus lisible (icônes ou onglets cachés).
+

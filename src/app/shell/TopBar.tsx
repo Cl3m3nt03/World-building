@@ -76,21 +76,21 @@ export function TopBar({ activeTab, onTabClick, onSearch }: TopBarProps) {
     hasActive: inWorld && tabActive,
   });
   return (
-    // Two equal side columns keep the spaces centred on the window; `minmax`
-    // lets the tabs shrink in theirs rather than push the centre (ADR 0021).
-    <header className="grid h-10 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+    // One row (#676): the world and its document tabs take the room; the
+    // spaces and the tools keep theirs on the right, so the spaces never move.
+    <header className="flex h-10 shrink-0 items-center gap-2">
       {/* Left: the current world, then its document tabs */}
-      <div ref={column} className="flex min-w-0 items-center gap-1">
+      <div ref={column} className="flex min-w-0 flex-1 items-center gap-1">
         {!railShown && <RailToggle className="glass-veil size-10 shrink-0" />}
         <WorldIsland compact={strip.compactIsland} />
-        <DocumentTabStrip mode={strip.mode} inWorld={inWorld} />
+        <DocumentTabStrip layout={strip} inWorld={inWorld} />
       </div>
 
-      {/* Center island: modes */}
+      {/* The spaces: icons only, the active one on the sliding pill */}
       <TabsList
         ref={listRef}
         aria-label={t("shell.tabs.label")}
-        className="glass-veil relative h-10 gap-0.5 rounded-full p-1 group-data-horizontal/tabs:h-10"
+        className="glass-veil relative h-10 shrink-0 gap-0.5 rounded-full p-1 group-data-horizontal/tabs:h-10"
       >
         {pill && (
           <span
@@ -99,44 +99,40 @@ export function TopBar({ activeTab, onTabClick, onSearch }: TopBarProps) {
             style={{ left: pill.left, width: pill.width }}
           />
         )}
-        {TABS.map(({ value, icon: Icon, label }) => {
-          const active = value === activeTab;
-          const trigger = (
-            <TabsTrigger
-              // Radix switches tabs on press (`onValueChange`); the click only
-              // matters on the tab that was already shown, or from the keyboard.
-              onPointerDown={() => {
-                pressedShown.current = value === activeTab;
-              }}
-              onClick={(event) => {
-                if (event.detail === 0 || pressedShown.current) onTabClick(value);
-                pressedShown.current = false;
-              }}
-              key={value}
-              value={value}
-              data-tab={value}
-              aria-label={t(label)}
-              className="relative z-10 h-8 flex-none rounded-full px-3 text-muted-foreground data-[state=active]:border-transparent data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
-            >
-              <Icon />
-              {active && <span>{t(label)}</span>}
-            </TabsTrigger>
-          );
-          return active ? (
-            trigger
-          ) : (
-            <Tooltip key={value}>
-              <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-              <TooltipContent>{t(label)}</TooltipContent>
-            </Tooltip>
-          );
-        })}
+        {TABS.map(({ value, icon: Icon, label }) => (
+          <Tooltip key={value}>
+            {/* A wrapper: the tooltip's own `data-state` must not replace the tab's. */}
+            <TooltipTrigger asChild>
+              <span className="flex">
+                <TabsTrigger
+                  // Radix switches tabs on press (`onValueChange`); the click only
+                  // matters on the tab that was already shown, or from the keyboard.
+                  onPointerDown={() => {
+                    pressedShown.current = value === activeTab;
+                  }}
+                  onClick={(event) => {
+                    if (event.detail === 0 || pressedShown.current) onTabClick(value);
+                    pressedShown.current = false;
+                  }}
+                  key={value}
+                  value={value}
+                  data-tab={value}
+                  aria-label={t(label)}
+                  className="relative z-10 size-8 flex-none rounded-full p-0 text-muted-foreground data-[state=active]:border-transparent data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+                >
+                  <Icon />
+                </TabsTrigger>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t(label)}</TooltipContent>
+          </Tooltip>
+        ))}
       </TabsList>
 
       {/* Right island: actions */}
       <nav
         aria-label={t("shell.actions.label")}
-        className="glass-veil flex h-10 items-center gap-0.5 justify-self-end rounded-full px-1"
+        className="glass-veil flex h-10 shrink-0 items-center gap-0.5 rounded-full px-1"
       >
         <Tooltip>
           <TooltipTrigger asChild>
