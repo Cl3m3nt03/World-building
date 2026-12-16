@@ -115,6 +115,24 @@ describe("ADR 0021: document tabs", () => {
     });
   });
 
+  it("closes the tab of a trashed document; « Annuler » puts it back (#669)", async () => {
+    await sidebarItem("Galadriel").click({ button: "right" });
+    await $(
+      '//*[@role="menuitem"][starts-with(normalize-space(), "Mettre à la corbeille")]',
+    ).click();
+    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond|Fondcombe", {
+      timeoutMsg: "the trashed document kept its tab",
+    });
+    await $(
+      '//li[.//*[normalize-space()="« Galadriel » est dans la corbeille"]]//button[normalize-space()="Annuler"]',
+    ).click();
+    await browser.waitUntil(
+      async () => (await tabNames()).join("|") === "Elrond|Galadriel|Fondcombe",
+      { timeoutMsg: "« Annuler » did not bring the tab back at its place" },
+    );
+    expect(await selectedTab()).toBe("Fondcombe");
+  });
+
   it("brings the tabs back when the world is reopened", async () => {
     await $("button=Mondes").click();
     await $("h1=Mondes").waitForDisplayed();

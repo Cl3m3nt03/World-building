@@ -20,4 +20,5 @@ export {
 } from "./model";
 export { openInNewTab, useNewTabLink, useOpenDocument, wantsNewTab } from "./open";
 export { documentTabsKey, documentTabsQuery } from "./query";
-export { tabsState, useDocumentTabs } from "./store";
+export { type TrashedTab, tabsState, useDocumentTabs } from "./store";
+export { closeTrashedTab, restoreTrashedTab, showActiveTab, showsAgainAfterUndo } from "./trash";
