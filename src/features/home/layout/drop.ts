@@ -78,3 +78,39 @@ export function ghostOf(layout: HomeLayout, id: string, drop: Drop): Ghost | nul
   if (lineIndex < 0) return null;
   return { lineIndex, at: "in", start, span: block.span };
 }
+
+type Box = { left: number; top: number; width: number; height: number };
+
+/**
+ * With the keyboard, the drop target an arrow reaches from `from` (the
+ * carried block): among `targets` (blocks and free places, the carried one
+ * left out), the nearest whose centre lies that way, a straight line
+ * counting more than a slanted one. `null` when there is none.
+ */
+export function keyboardTarget(
+  from: Box,
+  targets: { id: string; rect: Box }[],
+  code: string,
+): string | null {
+  const cx = from.left + from.width / 2;
+  const cy = from.top + from.height / 2;
+  let best: { id: string; score: number } | null = null;
+  for (const { id, rect } of targets) {
+    const dx = rect.left + rect.width / 2 - cx;
+    const dy = rect.top + rect.height / 2 - cy;
+    const [along, across] =
+      code === "ArrowDown"
+        ? [dy, dx]
+        : code === "ArrowUp"
+          ? [-dy, dx]
+          : code === "ArrowRight"
+            ? [dx, dy]
+            : code === "ArrowLeft"
+              ? [-dx, dy]
+              : [0, 0];
+    if (along <= 1) continue;
+    const score = along + 2 * Math.abs(across);
+    if (!best || score < best.score) best = { id, score };
+  }
+  return best?.id ?? null;
+}

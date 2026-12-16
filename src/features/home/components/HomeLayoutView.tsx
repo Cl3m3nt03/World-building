@@ -6,6 +6,7 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
   DragOverlay,
+  type KeyboardCoordinateGetter,
   KeyboardSensor,
   type Over,
   PointerSensor,
@@ -15,12 +16,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import {
-  SortableContext,
-  type SortingStrategy,
-  sortableKeyboardCoordinates,
-  useSortable,
-} from "@dnd-kit/sortable";
+import { SortableContext, type SortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   ArrowDown,
@@ -65,7 +61,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { HomeBlock, HomeBlockKind, HomeLayout, HomeSort } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
-import { applyDrop, type Drop, dropAt, type Ghost, ghostOf } from "../layout/drop";
+import { applyDrop, type Drop, dropAt, type Ghost, ghostOf, keyboardTarget } from "../layout/drop";
 import {
   type BlockOptions,
   COLUMNS,
@@ -99,6 +95,35 @@ const stayInPlace: SortingStrategy = () => null;
 const collision: CollisionDetection = (args) => {
   const within = pointerWithin(args);
   return within.length > 0 ? within : closestCenter(args);
+};
+
+/**
+ * With the keyboard, an arrow carries the block onto the nearest block or
+ * free place that way, centred on it (so that it is the one under it). The
+ * sortable getter aimed at the target's corner, which could leave the block
+ * over itself, at the end of a line above a free place for instance.
+ */
+const homeKeyboardCoordinates: KeyboardCoordinateGetter = (
+  event,
+  { context: { active, collisionRect, droppableRects, droppableContainers } },
+) => {
+  if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.code)) return undefined;
+  event.preventDefault();
+  if (!active || !collisionRect) return undefined;
+  const targets = droppableContainers
+    .getEnabled()
+    .filter((entry) => entry.id !== active.id)
+    .flatMap((entry) => {
+      const rect = droppableRects.get(entry.id);
+      return rect ? [{ id: String(entry.id), rect }] : [];
+    });
+  const id = keyboardTarget(collisionRect, targets, event.code);
+  const rect = id === null ? undefined : droppableRects.get(id);
+  if (!rect) return undefined;
+  return {
+    x: rect.left + rect.width / 2 - collisionRect.width / 2,
+    y: rect.top + rect.height / 2 - collisionRect.height / 2,
+  };
 };
 
 /** Id of the free place of a line, as a drop target. */
@@ -148,7 +173,7 @@ export function HomeLayoutView({
   const lastOver = useRef<UniqueIdentifier | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: homeKeyboardCoordinates }),
   );
   const blocks = flat(layout);
   const title = useBlockTitle();
@@ -234,6 +259,8 @@ export function HomeLayoutView({
         setDragged(blocks.find((block) => block.id === active.id) ?? null)
       }
       onDragMove={onDragMove}
+      // The target can change without a move (the keyboard's), and a move can come before it.
+      onDragOver={onDragMove}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
         setDrop(null);

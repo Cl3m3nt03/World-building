@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { HomeLayout } from "@/lib/bindings";
-import { applyDrop, dropAt, ghostOf } from "./drop";
+import { applyDrop, dropAt, ghostOf, keyboardTarget } from "./drop";
 import { DEFAULT_LAYOUT, moveToLineAt } from "./model";
 
 /** Each line as `id:span` tokens. */
@@ -121,4 +121,18 @@ test("the preview says where the block lands and how wide, and nothing for a dro
     start: 4,
     span: 9,
   });
+});
+
+test("with the keyboard, an arrow reaches the nearest block or free place that way", () => {
+  // « Gérer » at the right of the first line; under it, the graph (left) and a free place (right).
+  const manage = { left: 760, top: 0, width: 220, height: 200 };
+  const targets = [
+    { id: "recent", rect: { left: 40, top: 0, width: 700, height: 300 } },
+    { id: "graph", rect: { left: 40, top: 320, width: 700, height: 360 } },
+    { id: "free:1", rect: { left: 760, top: 320, width: 220, height: 360 } },
+  ];
+  expect(keyboardTarget(manage, targets, "ArrowDown")).toBe("free:1");
+  expect(keyboardTarget(manage, targets, "ArrowLeft")).toBe("recent");
+  expect(keyboardTarget(manage, targets, "ArrowRight")).toBeNull();
+  expect(keyboardTarget(manage, targets, "ArrowUp")).toBeNull();
 });
