@@ -1,96 +1,144 @@
-# ADR 0021 — Onglets de documents
+# ADR 0021 — Onglets de documents et côte à côte
 
-- **Statut** : proposé (2026-11-28)
-- **Contexte** : #592, retour de test (« garder plusieurs documents ouverts en onglets, avec un « + » pour en ajouter »), roadmap V2-M4 (« onglets de documents et panneaux côte à côte »), ADR 0003, 0005, 0012, #583, #586, #604
+- **Statut** : accepté (2026-12-16)
+- **Contexte** : #592, retours de test (« garder plusieurs documents ouverts en onglets dans la barre du haut, avec un « + » pour en ajouter », puis « mettre des documents côte à côte dans World »), roadmap V2-M4 (« onglets de documents et panneaux côte à côte »), ADR 0003, 0005, 0012, #583, #586, #604
 
 ## Contexte
 
 ### La coque aujourd'hui
 
 - **Routage** : TanStack Router, historique en *hash*, routes en code (`src/app/router.tsx`). Un document ouvert **est** une URL : `/world/$worldId/world/card/$cardId`, `…/map/$mapId`, `…/graph/…`, `…/tree/…`, `…/canvas/…`, `…/timeline/…` (`documentRoute`, `src/lib/documentRoute.ts`). Chaque route attend ses données (`ready()`) : la page précédente reste à l'écran jusqu'à ce que la suivante soit prête.
-- **Onglets de la coque** : Home, World, Wiki, Quill, pilotés par l'URL (`WorldLayout`, `TopBar`). Depuis #583, un clic sur World depuis un document ramène à l'accueil de World. Revenir de Wiki à World ramène aussi à son accueil : le document ouvert avant est perdu.
-- **World** : la sidebar redimensionnable (`react-resizable-panels`) et **un seul** document au centre (`WorldWorkspace`). Il n'y a ni panneaux côte à côte ni historique propre à World : seul le wiki a un bouton « Retour » (`router.history.back()`).
-- **dockview** (`dockview-react` 8.4, MIT) est déjà une dépendance, mais seulement dans le panneau « Monde » de Quill (`src/features/quill/panel/WorldPanel.tsx`) : des onglets de fiches et de maps à côté du texte, sa disposition gardée par histoire (`writing_panel.layout`, le `toJSON()` de dockview).
-- **Enregistrements** : un éditeur enregistre quand on le quitte (`useSaveOnLeave`, `src/lib/pendingSaves.ts`) et avant la fermeture du monde (`flushPendingSaves`). Le texte part dans le cache dès le début de l'enregistrement, et un chargement attend les enregistrements en cours du même document (`src/lib/contentSaves.ts`, #586). Changer de route démonte l'éditeur, donc enregistre.
+- **Barre du haut** (`TopBar`, ADR 0003 et 0012) : une grille de trois colonnes `1fr auto 1fr`. À gauche, l'îlot du monde (`WorldIsland`, jusqu'à 16 rem, précédé du bouton du rail quand le rail est caché) ; au centre, les espaces Home, World, Wiki et Quill, toujours centrés sur la fenêtre ; à droite, les actions (recherche, radio, réglages, « Mondes »). L'espace pilote l'URL. Depuis #583, un clic sur World (« Monde ») depuis un document ramène à l'accueil de World. Revenir de Wiki à World ramène aussi à son accueil : le document ouvert avant est perdu.
+- **World** : la sidebar redimensionnable (`react-resizable-panels`) et **un seul** document au centre (`WorldWorkspace`, `src/app/shell/Workspace.tsx`). Il n'y a ni panneaux côte à côte ni historique propre à World : seul le wiki a un bouton « Retour » (`router.history.back()`).
+- **dockview** (`dockview-react` 8.4, MIT) est déjà une dépendance, mais seulement dans le panneau « Monde » de Quill (`src/features/quill/panel/WorldPanel.tsx`) : des onglets de fiches et de maps à côté du texte, sa disposition gardée par histoire (`writing_panel.layout`).
+- **Enregistrements** : un texte s'enregistre peu après la dernière frappe, quand on quitte l'éditeur (`useSaveOnLeave`, `src/lib/pendingSaves.ts`) et avant la fermeture du monde (`flushPendingSaves`). Le texte part dans le cache dès le début de l'enregistrement, et un chargement attend les enregistrements en cours du même document (`src/lib/contentSaves.ts`, #586). Changer de route démonte l'éditeur, donc enregistre.
+- **Raccourcis des éditeurs** : la map, la frise, l'arbre et le lecteur d'histoire écoutent le clavier sur `window` (Ctrl+Z, Suppr, `0` pour tout voir…). Ils supposent être le seul document à l'écran.
 - **Corbeille** : mettre à la corbeille le document ouvert ramène à l'accueil de World ; « Annuler » (#604) le rouvre.
-- **État d'interface** d'un monde : `world.db`, table `ui_state` (ADR 0005), lu avec tolérance et borné par le Rust. Seule la clé `sidebar` existe.
+- **État d'interface** d'un monde : `world.db`, table `ui_state` (ADR 0005), lu avec tolérance et borné par le Rust. Clés existantes : `sidebar`, `home` (ADR 0023).
+- **Fenêtre** : 1024 × 680 au minimum (`tauri.conf.json`).
 
-### Ce que demande le retour de test
+### Ce que demandent les retours de test
 
-Garder plusieurs documents ouverts, passer de l'un à l'autre sans perdre sa place, en ajouter avec un « + ». L'issue demande aussi : fermer, réordonner, Ctrl+Tab et Ctrl+W, onglets retrouvés à la réouverture du monde.
+1. Garder plusieurs documents ouverts **en onglets, dans la barre du haut**, juste après le nom du monde ; passer de l'un à l'autre sans perdre sa place ; en ajouter avec un « + ».
+2. **Un document par onglet** : deux fiches différentes sont dans deux onglets.
+3. Les onglets **reviennent à la réouverture** du monde, tels qu'on les a laissés.
+4. **Mettre des documents côte à côte** dans World (une fiche à côté d'une map, deux fiches), sans que cela crée le moindre lien entre eux : c'est de la disposition, rien d'autre.
+
+L'issue demande aussi : fermer, réordonner, Ctrl+Tab et Ctrl+W.
 
 ## Options
 
-### A. Une barre d'onglets à nous, chaque onglet retient une URL
+### Les onglets
 
-Un **espace de travail** (store Zustand, persisté par le Rust dans `ui_state`) tient la liste des onglets ouverts. L'onglet actif est **la route courante** ; un onglet inactif ne garde que son adresse (genre et identifiant du document). Changer d'onglet, c'est naviguer. Seul le document de l'onglet actif est monté.
+#### A. Une barre d'onglets à nous, chaque onglet retient une URL
 
-- **Effort** : moyen. Une barre d'onglets (liste d'onglets ARIA, glisser avec dnd-kit déjà présent), le store, la persistance, les raccourcis, et les règles d'ouverture.
+Un **espace de travail** (store Zustand, persisté par le Rust dans `ui_state`) tient la liste des onglets ouverts. L'onglet actif est **la route courante** ; un onglet inactif ne garde que son adresse (l'identifiant du document). Changer d'onglet, c'est naviguer. Seul le document de l'onglet actif est monté.
+
+- **Effort** : moyen. Une barre d'onglets (liste d'onglets ARIA, glisser avec dnd-kit déjà présent), le store, la persistance, les raccourcis, les règles d'ouverture.
 - **Risque** : faible. Tout ce qui repose sur l'URL reste vrai : chargement avant affichage, transitions de page, annonce au lecteur d'écran, titre de la fenêtre, liens des mentions, mise en évidence dans la sidebar, préchargement au survol, enregistrement en quittant (#586).
-- **Performance** : une seule page montée, comme aujourd'hui. Revenir sur un onglet recharge sa page depuis le cache de TanStack Query : quasi instantané pour un document déjà vu.
-- **Limite** : un onglet qu'on quitte perd ce qui n'est pas enregistré dans le document : position de défilement d'une fiche, sélection, historique Ctrl+Z de la map ou de la frise, cadrage de la map et zoom de la frise (aujourd'hui recalculés à chaque ouverture, comme quand on change de document). Garder le cadrage par onglet est possible dans le format (un champ de plus par onglet), mais n'est pas prévu ici.
-- **Côte à côte** : à faire nous-mêmes, plus tard (deuxième groupe d'onglets dans un `ResizablePanelGroup`).
+- **Limite** : un onglet qu'on quitte perd ce qui n'est pas enregistré dans le document (défilement, sélection, Ctrl+Z, cadrage de la map, zoom de la frise), comme aujourd'hui quand on change de document.
 
-### B. dockview pour tout World
+#### B. dockview pour tout World
 
 L'espace central de World devient un `DockviewReact` : chaque document est un panneau, dockview donne onglets, glisser, groupes côte à côte et sérialisation.
 
-- **Effort** : élevé. Les documents ne sont plus des routes mais des panneaux : chargement avant affichage, transitions, annonces, titres, liens internes, sidebar et préchargement sont à refaire autour des panneaux, et l'URL ne dit plus ce qui est à l'écran (ou bien il faut synchroniser les deux).
-- **Risque** : moyen à élevé. Les maps (Leaflet), les canvas (Excalidraw) et le graph (canvas, WebGL) n'aiment pas être déplacés dans le DOM ni redimensionnés sans prévenir ; l'expérience du panneau de Quill montre qu'il faut habiller dockview (thème `dockview-theme-bz`) pour les deux modes, et vérifier son clavier et ses libellés, moins complets que ceux de Radix.
-- **Performance** : selon le mode de rendu de dockview, les panneaux inactifs restent montés (mémoire de plusieurs éditeurs lourds à la fois) ou sont recréés : à mesurer.
-- **Gain** : côte à côte et glisser entre groupes tout de suite.
+- **Effort** : élevé. Les documents ne sont plus des routes : chargement, transitions, annonces, titres, liens, sidebar et préchargement sont à refaire, et l'URL ne dit plus ce qui est à l'écran.
+- **Incompatible avec le retour de test** : dockview met ses onglets en tête de chaque groupe, dans la zone de document. Les vouloir dans la barre du haut, c'est se battre contre la bibliothèque.
+- **Risque** : moyen à élevé. Leaflet, Excalidraw et le graph supportent mal d'être déplacés dans le DOM ; le thème et le clavier de dockview sont à compléter.
 
-### C. Comme A, mais les onglets restent vivants
+#### C. Comme A, mais les onglets restent vivants
 
-Même modèle que A, mais les derniers onglets visités restent montés, cachés par `<Activity mode="hidden">` (React 19.2, la version du dépôt est la 19.3). L'état React (défilement, sélection, Ctrl+Z) survit au changement d'onglet. Les effets d'un onglet caché sont arrêtés, donc ses enregistrements « en quittant » partent quand même.
+Les derniers onglets visités restent montés, cachés par `<Activity mode="hidden">` (React 19.2+). Le défilement et le Ctrl+Z survivent au changement d'onglet.
 
-- **Effort** : A, plus le rendu des onglets cachés hors du routeur (qui ne rend qu'une route), plus la vérification de chaque éditeur caché puis remontré (Leaflet, Excalidraw et le graph doivent se redimensionner).
-- **Risque** : moyen. Deux instances d'un même éditeur ne doivent jamais coexister ; un document modifié ailleurs pendant qu'il est caché doit se relire ; le cache de contenu (#586) suppose qu'un éditeur quitte avant qu'un autre lise.
-- **Performance** : la mémoire grandit avec les onglets vivants : il faut une limite (trois ou quatre).
+- **Effort et risque** : A, plus le rendu hors du routeur des onglets cachés, la relecture d'un document modifié pendant qu'il est caché, la mémoire de plusieurs éditeurs lourds. Une limite de trois ou quatre onglets vivants.
 
-### Tableau
+### Le côte à côte
 
-| | A. URL par onglet | B. dockview | C. A + onglets vivants |
-|---|---|---|---|
-| Effort | moyen | élevé | moyen à élevé |
-| Ce qui repose sur l'URL | inchangé | à refaire | inchangé pour l'onglet actif |
-| Garde défilement et Ctrl+Z | ❌ | ✅ (si montés) | ✅ |
-| Côte à côte | plus tard, à nous | ✅ | plus tard, à nous |
-| Accessibilité | Radix, à nous | à compléter | Radix, à nous |
-| Mémoire | une page | plusieurs pages | quelques pages |
-| Nouvelle dépendance | non | non (déjà là) | non |
+#### P1. Un onglet contient 1 à N panneaux
 
-## Recommandation : A, en gardant C pour plus tard
+Un onglet devient une disposition : « Fiche A | Map B » est **un** onglet.
 
-A donne tout ce que demande le retour de test avec le moins de risque : tout ce qui marche par l'URL reste vrai. C pourra s'y ajouter sans changer le format, si garder la position d'un onglet compte vraiment après usage. B est écarté : il remplace le routage de World pour un gain (le côte à côte) qu'on peut obtenir plus tard avec deux groupes.
+- **Contre** : contredit « un document par onglet » ; le nom de l'onglet ne dit plus ce qu'il montre ; un même document peut se retrouver dans deux onglets, donc deux éditeurs du même document (ce que #586 interdit) ; le format change de forme entre l'étape 1 et l'étape 2.
 
-### Le modèle
+#### P2. Les panneaux sont une disposition de l'espace de travail
 
-1. **Les onglets vivent dans World.** Home, World, Wiki et Quill restent les espaces de la coque, en haut. Les onglets de documents forment une barre **en haut du panneau de document**, sous la barre du haut (qui garde ses trois îlots, ADR 0003). Le wiki et Quill n'ont pas d'onglets de documents (Quill a déjà les siens dans son panneau).
-2. **Un onglet = un document** : une fiche, une map, un graph, un arbre, un canvas ou une frise. Le nom, l'icône et la couleur viennent du document (cache des documents) : rien n'est recopié.
-3. **Un document n'est ouvert qu'une fois.** L'ouvrir alors qu'il a déjà un onglet active cet onglet. C'est aussi ce qui garde la règle de #586 : un seul éditeur par document.
-4. **Ouvrir** :
+Les onglets restent **un document chacun**, dans la barre du haut. La zone de document de World se partage en 1 à 3 **panneaux** côte à côte ; chaque panneau **montre un onglet**. Le panneau actif montre l'onglet actif, qui reste la route courante.
+
+- **Pour** : garde la règle « un document par onglet » et « un document n'est ouvert qu'une fois » (donc un seul éditeur par document, #586) ; le format de l'étape 1 ne change pas, il gagne une clé ; l'étape 1 n'a rien à défaire.
+- **Contre** : un panneau qui n'est pas actif monte son document hors de la route : il faut sortir le chargement et la page de chaque genre de document dans un registre commun aux routes et aux panneaux.
+
+#### P3. Un second groupe d'onglets
+
+Deux barres d'onglets, une par moitié. **Contre** : les onglets ne seraient plus dans la barre du haut.
+
+## Décision
+
+**Onglets : A** (C reste possible plus tard sans changer le format). **Côte à côte : P2**, livré comme **étape 2 de cet ADR**, juste après les onglets. L'étape 1 se livre seule et apporte tout ce qui touche aux onglets ; l'étape 2 n'en défait rien.
+
+### Étape 1 — les onglets
+
+1. **Dans la barre du haut, après l'îlot du monde.** La grille `1fr auto 1fr` ne change pas : les espaces Home, World, Wiki et Quill restent centrés sur la fenêtre quel que soit le nombre d'onglets. La colonne de gauche contient, dans l'ordre : le bouton du rail (s'il est caché), l'îlot du monde, puis la **bande d'onglets**, qui prend la place restante de la colonne (`min-w-0`, l'écart habituel avec l'îlot central, jamais par-dessus).
+2. **Notre dessin.** La bande est un îlot de verre (`glass-veil`), de la hauteur des autres (h-10), aux coins de l'îlot du monde. Un onglet est une pastille h-8 : l'icône du genre du document, dans la couleur de son type pour une fiche (ADR 0018), le nom tronqué, et une croix visible au survol, au focus et sur l'onglet actif. L'onglet actif porte le même fond que la pastille de l'espace actif (`bg-secondary`, ombre de voile) ; les autres sont en `text-muted-foreground`. Le **« + »** termine la bande, à l'intérieur de l'îlot, toujours visible. Rien que des tokens : les deux modes et tous les thèmes fonctionnent.
+3. **Place et débordement**, du plus large au plus étroit :
+   - un onglet mesure au plus 12 rem ; quand ils ne tiennent plus à cette largeur, tous rétrécissent également jusqu'à 7 rem ;
+   - en dessous, les onglets inactifs ne montrent plus que leur icône (nom en infobulle), l'onglet actif garde son nom ;
+   - en dessous encore, la bande défile horizontalement (molette, onglet actif toujours amené dans la vue), et un bouton **« Tous les onglets »** (avec leur nombre) apparaît avant le « + » : un menu de tous les onglets, l'actif coché, chacun avec sa croix ;
+   - quand la colonne est trop étroite pour l'îlot du monde et deux onglets (vers 1024 px, la largeur minimale de la fenêtre), l'îlot du monde se réduit à son image (couverture ou atlas), son nom en infobulle et dans son libellé ;
+   - si la place manque encore, la bande se réduit à « Tous les onglets » et au « + ».
+   La largeur se mesure avec un `ResizeObserver` sur la colonne, comme la pastille des espaces.
+4. **Dans World seulement.** Les onglets ne contiennent que des documents de World (fiche, map, graph, arbre, canvas, frise) ; ni pages du wiki ni chapitres de Quill (Quill garde les onglets de son panneau « Monde »). La bande **reste visible dans les quatre espaces**, pour que la barre ne saute pas d'un espace à l'autre ; hors de World, aucun onglet n'est marqué actif, et cliquer un onglet (ou « + ») ramène dans World sur ce document.
+5. **Un onglet = un document.** Le nom, l'icône et la couleur viennent du document (cache des documents) : rien n'est recopié. **Un document n'est ouvert qu'une fois** : l'ouvrir alors qu'il a déjà un onglet active cet onglet.
+6. **Ouvrir** :
    - un clic (sidebar, recherche, mention, Home, « Cité dans ») ouvre le document **dans l'onglet actif** ;
-   - Ctrl+clic, clic du milieu ou « Ouvrir dans un nouvel onglet » (menu du document) l'ouvre dans un nouvel onglet, placé à droite de l'onglet actif ;
+   - **Ctrl+clic**, clic du milieu ou « Ouvrir dans un nouvel onglet » (menu du document) l'ouvre dans un nouvel onglet, placé à droite de l'onglet actif, et l'active ;
    - créer un document l'ouvre dans un nouvel onglet ;
    - **« + »** ouvre un onglet vide, qui montre l'accueil de World (« Commencer avec » et documents récents) jusqu'à ce qu'on y ouvre un document.
-5. **Fermer** : la croix de l'onglet (visible au survol et sur l'onglet actif), le clic du milieu, Ctrl+W. Fermer l'onglet actif active son voisin de droite, sinon de gauche. Fermer le dernier montre l'accueil de World. **Ctrl+Maj+T** rouvre le dernier onglet fermé (les dix derniers, pendant la session).
-6. **Réordonner** : glisser à la souris (dnd-kit) ; au clavier, Ctrl+Maj+flèche gauche ou droite sur l'onglet qui a le focus.
-7. **Clavier** :
-   - la barre est une liste d'onglets ARIA : un seul arrêt de tabulation, flèches pour se déplacer, Entrée ou Espace pour activer, Suppr pour fermer ;
-   - **Ctrl+Tab** et **Ctrl+Maj+Tab** : onglet suivant et précédent, dans l'ordre de la barre, en boucle (Ctrl+Page suivante et Ctrl+Page précédente font de même) ;
-   - écoutés en capture, comme Ctrl+K, pour passer avant un éditeur ; Ctrl+W et Ctrl+Tab doivent être vérifiés dans WebView2, qui peut les réserver.
-8. **Limite** : 20 onglets. Au-delà, ouvrir un nouvel onglet remplace l'onglet actif, avec un message qui le dit. Quand ils ne tiennent plus, les onglets rétrécissent jusqu'à leur icône, puis la barre défile, avec un menu « Tous les onglets ».
-9. **Navigation de la coque** :
-   - aller à Wiki, Quill ou Home puis revenir à World **retrouve l'onglet actif** : c'est le « sans perdre sa place » du retour de test ;
-   - un clic sur World **quand on y est déjà**, sur un document, montre l'accueil de World (règle de #583) **sans fermer d'onglet** : aucun onglet n'est actif, et l'accueil ouvre un document dans un nouvel onglet ;
-   - pas d'historique propre à chaque onglet : « Retour » n'existe que dans le wiki, comme aujourd'hui.
-10. **Corbeille et suppression** : mettre un document à la corbeille ferme son onglet, comme si on le fermait. « Annuler » (#604) le rouvre à sa place. Un document qui n'existe plus ou qui est à la corbeille (supprimé ailleurs, monde copié) est retiré des onglets à la lecture, sans message.
-11. **Enregistrements** : rien ne change dans `contentSaves.ts` ni `pendingSaves.ts`. Changer d'onglet ou fermer l'onglet actif est un changement de route : l'éditeur part, et enregistre en partant. Un onglet inactif n'a pas d'éditeur monté, donc rien en attente. Fermer un onglet ne demande jamais de confirmation (tout s'enregistre seul). Un enregistrement qui échoue après qu'on a quitté le document doit se voir : à vérifier, et sinon un message avec « Rouvrir ».
+7. **Fermer** : la croix, le clic du milieu, Ctrl+W. Fermer l'onglet actif active son voisin de droite, sinon de gauche. Fermer le dernier montre l'accueil de World. **Ctrl+Maj+T** rouvre le dernier onglet fermé (les dix derniers, pendant la session). Jamais de confirmation : tout s'enregistre seul.
+8. **Réordonner** : glisser à la souris (dnd-kit, axe horizontal) ; au clavier, Ctrl+Maj+flèche gauche ou droite sur l'onglet qui a le focus.
+9. **Clavier** :
+   - la bande est une liste d'onglets ARIA (`role="tablist"`, distincte de celle des espaces, avec son propre libellé) : un seul arrêt de tabulation, flèches pour se déplacer, Entrée ou Espace pour activer, Suppr pour fermer, Maj+F10 ou la touche Menu pour le menu de l'onglet ;
+   - **Ctrl+Tab** et **Ctrl+Maj+Tab** : onglet suivant et précédent, dans l'ordre de la bande, en boucle (Ctrl+Page suivante et Ctrl+Page précédente de même) ;
+   - ces raccourcis agissent dans World seulement ; ils sont écoutés en capture, comme Ctrl+K, pour passer avant un éditeur ; Ctrl+W et Ctrl+Tab sont à vérifier dans WebView2, qui peut les réserver.
+10. **Limite : 20 onglets.** Au-delà, ouvrir un nouvel onglet ouvre le document dans l'onglet actif, avec un message qui le dit.
+11. **Navigation de la coque** :
+    - aller à Wiki, Quill ou Home puis revenir à World **retrouve l'onglet actif** : c'est le « sans perdre sa place » ;
+    - un clic sur **World quand on y est déjà**, sur un document, montre l'accueil de World (règle de #583) **sans fermer d'onglet** : aucun onglet n'est actif, et l'accueil ouvre un document dans un nouvel onglet ;
+    - pas d'historique propre à chaque onglet : « Retour » n'existe que dans le wiki, comme aujourd'hui.
+12. **Corbeille et suppression** : mettre un document à la corbeille ferme son onglet. « Annuler » (#604) le rouvre à sa place. Un document inconnu ou à la corbeille (supprimé ailleurs, monde copié) est retiré des onglets à la lecture, sans message.
+13. **Enregistrements** : rien ne change dans `contentSaves.ts` ni `pendingSaves.ts`. Changer d'onglet ou fermer l'onglet actif est un changement de route : l'éditeur part et enregistre en partant. Un onglet inactif n'a pas d'éditeur monté, donc rien en attente. Un enregistrement qui échoue après qu'on a quitté le document doit se voir : à vérifier, et sinon un message avec « Rouvrir ».
+14. **Persistance** : les onglets sont gardés par monde (clé `document_tabs`, plus bas) et rouverts tels quels à l'ouverture du monde, l'onglet actif compris. L'adresse d'un lien profond (`#/world/…/map/…`) passe avant : le document qu'elle désigne devient l'onglet actif.
+
+### Étape 2 — le côte à côte
+
+15. **Des documents indépendants.** Le côte à côte est une disposition de l'espace de travail et rien d'autre : aucun lien, aucune relation, aucune référence n'est créé entre les documents ; pas de défilement synchronisé ; ni le contenu des documents ni l'export du wiki ne savent qu'ils ont été vus ensemble. Fermer le côte à côte ne change aucun document.
+16. **Le modèle (P2).** La zone de document de World (à droite de la sidebar) montre **1 à 3 panneaux** côte à côte, horizontalement, séparés par des poignées de `react-resizable-panels` (déjà utilisé pour la sidebar), avec une largeur minimale de 22 rem par panneau. Chaque panneau montre **un onglet** ; un onglet est dans au plus un panneau ; un document n'ayant qu'un onglet, il n'est jamais dans deux panneaux. Les onglets qui ne sont dans aucun panneau restent dans la bande, comme à l'étape 1.
+17. **Panneau actif.** Un seul panneau est actif : il montre **l'onglet actif**, qui reste **la route courante**. Le titre de la fenêtre, la mise en évidence dans la sidebar, l'annonce au lecteur d'écran et la transition de page suivent le panneau actif. Il porte un contour discret (`--ring`, faible opacité) ; les autres n'ont pas de contour. Dans la bande du haut, les onglets visibles dans un panneau non actif ont un soulignement fin, l'onglet actif son fond habituel.
+18. **Activer un panneau** : un clic ou le focus dans un panneau le rend actif ; la route change (en *replace*, sans entrée d'historique) **sans remonter aucun panneau**. Cliquer dans la bande un onglet visible dans un panneau active ce panneau ; cliquer un onglet qui n'est dans aucun panneau l'affiche **dans le panneau actif** (le document qui y était reste un onglet). Les règles d'ouverture de l'étape 1 valent pour le panneau actif : un clic dans la sidebar ouvre dans l'onglet du panneau actif, Ctrl+clic dans un nouvel onglet affiché dans le panneau actif.
+19. **Créer un panneau** :
+    - **glisser un onglet** de la bande vers la zone de document : pendant le glisser, chaque panneau montre trois zones de dépôt, son bord gauche, son bord droit (une bande d'un quart de sa largeur, surlignée au survol) et son centre. Déposer sur un bord crée un panneau de ce côté, qui montre l'onglet et devient actif ; déposer au centre affiche l'onglet dans ce panneau. Si l'onglet était déjà dans un autre panneau, il s'y déplace et l'ancien panneau se ferme. Un bord est refusé (pas de surlignage) quand il y a déjà trois panneaux ou que la place ne permet pas un panneau de plus à sa largeur minimale ;
+    - **au clavier ou au menu** : le menu d'un onglet (clic droit, Maj+F10, touche Menu) propose « Afficher à droite », « Afficher à gauche » et « Retirer du côte à côte ».
+20. **Fermer un panneau** :
+    - le bouton « Retirer du côte à côte » qui apparaît en haut à droite d'un panneau au survol et au focus (s'il y a au moins deux panneaux) : le panneau se ferme, **l'onglet reste** ;
+    - fermer l'onglet d'un panneau (croix, Ctrl+W) ferme aussi son panneau ;
+    - mettre à la corbeille le document d'un panneau ferme son onglet, donc son panneau ; « Annuler » rouvre l'onglet à sa place dans la bande, affiché dans le panneau actif ;
+    - le voisin de gauche, sinon de droite, prend la place et devient actif si le panneau fermé l'était. Avec un seul panneau, on retrouve exactement l'étape 1.
+21. **Clavier** :
+    - **F6** et **Maj+F6** passent le focus d'une région à l'autre : sidebar, puis chaque panneau de gauche à droite, puis la barre du haut ; le panneau qui reçoit le focus devient actif ;
+    - **Ctrl+1**, **Ctrl+2**, **Ctrl+3** activent le panneau 1, 2 ou 3 (lus sur `event.code`, `Digit1`… : sur un clavier AZERTY, `event.key` vaut « & ») ;
+    - les poignées entre panneaux se règlent aux flèches, comme celle de la sidebar ;
+    - les raccourcis qu'un éditeur écoute sur `window` (Ctrl+Z de la map et de la frise, Suppr, `0`…) n'agissent **que dans le panneau actif** : un contexte `PaneFocus` que chaque éditeur lit avant d'agir. Les écouteurs actuels (map, frise, lecteur d'histoire, arbre) sont à reprendre.
+22. **« Monde » (#583).** Un clic sur World quand on y est déjà, sur un document, montre l'accueil de World **dans toute la zone de document**, sans fermer ni onglet ni panneau : la disposition est gardée, aucun onglet n'est actif. Cliquer ensuite un onglet rend la disposition : s'il est dans un panneau, ce panneau devient actif ; sinon il s'affiche dans le dernier panneau actif. Ouvrir un document depuis l'accueil fait de même, dans un nouvel onglet.
+23. **Rendu.** Les panneaux ne passent plus par l'`<Outlet>` : la zone de document rend un `PaneLayout` qui monte, pour chaque panneau, la **vue du document** de son onglet, avec l'identifiant de l'onglet comme `key`. Changer de panneau actif change la route mais ne remonte rien ; seuls l'ajout, le retrait ou le changement de document d'un panneau montent ou démontent un éditeur. Pour cela, la première PR de l'étape 2 sort de `router.tsx` un **registre des vues de documents** : pour chaque genre, sa fonction de chargement (celle que `ready()` attend aujourd'hui) et son composant. Les routes de documents gardent leur `loader` (chargement avant affichage du panneau actif) ; un panneau non actif charge avec la même fonction et garde son document précédent jusqu'à ce que le suivant soit prêt. Leaflet, Excalidraw et le graph se recalent quand la largeur de leur panneau change (`ResizeObserver`).
+24. **Enregistrements** (`src/lib/contentSaves.ts`, `pendingSaves.ts`) : rien ne change dans ces fichiers.
+    - Plusieurs éditeurs sont montés à la fois, mais **jamais deux pour le même document** (règle 16) : les entrées de `contentSaves` sont par document, elles ne se croisent pas.
+    - Un panneau non actif enregistre comme l'actif : peu après la dernière frappe, et tous avant la fermeture du monde (`flushPendingSaves` attend chaque éditeur monté).
+    - Fermer un panneau, ou y afficher un autre onglet, démonte son éditeur : il enregistre en partant, comme un changement de route.
+    - **Déplacer un onglet** d'un panneau à un autre démonte puis remonte le même document : c'est le cas de #586 (le texte part dans le cache au début de l'enregistrement, le chargement attend les enregistrements en cours). À tester : taper, puis glisser aussitôt l'onglet vers l'autre panneau.
+25. **Persistance** : la disposition est gardée avec les onglets (clé `panes`, plus bas) et revient à la réouverture du monde, tailles comprises.
 
 ### Format
 
-Une nouvelle clé `document_tabs` dans `ui_state` (ADR 0005), sans migration :
+Une nouvelle clé `document_tabs` dans `ui_state` (ADR 0005), **sans migration**. L'étape 1 écrit `tabs` et `active` ; l'étape 2 ajoute `panes`.
 
 ```json
 {
@@ -98,33 +146,64 @@ Une nouvelle clé `document_tabs` dans `ui_state` (ADR 0005), sans migration :
     { "id": "<uuid>", "document": "<id du document>" },
     { "id": "<uuid>", "document": null }
   ],
-  "active": "<uuid de l'onglet>"
+  "active": "<uuid de l'onglet>",
+  "panes": [
+    { "tab": "<uuid d'un onglet>", "size": 55 },
+    { "tab": "<uuid d'un onglet>", "size": 45 }
+  ]
 }
 ```
 
 - `document` vaut `null` pour un onglet vide (« + »). `active` vaut `null` quand l'accueil de World est montré.
+- `panes` liste les panneaux de gauche à droite, avec leur largeur en pourcentage. Absente, vide ou d'un seul panneau : pas de côte à côte, l'onglet actif occupe la zone (l'étape 1 n'écrit jamais `panes`, et l'ignore à la lecture). Quand `active` n'est pas `null` et que le côte à côte est montré, l'onglet actif est dans un panneau.
 - Le genre du document n'est pas recopié : il vient de la table `documents`, comme la route.
-- **Lecture tolérante** : une clé absente ou illisible donne « aucun onglet » ; un onglet illisible, en double ou au-delà de 20 est ignoré ; un document inconnu ou à la corbeille aussi.
-- **Écriture bornée** par le Rust (20 onglets, identifiants valides), avec un court délai côté front, comme la sidebar.
-- À l'ouverture du monde, l'onglet actif est rouvert. L'adresse d'un lien profond (`#/world/…/map/…`) passe avant : le document qu'elle désigne devient l'onglet actif.
-- Cet état ne voyage pas dans l'export du wiki (ADR 0005) et ne concerne pas les thèmes : la barre n'utilise que les tokens, dans les deux modes.
+- **Lecture tolérante** : une clé absente ou illisible donne « aucun onglet » ; un onglet illisible, en double ou au-delà de 20 est ignoré ; un document inconnu ou à la corbeille aussi. Un panneau dont l'onglet est inconnu, un onglet en double dans `panes` ou un panneau au-delà de trois est ignoré ; les tailles sont ramenées à 100 ; s'il reste moins de deux panneaux, pas de côte à côte.
+- **Écriture bornée** par le Rust (20 onglets, 3 panneaux, identifiants valides, tailles entre 0 et 100), avec un court délai côté front, comme la sidebar.
+- Cet état ne voyage pas dans l'export du wiki (ADR 0005) et ne concerne pas les thèmes.
 
-## Questions pour Clément
+## Décisions de Clément
 
-1. **Un clic dans la sidebar** ouvre-t-il le document dans l'onglet actif (Ctrl+clic pour un nouvel onglet), ou toujours dans un nouvel onglet ? *Par défaut : dans l'onglet actif.*
-2. **Où sont les onglets** : en haut du panneau de document, dans World seulement, ou aussi pour les pages du wiki et les chapitres de Quill ? *Par défaut : World seulement.*
-3. **Revenir à World** depuis Wiki ou Quill retrouve le dernier onglet actif (et non plus l'accueil de World) : d'accord ? *Par défaut : oui ; un second clic sur World montre l'accueil.*
-4. **Limite** de 20 onglets ? *Par défaut : 20.*
-5. **Côte à côte** : dans la même livraison, ou après usage des onglets ? *Par défaut : après, en V2-M4.*
+Retours de test du 2026-12-16, et réglages par défaut pour le reste :
+
+1. **Les onglets sont dans la barre du haut**, juste après l'îlot du monde, et non en haut du panneau de document.
+2. **Un document par onglet** : deux fiches différentes sont dans deux onglets.
+3. **Les onglets reviennent** à la réouverture du monde, tels qu'on les a laissés, par monde (`ui_state`, sans migration).
+4. **Le côte à côte** dans World est l'**étape 2 de cet ADR**, juste après les onglets (et non plus « plus tard, en V2-M4 »). Les documents restent indépendants : aucun lien n'est créé entre eux, c'est seulement la disposition de l'espace de travail.
+5. **Un clic dans la sidebar** ouvre dans l'onglet actif ; **Ctrl+clic** dans un nouvel onglet.
+6. **World seulement** : ni pages du wiki ni chapitres de Quill dans les onglets.
+7. **Revenir à World** depuis Wiki, Quill ou Home retrouve l'onglet actif ; un second clic sur World montre l'accueil.
+8. **Limite de 20 onglets.**
+
+## Conséquences
+
+- La barre du haut gagne un îlot ; l'îlot du monde apprend à se réduire à son image aux petites largeurs.
+- À l'étape 2, les documents ne sont plus rendus par l'`<Outlet>` de World mais par le `PaneLayout`, à partir d'un registre des vues de documents partagé avec les routes ; l'URL continue de nommer le document actif, et tout ce qui en dépend reste vrai pour lui.
+- Les éditeurs qui écoutent le clavier sur `window` doivent savoir s'ils sont dans le panneau actif.
+- Le panneau « Monde » de Quill garde dockview ; les deux systèmes ne se croisent pas (Quill et World ne sont jamais montés ensemble).
+- Garder le défilement d'un onglet quitté (option C) reste possible plus tard sans changer le format.
 
 ## Plan de réalisation
 
 Chaque étape est une PR, avec `docs/features/00-interface.md` et `02-organisation.md` à jour.
 
-1. **Rust : état des onglets.** Clé `document_tabs` de `ui_state`, lecture tolérante, écriture bornée, retrait des documents inconnus ou à la corbeille ; commandes `document_tabs` et `set_document_tabs`, bindings, permissions. Tests.
-2. **Front : store et barre.** Store de l'espace de travail, branché sur l'URL ; barre d'onglets (ARIA, deux modes, rétrécissement, menu « Tous les onglets »), « + » et accueil dans un onglet vide ; persistance avec délai ; réouverture à l'ouverture du monde.
-3. **Règles d'ouverture** : clic, Ctrl+clic, clic du milieu, « Ouvrir dans un nouvel onglet » dans les menus des documents, création, un document ouvert une seule fois. Sidebar, recherche, mentions, Home et « Cité dans ».
-4. **Fermer, réordonner, clavier** : croix, clic du milieu, Ctrl+W, Ctrl+Maj+T, Ctrl+Tab, glisser (dnd-kit) et Ctrl+Maj+flèches ; vérification dans WebView2 des raccourcis réservés.
-5. **Coque et corbeille** : retour à World sur l'onglet actif, second clic sur World (#583), corbeille et « Annuler » (#604), test de non-régression de #583 et de #586 (changer d'onglet juste après avoir tapé).
-6. **Recette** : dix documents de chaque genre ouverts, fermés, réordonnés au clavier et à la souris, monde fermé puis rouvert, document mis à la corbeille depuis la sidebar pendant qu'il est ouvert dans un onglet inactif.
-7. **Plus tard (hors de cet ADR)** : côte à côte (deux groupes), puis onglets vivants (option C) si le besoin se confirme.
+### Étape 1 — onglets (livrable seule)
+
+1. **Rust : état des onglets.** Clé `document_tabs` de `ui_state` (lecture tolérante, écriture bornée, `panes` déjà lu et borné mais pas encore utilisé), retrait des documents inconnus ou à la corbeille ; commandes `document_tabs` et `set_document_tabs`, bindings, `build.rs`, permissions. Tests.
+2. **Front : store et bande dans la barre du haut.** Store de l'espace de travail, branché sur l'URL ; bande d'onglets après l'îlot du monde (ARIA, deux modes, rétrécissement, icônes seules, défilement, « Tous les onglets », réduction de l'îlot du monde), « + » et accueil dans un onglet vide ; visible dans les quatre espaces ; persistance avec délai ; réouverture à l'ouverture du monde.
+3. **Règles d'ouverture** : clic dans l'onglet actif, Ctrl+clic, clic du milieu, « Ouvrir dans un nouvel onglet » dans les menus des documents, création, un document ouvert une seule fois, limite de 20. Sidebar, recherche, mentions, Home et « Cité dans ».
+4. **Fermer, réordonner, clavier** : croix, clic du milieu, Ctrl+W, Ctrl+Maj+T, Ctrl+Tab, glisser (dnd-kit) et Ctrl+Maj+flèches, menu de l'onglet ; vérification dans WebView2 des raccourcis réservés.
+5. **Coque et corbeille** : retour à World sur l'onglet actif, second clic sur World (#583), corbeille et « Annuler » (#604), non-régression de #583 et de #586 (changer d'onglet juste après avoir tapé).
+6. **Recette** : documents de chaque genre ouverts, fermés, réordonnés au clavier et à la souris, à 1024 px et à 1920 px de large, monde fermé puis rouvert, document mis à la corbeille depuis la sidebar pendant qu'il est dans un onglet inactif.
+
+### Étape 2 — côte à côte
+
+7. **Registre des vues de documents** (sans changement visible) : chargement et composant de chaque genre sortis de `router.tsx`, utilisés par les routes. Tests de non-régression des routes.
+8. **`PaneLayout`** : 1 à 3 panneaux (`react-resizable-panels`, largeur minimale), un panneau par onglet avec l'onglet pour `key`, panneau actif = route (en *replace*, sans remonter), contour du panneau actif et soulignement des onglets visibles, recalage de Leaflet, Excalidraw et du graph ; lecture et écriture de `panes`.
+9. **Créer et fermer** : glisser un onglet vers un bord ou le centre d'un panneau (zones de dépôt dnd-kit), menu « Afficher à droite / à gauche », « Retirer du côte à côte », fermeture par l'onglet et par la corbeille, règle du voisin.
+10. **Clavier et focus** : F6 et Maj+F6, Ctrl+1 à 3 (`event.code`), contexte `PaneFocus` lu par les écouteurs clavier des éditeurs (map, frise, lecteur d'histoire, arbre), poignées aux flèches.
+11. **« Monde » et enregistrements** : accueil de World dans toute la zone avec la disposition gardée (#583) ; tests de #586 dans le côte à côte (taper puis glisser l'onglet vers l'autre panneau, taper dans un panneau non actif puis fermer le monde).
+12. **Recette** : une fiche et une map, deux fiches, trois panneaux, à 1024 px (un troisième panneau refusé faute de place) et à 1920 px ; vérifier qu'aucune relation ni mention n'apparaît entre les documents ; monde fermé puis rouvert avec la disposition et ses tailles.
+
+### Plus tard (hors de cet ADR)
+
+Panneaux empilés verticalement, glisser un document de la sidebar vers un bord, onglets vivants (option C) si le besoin se confirme.
