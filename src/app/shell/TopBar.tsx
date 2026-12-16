@@ -5,10 +5,13 @@ import { useUiStore } from "@/app/stores/ui";
 import { Button } from "@/components/ui/button";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useDocumentTabs } from "@/features/document-tabs";
 import { RadioButton } from "@/features/radio";
 import { SettingsButton } from "@/features/settings";
 import { useCloseWorld, useCurrentWorld } from "@/features/world";
 import type { TranslationKey } from "@/i18n";
+import { DocumentTabStrip } from "./tabs/DocumentTabStrip";
+import { useStripLayout } from "./tabs/stripLayout";
 import { WorldIsland } from "./WorldIsland";
 import { RailToggle } from "./WorldRail";
 
@@ -24,8 +27,9 @@ const TABS: { value: ShellTab; icon: LucideIcon; label: TranslationKey }[] = [
 type TopBarProps = {
   activeTab: ShellTab;
   /**
-   * A tab was clicked. Also called for the tab already shown: from a page
-   * inside it (the media library, under Home), it leads back to the tab.
+   * The tab already shown was clicked (or a tab was pressed with the
+   * keyboard): from a page inside it (the media library, under Home), it
+   * leads back to the tab. Switching tabs goes through the `Tabs` value.
    */
   onTabClick: (tab: ShellTab) => void;
   /** The global search (Ctrl+K): the World tab and its search field. */
@@ -61,12 +65,25 @@ export function TopBar({ activeTab, onTabClick, onSearch }: TopBarProps) {
   const closeWorld = useCloseWorld();
   const { listRef, pill } = useActivePill(activeTab);
   const railShown = useUiStore((state) => state.worldRail);
+  const column = useRef<HTMLDivElement>(null);
+  const pressedShown = useRef(false);
+  const tabCount = useDocumentTabs((state) => state.tabs.length);
+  const tabActive = useDocumentTabs((state) => state.active !== null);
+  const inWorld = activeTab === "world";
+  const strip = useStripLayout(column, {
+    railButton: !railShown,
+    tabs: tabCount,
+    hasActive: inWorld && tabActive,
+  });
   return (
-    <header className="grid h-10 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2">
-      {/* Left island: current world */}
-      <div className="flex items-center gap-1 justify-self-start">
-        {!railShown && <RailToggle className="glass-veil size-10" />}
-        <WorldIsland />
+    // Two equal side columns keep the spaces centred on the window; `minmax`
+    // lets the tabs shrink in theirs rather than push the centre (ADR 0021).
+    <header className="grid h-10 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+      {/* Left: the current world, then its document tabs */}
+      <div ref={column} className="flex min-w-0 items-center gap-1">
+        {!railShown && <RailToggle className="glass-veil size-10 shrink-0" />}
+        <WorldIsland compact={strip.compactIsland} />
+        <DocumentTabStrip mode={strip.mode} inWorld={inWorld} />
       </div>
 
       {/* Center island: modes */}
@@ -86,7 +103,15 @@ export function TopBar({ activeTab, onTabClick, onSearch }: TopBarProps) {
           const active = value === activeTab;
           const trigger = (
             <TabsTrigger
-              onClick={() => onTabClick(value)}
+              // Radix switches tabs on press (`onValueChange`); the click only
+              // matters on the tab that was already shown, or from the keyboard.
+              onPointerDown={() => {
+                pressedShown.current = value === activeTab;
+              }}
+              onClick={(event) => {
+                if (event.detail === 0 || pressedShown.current) onTabClick(value);
+                pressedShown.current = false;
+              }}
               key={value}
               value={value}
               data-tab={value}

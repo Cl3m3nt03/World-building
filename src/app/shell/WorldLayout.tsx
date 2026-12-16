@@ -8,6 +8,8 @@ import { WorldSettingsDialog } from "@/features/world-settings";
 import { usePageTransition } from "./navigation";
 import { Toaster } from "./Toaster";
 import { type ShellTab, TopBar } from "./TopBar";
+import { useDocumentTabsSession } from "./tabs/useDocumentTabsSession";
+import { useTabActions } from "./tabs/useTabActions";
 
 export const SHELL_TABS = ["home", "world", "wiki", "quill"] as const satisfies readonly ShellTab[];
 
@@ -46,7 +48,8 @@ export function tabFromPath(pathname: string): ShellTab | undefined {
 
 /**
  * Layout of an open world (ADR 0003): three-island top bar, then the active
- * tab's route. The tabs are driven by the URL. Ctrl+K opens the search.
+ * tab's route. The tabs are driven by the URL, the document tabs too (ADR
+ * 0021). Ctrl+K opens the search.
  */
 export function WorldLayout() {
   const { worldId } = useParams({ from: "/world/$worldId" });
@@ -60,6 +63,9 @@ export function WorldLayout() {
   const setCardTypesOpen = useUiStore((state) => state.setCardTypesOpen);
   const { data: world } = useCurrentWorld();
   const requestSearch = useUiStore((state) => state.requestSearch);
+  // The document tabs (ADR 0021): read when the world opens, kept with the URL.
+  useDocumentTabsSession(worldId);
+  const { showActive } = useTabActions();
   // Another tab: the page enters from its side. The tab follows the URL at
   // once; the page, from the matches the router has finished loading, so
   // the old page stays, untouched, until the new one is there.
@@ -95,7 +101,10 @@ export function WorldLayout() {
     <Tabs
       value={tab}
       onValueChange={(value) => {
-        if (isShellTab(value)) void navigate({ to: TAB_ROUTES[value], params: { worldId } });
+        if (!isShellTab(value)) return;
+        // Back to World from another space: its active document tab (ADR 0021).
+        if (value === "world") showActive();
+        else void navigate({ to: TAB_ROUTES[value], params: { worldId } });
       }}
       className="flex h-full flex-col gap-2 p-2"
     >
@@ -108,7 +117,10 @@ export function WorldLayout() {
           // under World) highlights that tab: a click on it must still lead back
           // to the tab's home. Only the tab's own home page is left as it is.
           onTabClick={(value) => {
-            if (pathname !== tabPath(value, worldId))
+            // Back to World from another space: its active document tab
+            // (ADR 0021). From World itself, its home (#583).
+            if (value === "world" && pathTab !== "world") showActive();
+            else if (pathname !== tabPath(value, worldId))
               void navigate({ to: TAB_ROUTES[value], params: { worldId } });
           }}
         />
