@@ -257,3 +257,71 @@ async fn replacing_links_only_touches_one_detail() {
     let details: Vec<&str> = to_rohan.iter().map(|l| l.detail.as_str()).collect();
     assert_eq!(details, ["prop-allies", "prop-birthplace"]);
 }
+
+#[tokio::test]
+async fn the_home_lists_documents_by_opening_change_or_creation() {
+    let fx = Fixture::new().await;
+    let mut ids = Vec::new();
+    for title in ["A", "B", "C"] {
+        ids.push(
+            create(fx.pool(), DocumentKind::Map, title)
+                .await
+                .unwrap()
+                .id,
+        );
+    }
+    let (a, b, c) = (&ids[0], &ids[1], &ids[2]);
+    // Created A, B, C; changed B, then A, then C; opened C then A (B never).
+    for (id, created, updated, opened) in [
+        (
+            a,
+            "2026-01-01T00:00:00Z",
+            "2026-02-02T00:00:00Z",
+            Some("2026-03-02T00:00:00Z"),
+        ),
+        (b, "2026-01-02T00:00:00Z", "2026-02-01T00:00:00Z", None),
+        (
+            c,
+            "2026-01-03T00:00:00Z",
+            "2026-02-03T00:00:00Z",
+            Some("2026-03-01T00:00:00Z"),
+        ),
+    ] {
+        sqlx::query!(
+            "UPDATE documents SET created_at = ?, updated_at = ?, opened_at = ? WHERE id = ?",
+            created,
+            updated,
+            opened,
+            id
+        )
+        .execute(fx.pool())
+        .await
+        .unwrap();
+    }
+    let order = |listed: Vec<ListedDocument>| -> Vec<String> {
+        listed.into_iter().map(|document| document.title).collect()
+    };
+
+    assert_eq!(
+        order(listed(fx.pool(), HomeSort::Opened, 10).await.unwrap()),
+        ["A", "C"]
+    );
+    assert_eq!(
+        order(listed(fx.pool(), HomeSort::Updated, 10).await.unwrap()),
+        ["C", "A", "B"]
+    );
+    assert_eq!(
+        order(listed(fx.pool(), HomeSort::Newest, 10).await.unwrap()),
+        ["C", "B", "A"]
+    );
+    assert_eq!(
+        order(listed(fx.pool(), HomeSort::Oldest, 2).await.unwrap()),
+        ["A", "B"]
+    );
+    // A document in the trash is not listed.
+    trash(fx.pool(), a).await.unwrap();
+    assert_eq!(
+        order(listed(fx.pool(), HomeSort::Oldest, 10).await.unwrap()),
+        ["B", "C"]
+    );
+}

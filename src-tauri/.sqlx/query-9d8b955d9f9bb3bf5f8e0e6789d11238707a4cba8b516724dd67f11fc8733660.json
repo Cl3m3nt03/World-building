@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE documents SET created_at = ?, updated_at = ?, opened_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "9d8b955d9f9bb3bf5f8e0e6789d11238707a4cba8b516724dd67f11fc8733660"
+}
