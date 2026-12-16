@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
-import { type CardType, commands } from "@/lib/bindings";
+import { useCallback, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { useToasts } from "@/app/stores/toasts";
+import { useDocumentTabs } from "@/features/document-tabs";
+import { type Card, type CardType, commands } from "@/lib/bindings";
 import { loadAfterSaves, saveContent } from "@/lib/contentSaves";
 import { unwrap } from "@/lib/ipc";
 import { cardKeys, documentKeys } from "../hooks/keys";
@@ -37,10 +40,36 @@ export function useCardContent(cardId: string) {
  */
 export function useSaveCardContent(cardId: string) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  // A save that fails once its editor is gone (a tab changed or closed, ADR
+  // 0021) has no editor left to show it: a notification does, with a way back.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const mutation = useMutation({
     mutationFn: (blocks: Block[]) =>
       unwrap(commands.setCardContent(cardId, JSON.stringify(blocks))),
     scope: { id: `card-content:${cardId}` },
+    onError: () => {
+      if (mounted.current) return;
+      const title = queryClient.getQueryData<Card>(cardKeys.detail(cardId))?.title ?? "";
+      const open = useDocumentTabs.getState().opener;
+      useToasts.getState().show({
+        tone: "error",
+        message: t("cards.saveFailedAway", { title }),
+        ...(open && {
+          action: {
+            label: t("cards.saveFailedReopen"),
+            altText: t("cards.saveFailedReopenAlt", { title }),
+            run: () => open("card", cardId),
+          },
+        }),
+      });
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: [...documentKeys.all(), "backlinks"] });
       // The card's text is searched (sidebar and wiki): its words may have changed (#598).

@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
+import { showActiveTab, showsAgainAfterUndo } from "@/features/document-tabs";
 import { useSetWikiVisible, useWikiPages } from "@/features/wiki/hooks/useWiki";
 import type { Card, CardType } from "@/lib/bindings";
 import { wikiCardRoute } from "@/lib/documentRoute";
@@ -357,9 +358,14 @@ export function CardPage() {
                         trash.mutate(
                           {
                             id: cardId,
-                            // Undone while still on the empty workspace: the card opens again.
+                            // Undone with nothing else shown since: the card opens again, in its tab.
                             onUndone: () => {
-                              if (router.state.location.pathname === `/world/${worldId}/world`) {
+                              if (
+                                showsAgainAfterUndo(
+                                  cardId,
+                                  router.state.location.pathname === `/world/${worldId}/world`,
+                                )
+                              ) {
                                 void router.navigate({
                                   to: "/world/$worldId/world/card/$cardId",
                                   params: { worldId, cardId },
@@ -368,8 +374,15 @@ export function CardPage() {
                             },
                           },
                           {
+                            // Its tab closed: the one that took its place shows (ADR 0021).
                             onSuccess: () =>
-                              void navigate({ to: "/world/$worldId/world", params: { worldId } }),
+                              showActiveTab(
+                                () =>
+                                  void navigate({
+                                    to: "/world/$worldId/world",
+                                    params: { worldId },
+                                  }),
+                              ),
                           },
                         )
                       }
