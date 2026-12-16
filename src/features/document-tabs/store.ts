@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { DocumentKind } from "@/lib/bindings";
 import { type ClosedTab, MAX_CLOSED, NO_TABS, type TabsState } from "./model";
+import { NO_PANES, type Pane, type PanesState, reconcile } from "./panes";
 
 /** The tab of a document put in the trash, kept for its « Annuler » (#604). */
 export type TrashedTab = ClosedTab & {
@@ -16,6 +17,21 @@ export type TrashedTab = ClosedTab & {
 export const NEW_TAB_REQUEST_MS = 3000;
 
 type DocumentTabsStore = TabsState & {
+  /** The side-by-side layout (step 2): its panes, the focused one. */
+  layout: PanesState;
+  /** Changes the layout; the tabs stay as they are. */
+  setLayout: (change: (layout: PanesState, tabs: TabsState) => PanesState | null) => void;
+  /**
+   * What a document keeps of its view in the address (a timeline's frieze or
+   * calendar, scale and day), by document, for the session: the active pane
+   * keeps it in the URL as before; shown elsewhere, or shown again, the
+   * document finds it here.
+   */
+  views: Record<string, Record<string, unknown>>;
+  rememberView: (document: string, view: Record<string, unknown>) => void;
+  /** The document area's width, in rem (ui only): whether one more pane fits. */
+  areaWidth: number;
+  setAreaWidth: (width: number) => void;
   /** The world these tabs belong to; `null` until a world's tabs are read. */
   worldId: string | null;
   /**
@@ -44,7 +60,7 @@ type DocumentTabsStore = TabsState & {
   opener: ((kind: DocumentKind, id: string) => void) | null;
   setOpener: (opener: ((kind: DocumentKind, id: string) => void) | null) => void;
   /** The tabs read from a world (ADR 0021: reopened as they were left). */
-  hydrate: (worldId: string, saved: TabsState) => void;
+  hydrate: (worldId: string, saved: TabsState & { panes?: Pane[] }) => void;
   /** Applies an operation of `model.ts`. */
   update: (change: (state: TabsState) => TabsState) => void;
   /** `document`, opened next, goes to a new tab. */
@@ -62,6 +78,20 @@ type DocumentTabsStore = TabsState & {
  */
 export const useDocumentTabs = create<DocumentTabsStore>()((set, get) => ({
   ...NO_TABS,
+  layout: NO_PANES,
+  setLayout: (change) =>
+    set((state) => {
+      const tabs = { tabs: state.tabs, active: state.active };
+      const next = change(state.layout, tabs);
+      return next ? { layout: reconcile(next, tabs) } : {};
+    }),
+  views: {},
+  rememberView: (document, view) =>
+    set((state) =>
+      state.views[document] === view ? {} : { views: { ...state.views, [document]: view } },
+    ),
+  areaWidth: 0,
+  setAreaWidth: (areaWidth) => set({ areaWidth }),
   worldId: null,
   nextInNewTab: null,
   closed: [],
@@ -97,14 +127,18 @@ export const useDocumentTabs = create<DocumentTabsStore>()((set, get) => ({
       worldId,
       tabs: saved.tabs,
       active: saved.active,
+      layout: reconcile({ panes: saved.panes ?? [], focus: 0 }, saved),
       nextInNewTab: null,
       closed: [],
       trashed: {},
+      views: {},
     }),
   update: (change) =>
     set((state) => {
       const next = change({ tabs: state.tabs, active: state.active });
-      return { tabs: next.tabs, active: next.active };
+      // The panes follow the tabs: a closed tab leaves its pane, the active
+      // tab is always in one while the layout shows.
+      return { tabs: next.tabs, active: next.active, layout: reconcile(state.layout, next) };
     }),
   requestNewTab: (document) => set({ nextInNewTab: { document, at: Date.now() } }),
   takeNewTab: (document) => {

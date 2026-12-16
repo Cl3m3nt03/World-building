@@ -10,9 +10,21 @@ import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dn
 import { CSS } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
-import { ArrowLeft, ArrowRight, Compass, CopyX, Layers, Plus, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Compass,
+  CopyX,
+  Layers,
+  PanelLeft,
+  PanelRight,
+  PanelRightClose,
+  Plus,
+  X,
+} from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useToasts } from "@/app/stores/toasts";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -32,7 +44,13 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCardTypes } from "@/features/card-types";
 import { cardQuery } from "@/features/cards";
-import { type DocumentTab, useDocumentTabs } from "@/features/document-tabs";
+import {
+  type DocumentTab,
+  removePane,
+  roomForAnother,
+  showBeside,
+  useDocumentTabs,
+} from "@/features/document-tabs";
 import { AssetImage } from "@/features/media";
 import { documentVisual } from "@/features/sidebar";
 import type { TreeDocument } from "@/lib/bindings";
@@ -121,6 +139,35 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
   const storedActive = useDocumentTabs((state) => state.active);
   const active = inWorld ? storedActive : null;
   const { activateTab, close, closeOthers, move, add, documents } = useTabActions();
+  const panes = useDocumentTabs((state) => state.layout.panes);
+  const setLayout = useDocumentTabs((state) => state.setLayout);
+  // « Afficher à droite / à gauche » (ADR 0021, step 2): the tab in a pane
+  // beside the active one, made active; refused, with a message, when a pane
+  // more would not fit.
+  const showTabBeside = (id: string, side: "left" | "right") => {
+    const store = useDocumentTabs.getState();
+    const moving = store.layout.panes.some((pane) => pane.tab === id);
+    if (!moving && !roomForAnother(store.layout, store.areaWidth)) {
+      useToasts.getState().show({ message: t("panes.noRoom") });
+      return;
+    }
+    let placed = false;
+    setLayout((current, state) => {
+      const next = showBeside(current, state, id, side);
+      placed = next !== null;
+      return next;
+    });
+    if (placed) activateTab(id, { replace: true });
+  };
+  const removeTabPane = (id: string) => {
+    const store = useDocumentTabs.getState();
+    if (id === store.active) {
+      const at = store.layout.panes.findIndex((pane) => pane.tab === id);
+      const neighbour = store.layout.panes[at - 1] ?? store.layout.panes[at + 1];
+      if (neighbour) activateTab(neighbour.tab, { replace: true });
+    }
+    setLayout((current) => removePane(current, id));
+  };
   // A press that moves the pointer drags the tab; a plain click still shows it.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const visual = useTabVisual(documents);
@@ -243,6 +290,10 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
                     onActivate={() => activateTab(tab.id)}
                     onClose={() => closeTab(tab.id)}
                     onCloseOthers={() => closeOthers(tab.id)}
+                    inPane={panes.some((pane) => pane.tab === tab.id)}
+                    canShowBeside={inWorld && active !== null && tab.id !== active}
+                    onShowBeside={(side) => showTabBeside(tab.id, side)}
+                    onRemovePane={() => removeTabPane(tab.id)}
                     onMove={(step) => moveTab(tab.id, step)}
                     onKeyDown={(event) => onKeyDown(event, tab)}
                     onFocus={() => setFocusId(tab.id)}
@@ -299,6 +350,12 @@ type TabItemProps = {
   onActivate: () => void;
   onClose: () => void;
   onCloseOthers: () => void;
+  /** Shown in a pane of the side by side (step 2). */
+  inPane: boolean;
+  /** « Afficher à droite / à gauche » applies: beside the active tab, in World. */
+  canShowBeside: boolean;
+  onShowBeside: (side: "left" | "right") => void;
+  onRemovePane: () => void;
   onMove: (step: number) => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   onFocus: () => void;
@@ -322,6 +379,10 @@ function TabItem({
   onActivate,
   onClose,
   onCloseOthers,
+  inPane,
+  canShowBeside,
+  onShowBeside,
+  onRemovePane,
   onMove,
   onKeyDown,
   onFocus,
@@ -403,6 +464,21 @@ function TabItem({
         <CopyX />
         {t("documentTabs.menu.closeOthers")}
       </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem disabled={!canShowBeside} onSelect={() => onShowBeside("right")}>
+        <PanelRight />
+        {t("documentTabs.menu.showRight")}
+      </ContextMenuItem>
+      <ContextMenuItem disabled={!canShowBeside} onSelect={() => onShowBeside("left")}>
+        <PanelLeft />
+        {t("documentTabs.menu.showLeft")}
+      </ContextMenuItem>
+      {inPane && (
+        <ContextMenuItem onSelect={onRemovePane}>
+          <PanelRightClose />
+          {t("documentTabs.menu.removePane")}
+        </ContextMenuItem>
+      )}
       <ContextMenuSeparator />
       <ContextMenuItem disabled={first} onSelect={() => onMove(-1)}>
         <ArrowLeft />

@@ -19,6 +19,17 @@ export {
   tabOf,
 } from "./model";
 export { openInNewTab, useNewTabLink, useOpenDocument, wantsNewTab } from "./open";
+export {
+  MAX_PANES,
+  NO_PANES,
+  PANE_MIN_REM,
+  type Pane,
+  type PanesState,
+  removePane,
+  resize,
+  roomForAnother,
+  showBeside,
+} from "./panes";
 export { documentTabsKey, documentTabsQuery } from "./query";
 export { type TrashedTab, tabsState, useDocumentTabs } from "./store";
 export { closeTrashedTab, restoreTrashedTab, showActiveTab, showsAgainAfterUndo } from "./trash";

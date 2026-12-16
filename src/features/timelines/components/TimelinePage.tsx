@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useMatch, useNavigate, useParams } from "@tanstack/react-router";
 import {
   BookOpen,
   CalendarDays,
@@ -35,6 +35,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCardList } from "@/features/cards";
 import { useMarkOpened } from "@/features/cards/hooks/useCards";
+import { useDocumentTabs } from "@/features/document-tabs";
 import { useSetWikiVisible, useWikiPages } from "@/features/wiki/hooks/useWiki";
 import type { Card, DatePrecision, Timeline, TimelineItem, WorldCalendar } from "@/lib/bindings";
 import { documentRoute, wikiTimelineRoute } from "@/lib/documentRoute";
@@ -58,6 +59,54 @@ function TitleField({ timeline }: { timeline: Timeline }) {
   const { t } = useTranslation();
   const rename = useRenameTimeline(timeline.id);
   return <DocumentTitleField title={timeline.title} label={t("timelines.title")} rename={rename} />;
+}
+
+type SearchPatch = { [K in keyof TimelineSearch]?: TimelineSearch[K] | undefined };
+
+/** `patch` applied to `search`: a key set to `undefined` leaves it. */
+function patched(search: TimelineSearch, patch: SearchPatch): TimelineSearch {
+  const next: Record<string, unknown> = { ...search };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+  }
+  return next as TimelineSearch;
+}
+
+/**
+ * The timeline's view (frieze or calendar, scale, day, the card asked for):
+ * in the address while the timeline is the route, as before; it is also
+ * remembered for the session (ADR 0021, step 2), so that the timeline keeps
+ * it in a pane that is not the route, and finds it again when it is.
+ */
+function useTimelineAddress(timelineId: string): [TimelineSearch, (patch: SearchPatch) => void] {
+  const navigate = useNavigate();
+  const match = useMatch({
+    from: "/world/$worldId/world/timeline/$timelineId",
+    shouldThrow: false,
+  });
+  const routed = match?.params.timelineId === timelineId;
+  const remembered = useDocumentTabs((state) => state.views[timelineId]) as
+    | TimelineSearch
+    | undefined;
+  const rememberView = useDocumentTabs((state) => state.rememberView);
+  const routedSearch = routed ? match.search : undefined;
+  useEffect(() => {
+    if (routedSearch) rememberView(timelineId, routedSearch);
+  }, [routedSearch, timelineId, rememberView]);
+  if (routedSearch) {
+    return [
+      routedSearch,
+      (patch) =>
+        void navigate({
+          from: "/world/$worldId/world/timeline/$timelineId",
+          search: (previous) => patched(previous, patch),
+          replace: true,
+        }),
+    ];
+  }
+  const own = remembered ?? {};
+  return [own, (patch) => rememberView(timelineId, patched(own, patch))];
 }
 
 /** A timeline, opened in the World tab (M11). */
@@ -87,8 +136,12 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const navigate = useNavigate();
   const { worldId } = useParams({ from: "/world/$worldId" });
+  // Frise or Calendrier (ADR 0022): the address keeps the view, the scale
+  // and the day, so the calendar reopens where it was; in a pane beside
+  // another document (ADR 0021), the timeline keeps them itself.
+  const [search, setSearch] = useTimelineAddress(timeline.id);
   // « Cité dans » asks for a card: its first item is shown, centred and selected.
-  const { card: focusCard } = useSearch({ from: "/world/$worldId/world/timeline/$timelineId" });
+  const focusCard = search.card;
   const focusId = focusCard
     ? (timeline.items.find((item) => item.cardId === focusCard)?.id ?? null)
     : null;
@@ -105,29 +158,12 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
   const [addingCards, setAddingCards] = useState<{ trackId: string; date: DateValue } | null>(null);
   const selected = timeline.items.find((item) => item.id === selectedId) ?? null;
 
-  // Frise or Calendrier (ADR 0022): the address keeps the view, the scale
-  // and the day, so the calendar reopens where it was.
-  const search = useSearch({ from: "/world/$worldId/world/timeline/$timelineId" });
   const display = search.view === "calendar" ? "calendar" : "timeline";
   const scale: CalendarScale = search.scale ?? "month";
   const [openDay] = useState(() =>
     openingDay(timeline.items, selected, timeline.bounds.from?.days ?? null),
   );
   const at = search.at ?? openDay;
-  const setSearch = (patch: { [K in keyof TimelineSearch]?: TimelineSearch[K] | undefined }) =>
-    void navigate({
-      from: "/world/$worldId/world/timeline/$timelineId",
-      search: (previous) => {
-        // A key set to `undefined` leaves the address.
-        const next: Record<string, unknown> = { ...previous };
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === undefined) delete next[key];
-          else next[key] = value;
-        }
-        return next as TimelineSearch;
-      },
-      replace: true,
-    });
   // Back from the calendar, the timeline opens centred on its day.
   const [backAt, setBackAt] = useState<number | null>(null);
   const showDisplay = (next: "timeline" | "calendar") => {

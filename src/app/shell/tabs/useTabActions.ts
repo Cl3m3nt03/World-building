@@ -41,25 +41,31 @@ export function useTabActions() {
 
   /** Shows a tab: its document, or World's home. */
   const show = useCallback(
-    (tab: DocumentTab | undefined) => {
+    (tab: DocumentTab | undefined, { replace = false }: { replace?: boolean } = {}) => {
       if (!worldId) return;
       // A document not known yet (the list is loading) falls back to the home.
       const document = tab?.document ? documents.get(tab.document) : undefined;
-      void navigate(
-        document
-          ? documentRoute(worldId, document.kind, document.id)
-          : { to: "/world/$worldId/world", params: { worldId } },
-      );
+      if (!document) {
+        void navigate({ to: "/world/$worldId/world", params: { worldId }, replace });
+        return;
+      }
+      // Its view kept for the session (a timeline's calendar), back in the address.
+      const view = useDocumentTabs.getState().views[document.id];
+      void navigate({
+        ...documentRoute(worldId, document.kind, document.id),
+        ...(view && { search: view as never }),
+        replace,
+      });
     },
     [worldId, documents, navigate],
   );
 
   /** A click on a tab: it becomes active, in World. */
   const activateTab = useCallback(
-    (id: string) => {
+    (id: string, options?: { replace?: boolean }) => {
       const store = useDocumentTabs.getState();
       store.update((state) => activate(state, id));
-      show(activeTab(tabsState()));
+      show(activeTab(tabsState()), options);
     },
     [show],
   );

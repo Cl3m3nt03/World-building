@@ -93,7 +93,10 @@ export function useDocumentTabsSession(worldId: string) {
     clearTimeout(timer.current);
     pending.current = false;
     hydrating.current = true;
-    useDocumentTabs.getState().hydrate(worldId, readTabs(saved));
+    useDocumentTabs.getState().hydrate(worldId, {
+      ...readTabs(saved),
+      panes: (saved.panes ?? []).map((pane) => ({ tab: pane.tab, size: pane.size ?? 0 })),
+    });
     hydrating.current = false;
     first.current = true;
     synced.current = null;
@@ -108,9 +111,12 @@ export function useDocumentTabsSession(worldId: string) {
     clearTimeout(timer.current);
     if (!pending.current) return undefined;
     pending.current = false;
-    const { worldId: owner, tabs, active } = useDocumentTabs.getState();
-    // A failure only loses the tabs; nothing to show for it.
-    return owner === worldId ? commands.setDocumentTabs({ tabs, active }) : undefined;
+    const { worldId: owner, tabs, active, layout } = useDocumentTabs.getState();
+    // A failure only loses the tabs; nothing to show for it. The panes go
+    // only with a side by side (step 2 of ADR 0021).
+    const state =
+      layout.panes.length >= 2 ? { tabs, active, panes: layout.panes } : { tabs, active };
+    return owner === worldId ? commands.setDocumentTabs(state) : undefined;
   }, [worldId]);
   usePendingSave(save);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -119,7 +125,13 @@ export function useDocumentTabsSession(worldId: string) {
     () =>
       useDocumentTabs.subscribe((state, previous) => {
         if (hydrating.current || state.worldId !== worldId) return;
-        if (state.tabs === previous.tabs && state.active === previous.active) return;
+        if (
+          state.tabs === previous.tabs &&
+          state.active === previous.active &&
+          state.layout.panes === previous.layout.panes
+        ) {
+          return;
+        }
         pending.current = true;
         clearTimeout(timer.current);
         timer.current = setTimeout(save, SAVE_DELAY_MS);
