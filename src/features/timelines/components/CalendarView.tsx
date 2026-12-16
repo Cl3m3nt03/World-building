@@ -411,7 +411,12 @@ export function CalendarView({
             >
               {/* biome-ignore lint/a11y/useSemanticElements: see the grid */}
               {/* biome-ignore lint/a11y/useFocusableInteractive: the days take the focus, not their rows */}
-              <div role="row" className="grid border-b border-border" style={columns(calendar)}>
+              <div
+                role="row"
+                // The weekdays stay in sight while a long month scrolls.
+                className="sticky top-0 z-20 grid rounded-t-lg border-b border-border bg-background/95"
+                style={columns(calendar)}
+              >
                 {Array.from({ length: weekLength(calendar) }, (_, index) => {
                   const name = weekdayName(calendar, index, week);
                   return (
