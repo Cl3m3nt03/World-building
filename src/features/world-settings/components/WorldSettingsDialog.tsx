@@ -7,6 +7,7 @@ import {
   Settings2,
   Shapes,
   SlidersHorizontal,
+  Type,
 } from "lucide-react";
 import { Tabs } from "radix-ui";
 import type { ReactNode } from "react";
@@ -15,6 +16,7 @@ import { useUiStore, type WorldSettingsSection } from "@/app/stores/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCardTypes } from "@/features/card-types";
+import { FontsSection } from "@/features/fonts";
 import { useAssets } from "@/features/media";
 import { StorageSection } from "@/features/media/components/StorageSection";
 import { ThemeSection } from "@/features/world-theme";
@@ -28,6 +30,7 @@ const SECTIONS: { value: WorldSettingsSection; icon: LucideIcon; label: Translat
   { value: "general", icon: Settings2, label: "worldSettings.sections.general" },
   { value: "types", icon: Shapes, label: "worldSettings.sections.types" },
   { value: "media", icon: Images, label: "worldSettings.sections.media" },
+  { value: "fonts", icon: Type, label: "worldSettings.sections.fonts" },
   { value: "theme", icon: Palette, label: "worldSettings.sections.theme" },
   { value: "calendar", icon: CalendarDays, label: "worldSettings.sections.calendar" },
   { value: "preferences", icon: SlidersHorizontal, label: "worldSettings.sections.preferences" },
@@ -77,7 +80,7 @@ function LinkSection({
 
 /**
  * World settings screen, in sections: general information, card
- * types, media library, preferences and the danger zone. Opened from the
+ * types, media library, fonts, preferences and the danger zone. Opened from the
  * world button of the top bar and from Home › Manage.
  */
 export function WorldSettingsDialog({ world }: { world: WorldInfo }) {
@@ -166,6 +169,9 @@ export function WorldSettingsDialog({ world }: { world: WorldInfo }) {
               }}
             />
             <StorageSection />
+          </Panel>
+          <Panel value="fonts">
+            <FontsSection />
           </Panel>
           <Panel value="theme">
             <ThemeSection world={world} />

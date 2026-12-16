@@ -26,6 +26,7 @@ import {
 } from "@/features/cards";
 import { DesignSystemPage } from "@/features/design-system";
 import { documentTabsQuery } from "@/features/document-tabs";
+import { useWorldFontFaces } from "@/features/fonts";
 import { GraphPage, graphDataQuery, graphQuery } from "@/features/graphs";
 import { HomeScreen, homeLayoutQuery } from "@/features/home";
 import { MapPage, mapQuery } from "@/features/maps";
@@ -116,6 +117,7 @@ async function ready(
  */
 function Root() {
   useWorldMaterial();
+  useWorldFontFaces();
   useWorldHeadingFont();
   useWorldScheme();
   const createOpen = useUiStore((state) => state.createWorldOpen);

@@ -227,13 +227,19 @@ C'est la galerie de tous les fichiers importés dans le monde (images, sons et a
 
 On peut ajouter au monde ses propres polices : des fichiers `.ttf` ou `.otf`, copiés dans `assets/` comme les autres médias, donc emportés avec le dossier du monde.
 
-**Réalisé (étape 1, #680, sans interface pour l'instant)** :
+**Réalisé (étape 1, #680)** :
 
 - **Import** : le Rust lit la police avant de la copier. Sont refusés, chacun avec son message, les formats pour le web (WOFF, WOFF2) et les collections (TTC), reconnus à leur contenu quel que soit leur nom, les fichiers illisibles et ceux de plus de 50 Mo. La médiathèque applique la même règle à un fichier de police.
 - **Famille** : les fichiers qui portent le même nom de famille (normal, gras, italique) forment **une** police. Deux fichiers de même style et de même graisse : le plus récemment importé sert, l'autre est signalé comme remplacé.
 - **Droits** : les droits d'intégration (`OS/2.fsType`), le copyright et la licence sont lus dans le fichier. Un fichier qui ne dit rien de ses droits, ou se contredit, est traité comme non intégrable.
 - **Référence** : partout où une police est enregistrée (titres du thème, wiki, lecture de Quill, textes et étiquettes de map), la valeur est une clé livrée (`cinzel`…), `world:<famille>` ou `system:<famille>`. Une police du monde doit exister au moment où on la choisit ; une fois enregistrée, elle reste acceptée même si ses fichiers sont supprimés. Une map, enregistrée en entier, n'est jamais refusée pour une police disparue.
 - **Usages** : une police utilisée n'apparaît pas dans « Non utilisés », et sa suppression dit où elle sert.
+
+**Réalisé (étape 2, #681)** :
+
+- **Réglages du monde › Polices** : chaque police du monde avec un échantillon dans sa propre police, ses styles et graisses, sa taille, ce que ses droits permettent aux exports, sa licence et son copyright (repliés) et « Utilisée par ». « **Importer** » prend plusieurs fichiers ; un fichier refusé est nommé avec sa raison, les autres entrent. « **Supprimer** » retire toute la police, ou un seul de ses styles, après avoir dit où elle sert ; un fichier remplacé se supprime sans avertissement. Rien n'est réécrit ailleurs : les endroits qui la citent reprennent leur police par défaut. Un texte rappelle que les fichiers suivent le monde et que la licence doit le permettre.
+- **Chargement** : une police n'est chargée que lorsqu'un endroit en a besoin, et quitte l'app avec son fichier ou son monde. Elle n'y prend jamais la place d'une police de l'app ou du PC qui porterait le même nom.
+- **Sélecteur de police** : un bouton au nom de la police, qui ouvre une liste avec recherche (sans accents ni majuscules), groupée en « Atlasaga » et « Ce monde », chaque nom dans sa propre police, avec un aperçu plus grand et les droits d'export quand ils sont limités. Flèches, Début, Fin, Page haut et Page bas parcourent la liste, Entrée choisit, Échap ferme. « Ajouter une police au monde… » importe un fichier et le choisit aussitôt. Une police supprimée, ou que l'app ne peut pas afficher, est signalée sous le bouton. Il sera branché sur le thème, le wiki, Quill et les maps à l'étape 3 (#682).
 
 ### Sélecteur d'image
 
