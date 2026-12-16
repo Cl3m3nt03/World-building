@@ -1,7 +1,7 @@
 # ADR 0022 — Vue calendrier et semaine du monde
 
-- **Statut** : proposé (2026-11-28)
-- **Contexte** : #589 (partie « Calendrier »), retour de test (« une vue calendrier semaine / mois / année, liée à la frise dans les deux sens ; renommer les jours de la semaine et choisir leur nombre »), notes de l'agent de la frise sur #589, ADR 0011, 0014, 0018
+- **Statut** : accepté (2026-12-16)
+- **Contexte** : #589 (partie « Calendrier »), retours de test (« une vue calendrier semaine / mois / année, liée à la frise dans les deux sens ; renommer les jours de la semaine et choisir leur nombre », confirmés le 2026-12-16 : choisir un jour et y poser des évènements, renommer les jours, régler le nombre de jours d'une semaine), notes de l'agent de la frise sur #589, ADR 0011, 0014, 0018
 
 ## Contexte
 
@@ -35,12 +35,12 @@ Un champ facultatif `week` dans `calendar` :
 }
 ```
 
-- `days` : les jours de la semaine, dans l'ordre ; leur nombre est la longueur de la semaine (de 2 à 20, *à confirmer*). Un nom vide s'écrit « Jour 2 » (traduit), comme un mois sans nom. 60 caractères au plus par nom, comme les mois et les ères.
+- `days` : les jours de la semaine, dans l'ordre ; leur nombre est la longueur de la semaine, **réglable de 2 à 20 jours**. Un nom vide s'écrit « Jour 2 » (traduit), comme un mois sans nom. 60 caractères au plus par nom, comme les mois et les ères.
 - `dayZero` : la place, dans la semaine, du premier jour de l'an 0 (de 0 à `days.length - 1`). Le jour de la semaine d'une date est `(jours + dayZero) mod longueur`, en modulo euclidien pour les dates avant l'an 0.
-- **Absent** : une semaine de sept jours sans nom, avec l'an 0 qui commence le premier jour. Une valeur par défaut n'est pas écrite (ADR 0004).
+- **Absent** : la semaine par défaut, **du lundi au dimanche**, sept jours nommés dans la langue de l'app (lundi… dimanche, Monday… Sunday), avec l'an 0 qui commence un lundi. Une valeur par défaut n'est pas écrite (ADR 0004). Dès qu'on la règle (un nom, le nombre de jours, le premier jour), la semaine est écrite en entier : les noms par défaut deviennent alors des noms du monde, dans la langue où ils ont été écrits, et se renomment librement.
 - **Rien ne bouge** : les dates restent des jours. Changer la longueur de la semaine, un nom ou `dayZero` ne change que le jour de la semaine affiché.
 - Dans les réglages, on ne saisit pas `dayZero` : on dit « le 1er Brume 300 AdA est un *Forgeron* », et l'app en déduit `dayZero`. Un exemple en direct montre la date d'un jour avec son nom de semaine.
-- La semaine court d'un mois à l'autre et d'une année à l'autre, sans recommencer. Une semaine qui recommence chaque mois ou chaque année, ou des jours hors semaine (fêtes intercalaires), pourront s'ajouter par un champ de plus, lu avec tolérance.
+- **La semaine est continue** : elle court d'un mois à l'autre et d'une année à l'autre, sans recommencer. Une semaine qui recommence chaque mois ou chaque année, ou des jours hors semaine (fêtes intercalaires), pourront s'ajouter par un champ de plus, lu avec tolérance.
 - **Lecture tolérante**, comme le reste du calendrier : une semaine illisible (longueur hors bornes, `dayZero` hors de la semaine) est la semaine par défaut, avec un avertissement dans le journal, et le reste du calendrier est gardé. À partir de cette version, le calendrier **garde ses clés inconnues** (comme le thème depuis l'ADR 0015, #547).
 - **Version antérieure** : elle ignore `week`, et comme elle réécrit `world.json` à chaque ouverture, elle **perd la semaine** dès qu'elle ouvre le monde. Accepté, comme pour l'ADR 0015 : un seul utilisateur, toujours mis à jour vers l'avant, et seuls des noms de jours sont en jeu, jamais une date. (Mettre la semaine hors de `calendar`, en clé de premier niveau gardée par la 1.8 et suivantes, éviterait cette perte mais séparerait deux moitiés d'un même réglage.)
 - **Années bissextiles : hors de cet ADR.** Les ajouter plus tard changera la date lue pour un même nombre de jours après le premier jour ajouté : il faudra alors choisir entre garder les jours (les dates affichées glissent) et garder les dates affichées (une migration recalcule les jours). La vue calendrier rend ce manque plus visible, mais ne le crée pas.
@@ -84,9 +84,9 @@ Un document (sidebar, corbeille, épingles, wiki) qui choisit les frises qu'il m
 | Wiki | la page de la frise | une page à part | un document visible ou non |
 | Effort | moyen | élevé | élevé |
 
-## Recommandation : A
+## Décision : A
 
-Le calendrier est **une vue de la frise**. C'est la lecture la plus directe de « lié dans les deux sens » : rien à synchroniser, rien à choisir de plus qu'une piste. B reste possible ensuite avec les mêmes composants (la grille ne dépend que du calendrier et d'une liste d'éléments).
+Le calendrier est **une vue de chaque frise**. C'est la lecture la plus directe de « lié dans les deux sens » : rien à synchroniser, rien à choisir de plus qu'une piste. B reste possible ensuite avec les mêmes composants (la grille ne dépend que du calendrier et d'une liste d'éléments).
 
 ### Les trois vues
 
@@ -117,12 +117,12 @@ Un élément moins précis n'est **jamais** posé sur le 1er du mois ou de l'ann
 
 ### Dates des fiches
 
-Un calque facultatif **« Dates des fiches »** (éteint par défaut) montre, en lecture, les propriétés « Date » des fiches du monde tombant dans la période visible (icône et couleur du type, nom de la fiche et de la propriété ; un clic ouvre la fiche). Elles ne créent aucun élément de frise (ADR 0014). Une action « Placer sur cette frise » en fait un élément qui représente la fiche, à cette date et avec cette précision. Une commande Rust donne ces dates sur une période (`card_dates_between`), sans nouvelle table.
+Un calque facultatif **« Dates des fiches »**, **éteint par défaut**, montre, en lecture, les propriétés « Date » des fiches du monde tombant dans la période visible (icône et couleur du type, nom de la fiche et de la propriété ; un clic ouvre la fiche). Elles ne créent aucun élément de frise (ADR 0014). Une action « Placer sur cette frise » en fait un élément qui représente la fiche, à cette date et avec cette précision. Une commande Rust donne ces dates sur une période (`card_dates_between`), sans nouvelle table.
 
 ### Wiki
 
 - Dans l'app, la page d'une frise visible gagne la même bascule, en lecture seule.
-- **Export du site** : pas de calendrier dans un premier temps (l'export garde la frise). Ensuite, si Clément le veut, une page par mois qui a des éléments, en HTML statique : jamais une page par mois de toute l'histoire, qui pourrait en compter des milliers.
+- **Export du site** : **pas de calendrier** dans un premier temps (l'export garde la frise). Plus tard, si le besoin vient, une page par mois qui a des éléments, en HTML statique : jamais une page par mois de toute l'histoire, qui pourrait en compter des milliers. Ce sera un autre ADR ou une issue à part.
 
 ### Accessibilité, thèmes, performance
 
@@ -130,23 +130,26 @@ Un calque facultatif **« Dates des fiches »** (éteint par défaut) montre, en
 - Tokens seulement, dans les deux modes ; les couleurs de pistes restent celles de la palette (ADR 0018, les pistes n'ont pas de couleur libre).
 - La grille se calcule dans le front à partir du calendrier (`calendar.ts`, plus une fonction de jour de la semaine) ; les éléments de la frise sont déjà chargés en entier. Seules les dates des fiches demandent une requête, bornée à la période visible.
 
-## Questions pour Clément
+## Décisions de Clément
 
-1. **Où** : le calendrier comme vue de chaque frise (bascule Frise / Calendrier), plutôt qu'une page du monde qui mêle toutes les frises ? *Par défaut : vue de chaque frise ; la page du monde plus tard si besoin.*
-2. **Semaine par défaut** d'un monde qui n'a rien réglé : sept jours aux noms de la langue de l'app (lundi… dimanche) ou « Jour 1 … Jour 7 » ? *Par défaut : lundi… dimanche, puisque le calendrier par défaut est déjà neutre.*
-3. **Une semaine qui recommence** à chaque mois (ou chaque année) est-elle utile dès maintenant ? *Par défaut : non, la semaine court sans interruption.*
-4. **Dates des fiches** dans le calendrier d'une frise : un calque à allumer, éteint par défaut ? *Par défaut : oui.*
-5. **Export du wiki** : sans calendrier d'abord, puis une page par mois qui a des éléments ? *Par défaut : oui.*
+Retours de test du 2026-12-16 et réglages par défaut :
+
+1. **Une vue de chaque frise** (bascule Frise / Calendrier). Une page du monde qui mêle toutes les frises pourra venir plus tard, avec les mêmes composants.
+2. **Semaine par défaut : du lundi au dimanche**, aux noms de la langue de l'app ; les jours se **renomment** et leur **nombre se règle** (de 2 à 20).
+3. **Semaine continue** : elle ne recommence ni à chaque mois ni à chaque année.
+4. **Dates des fiches** : un calque, **éteint par défaut**.
+5. **Export du wiki** : sans calendrier dans un premier temps.
+6. Confirmé par le testeur : **choisir un jour et y poser des évènements** depuis le calendrier.
 
 ## Plan de réalisation
 
 Chaque étape est une PR, avec `docs/features/09-frise.md` à jour.
 
-1. **Rust : la semaine.** Champ `week` de `WorldCalendar` (lecture tolérante, bornes, valeur par défaut non écrite), clés inconnues du calendrier gardées, `set_world_calendar` inchangé dans sa forme. Tests (semaine absente, illisible, gardée à la réécriture).
-2. **Réglages : la semaine.** Section « Semaine » du calendrier du monde : nombre de jours, noms, « le … est un … », exemple en direct. Calcul du jour de la semaine et de la grille d'un mois dans `calendar.ts`, testés (dates avant l'an 0, mois qui ne font pas un nombre entier de semaines).
+1. **Rust : la semaine.** Champ `week` de `WorldCalendar` (lecture tolérante, bornes 2 à 20, valeur par défaut non écrite : une semaine absente reste absente, et le front lui donne les noms lundi… dimanche par l'i18n), clés inconnues du calendrier gardées, `set_world_calendar` inchangé dans sa forme. Tests (semaine absente, illisible, gardée à la réécriture).
+2. **Réglages : la semaine.** Section « Semaine » du calendrier du monde : nombre de jours (2 à 20), noms (lundi… dimanche par défaut), « le … est un … », exemple en direct. Calcul du jour de la semaine et de la grille d'un mois dans `calendar.ts`, testés (dates avant l'an 0, mois qui ne font pas un nombre entier de semaines).
 3. **Vue Mois** dans la page de la frise : bascule, adresse, bandeaux, barres des périodes, « + N », navigation et clavier, en lecture.
 4. **Vues Semaine et Année.**
 5. **Éditer depuis le calendrier** : créer un évènement ou une période, tirer, Alt+flèches, panneau d'élément, Ctrl+Z partagé avec la frise.
 6. **Dates des fiches** : commande `card_dates_between`, calque, « Placer sur cette frise ».
-7. **Wiki** : bascule en lecture dans l'app ; export selon la question 5.
+7. **Wiki** : bascule en lecture dans l'app ; l'export du site reste sans calendrier.
 8. **Recette** : un calendrier de 13 mois de 28 jours et d'une semaine de 5 jours nommés, des éléments au jour, au mois et à l'année, des périodes à cheval sur deux mois, une création dans chaque vue retrouvée dans l'autre ; changer la longueur de la semaine ne déplace aucun élément.
