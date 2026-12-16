@@ -252,9 +252,9 @@ function Aliases({ card }: { card: Card }) {
 }
 
 /** A card, opened in the World tab: title, type, wiki visibility, aliases, its portrait on the right (V2-3.2). */
-export function CardPage() {
+export function CardPage({ cardId }: { cardId: string }) {
   const { t } = useTranslation();
-  const { worldId, cardId } = useParams({ from: "/world/$worldId/world/card/$cardId" });
+  const { worldId } = useParams({ from: "/world/$worldId" });
   const navigate = useNavigate();
   const card = useCard(cardId);
   const types = useCardTypes();

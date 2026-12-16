@@ -63,8 +63,7 @@ function TitleField({ map }: { map: WorldMap }) {
 }
 
 /** A map, opened in the World tab: its name and the map itself (M4). */
-export function MapPage() {
-  const { mapId } = useParams({ from: "/world/$worldId/world/map/$mapId" });
+export function MapPage({ mapId }: { mapId: string }) {
   const map = useMap(mapId);
   useMarkOpened(mapId);
 

@@ -31,6 +31,7 @@ React (UI)  ──bindings.ts──▶  commandes Tauri  ──▶  domain  ─�
 
 - L'historique est en **hash** (`#/world/…`) : l'app desktop n'a pas de serveur pour réécrire les liens profonds, et un rechargement garde la route courante.
 - Les onglets de la barre du haut sont pilotés par l'URL (`WorldLayout`).
+- **Vues des documents** (ADR 0021, étape 2) : le chargement et la page de chaque genre de document de World (fiche, map, graph, arbre, canvas, frise) sont dans un registre, `DOCUMENT_VIEWS` (`src/app/documentViews.tsx`) : `load(queryClient, id)`, ce que la page attend avant de s'afficher (`ready`, `src/app/ready.ts`), et `Page`, qui reçoit l'identifiant du document en propriété. Les routes des documents passent par lui (leur `loader` et leur composant) ; les panneaux du côte à côte s'en serviront pour les documents qu'ils montrent hors de la route. Les pages ne lisent donc plus leur identifiant dans l'URL, seulement celui du monde (`/world/$worldId`). Seule la frise lit encore sa vue (frise ou calendrier, échelle, jour) dans l'adresse.
 - **Garde** : le `beforeLoad` de `/world/$worldId` lit le monde ouvert (`current_world`, via le cache TanStack Query passé en contexte du router). Une URL seule ne peut donc pas « ouvrir » un monde : on passe toujours par `create_world` ou `open_world`.
 - Le bouton « Mondes » ferme le monde (`close_world`) puis revient à `/`.
 - Une route inconnue affiche `NotFoundScreen`.

@@ -25,8 +25,8 @@ function TitleField({ tree }: { tree: RelationTree }) {
 }
 
 /** A relation tree, opened in the World tab (M6). */
-export function TreePage() {
-  const { worldId, treeId } = useParams({ from: "/world/$worldId/world/tree/$treeId" });
+export function TreePage({ treeId }: { treeId: string }) {
+  const { worldId } = useParams({ from: "/world/$worldId" });
   const tree = useTree(treeId);
   const cards = useCardList(false);
   const types = useCardTypes();
