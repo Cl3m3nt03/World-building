@@ -1024,6 +1024,8 @@ export type HomeBlock = {
 	typeId?: string | null,
 	/**  The properties its cards show, in order (« Fiches d'un type »). */
 	properties?: string[] | null,
+	/**  Its height, in rows (#658). Absent: the height of its content. */
+	rows?: number | null,
 };
 
 /**  What a block of the Home shows (docs/features/00-interface.md). */

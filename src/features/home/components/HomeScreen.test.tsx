@@ -458,6 +458,31 @@ test("the border of a block sets its width with the arrow keys", async () => {
   await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:3 manage:9", "recent:7"]));
 });
 
+test("the border under a block sets its height in rows, and Delete gives it back its content's (#658)", async () => {
+  await renderHome();
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  const border = () => screen.getByRole("separator", { name: "Hauteur du bloc « Gérer »" });
+  // Following its content at first.
+  expect(border().getAttribute("aria-valuetext")).toBe("Hauteur de son contenu");
+  fireEvent.keyDown(border(), { key: "End" });
+  await waitFor(() => expect(border().getAttribute("aria-valuetext")).toBe("30 rangées"));
+  expect(screen.getByRole("region", { name: "Gérer" }).style.height).toBe("75rem");
+  fireEvent.keyDown(border(), { key: "ArrowUp" });
+  await waitFor(() =>
+    expect(savedLayouts.at(-1)?.lines[0]?.blocks[1]).toMatchObject({ kind: "manage", rows: 29 }),
+  );
+  // « Hauteur automatique » in the block's menu, or Delete on the border.
+  fireEvent.keyDown(border(), { key: "Delete" });
+  await waitFor(() => expect(savedLayouts.at(-1)?.lines[0]?.blocks[1]).not.toHaveProperty("rows"));
+  expect(screen.getByRole("region", { name: "Gérer" }).style.height).toBe("");
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Gérer »" }));
+  expect(
+    (await screen.findByRole("menuitem", { name: "Hauteur automatique" })).getAttribute(
+      "aria-disabled",
+    ),
+  ).toBe("true");
+});
+
 test("a removed block comes back with « Annuler », and in a free place with « + »", async () => {
   await renderHome();
   fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));

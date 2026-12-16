@@ -36,3 +36,17 @@ L'accueil d'un monde (onglet Home) a une disposition fixe : sous l'en-tête et l
 - Pas de migration ; `schemaVersion` ne change pas.
 - La disposition suit le monde (copie du dossier, sauvegarde de la base) mais n'est pas une donnée du monde : un export peut l'ignorer.
 - Chaque nouveau genre de bloc ajoute une valeur à `HomeBlockKind` ; une version plus ancienne de l'app l'écarte à la lecture sans perdre les autres blocs (et le perd si elle réenregistre la disposition, comme pour ADR 0004).
+
+## Addendum (2026-12-16) — hauteur d'un bloc (#658, retour de test #655)
+
+Le testeur veut aussi régler la **hauteur** d'un bloc : à côté d'un bloc court, une ligne laisse un vide sous lui. La décision 1 ne change pas (lignes de blocs en douzièmes, hauteur du contenu par défaut) ; on y ajoute une hauteur facultative.
+
+1. **Champ facultatif `rows`** sur un bloc : sa hauteur en **rangées** de 2,5 rem. Absent (ou `null`), le bloc a la hauteur de son contenu, comme avant : toute disposition déjà enregistrée reste valide et ne change pas d'aspect.
+   ```json
+   { "id": "manage", "kind": "manage", "span": 3, "rows": 12 }
+   ```
+2. **Bornes** : de 4 rangées (10 rem) à 30 (75 rem), ramenées dans ces bornes par le Rust à l'écriture et à la lecture, et par le front (une valeur illisible est retirée). Le contenu plus long défile dans le bloc ; un contenu qui sait se dimensionner (l'aperçu du graphe) remplit la hauteur.
+3. **Pourquoi des rangées plutôt que des pixels** : comme les douzièmes pour la largeur, des entiers simples à valider, un pas assez fin pour aligner deux blocs voisins, et une hauteur qui suit la taille du texte (rem).
+4. **Compatibilité** : une version plus ancienne ignore `rows` à la lecture (champ inconnu) et le perd si elle réenregistre la disposition, comme les options des blocs (décision 2). Pas de migration ; `schemaVersion` ne change pas.
+
+L'alternative d'une grille à hauteurs fixes pour tous les blocs (écartée plus haut) reste écartée : la hauteur reste celle du contenu tant qu'on ne la règle pas.

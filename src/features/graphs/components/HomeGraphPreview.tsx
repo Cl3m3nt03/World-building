@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { useCardTypes } from "@/features/card-types";
 import { documentRoute } from "@/lib/documentRoute";
+import { cn } from "@/lib/utils";
 import { visibleGraph } from "../filters";
 import { useGraphData } from "../hooks/useGraphs";
 import { searchNodes } from "../search";
@@ -27,10 +28,13 @@ export function HomeGraphPreview({
   worldId,
   onOpen,
   large = false,
+  fill = false,
 }: {
   worldId: string;
   /** The Home's central graph (V2-2+.2): taller, with a fuller empty state. */
   large?: boolean;
+  /** Fills the height of its block, set by the Home's layout (#658). */
+  fill?: boolean;
   /** Opens a card somewhere else than World (Quill's world panel). */
   onOpen?: (cardId: string) => void;
 }) {
@@ -64,7 +68,12 @@ export function HomeGraphPreview({
   if (data.data.edges.length === 0) {
     return large ? (
       // The large Home graph, still empty: the place it will take, and how to fill it.
-      <div className="flex h-72 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center">
+      <div
+        className={cn(
+          "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center",
+          fill ? "h-full min-h-0" : "h-72",
+        )}
+      >
         <Share2 aria-hidden className="size-7 text-muted-foreground" strokeWidth={1.5} />
         <p className="font-heading text-lg">{t("home.graphEmptyTitle")}</p>
         <p className="max-w-md text-sm text-muted-foreground">{t("home.graphNoLinks")}</p>
@@ -80,7 +89,7 @@ export function HomeGraphPreview({
     onOpen ? onOpen(id) : void navigate(documentRoute(worldId, "card", id));
 
   return (
-    <div className={large ? "relative h-[30rem]" : "relative h-80"}>
+    <div className={cn("relative", fill ? "h-full min-h-40" : large ? "h-[30rem]" : "h-80")}>
       {shown.nodes.length === 0 ? (
         <p className="flex h-full items-center justify-center rounded-lg bg-muted p-6 text-center text-sm text-muted-foreground">
           {t("graphs.filters.none")}

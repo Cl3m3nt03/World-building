@@ -39,6 +39,11 @@ describe("V2-M2: home and navigation", () => {
       async () => (await order()).join("|") === "Aperçu du graphe|Gérer|Documents récents",
       { timeoutMsg: "« Gérer » did not leave its line" },
     );
+    // The border under a block sets its height in rows (#658).
+    const height = await $('[aria-label="Hauteur du bloc « Gérer »"]');
+    await height.click();
+    await browser.keys("End");
+    await expect(height).toHaveAttribute("aria-valuetext", "30 rangées");
     await $("button=Rétablir la disposition").click();
     await browser.waitUntil(
       async () =>
