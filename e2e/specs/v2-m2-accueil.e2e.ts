@@ -55,6 +55,15 @@ describe("V2-M2: home and navigation", () => {
     await $("button=Ajouter un bloc").click();
     await $(`//*[@role="menuitem"][normalize-space()="Fiches d'un type"]`).click();
     await $('//*[@role="menuitem"][normalize-space()="Personnage"]').click();
+    // Its properties are picked in a dialog (#654); Escape leaves it unchanged.
+    await $('[aria-label="Disposition du bloc « Personnage »"]').click();
+    await $('//*[@role="menuitem"][normalize-space()="Propriétés montrées…"]').click();
+    const dialog = await $('[role="dialog"]');
+    await dialog.waitForDisplayed();
+    await expect(dialog).toHaveText(expect.stringContaining("Propriétés montrées : Personnage"));
+    await expect(dialog).toHaveText(expect.stringContaining("0 / 4 cochées"));
+    await browser.keys("Escape");
+    await dialog.waitForExist({ reverse: true });
     await $("button=Terminé").click();
     // No character yet: the block, named after its type, says so.
     await expect($("p=Aucune fiche « Personnage » pour l'instant.")).toBeDisplayed();
