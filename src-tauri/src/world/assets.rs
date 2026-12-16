@@ -166,6 +166,8 @@ pub fn mime_type(id: &str) -> &'static str {
         Some("mp4") => "video/mp4",
         Some("webm") => "video/webm",
         Some("pdf") => "application/pdf",
+        Some("ttf") => "font/ttf",
+        Some("otf") => "font/otf",
         _ => "application/octet-stream",
     }
 }
@@ -274,6 +276,8 @@ mod tests {
     fn mime_types_follow_the_extension() {
         assert_eq!(mime_type(&format!("{HELLO_SHA256}.png")), "image/png");
         assert_eq!(mime_type(&format!("{HELLO_SHA256}.jpeg")), "image/jpeg");
+        assert_eq!(mime_type(&format!("{HELLO_SHA256}.ttf")), "font/ttf");
+        assert_eq!(mime_type(&format!("{HELLO_SHA256}.otf")), "font/otf");
         assert_eq!(mime_type(HELLO_SHA256), "application/octet-stream");
     }
 }

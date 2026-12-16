@@ -30,6 +30,10 @@ export const commands = {
 	deleteAsset: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("delete_asset", { id })),
 	/**  Where an asset is used, to warn before deleting it. */
 	assetUsages: (id: string) => typedError<AssetUsage[], AppError>(__TAURI_INVOKE("asset_usages", { id })),
+	/**  The fonts of the open world, by family name. */
+	listWorldFonts: () => typedError<WorldFont[], AppError>(__TAURI_INVOKE("list_world_fonts")),
+	/**  Copies the `.ttf` or `.otf` file at `path` into the open world. */
+	importWorldFont: (path: string) => typedError<ImportedFont, AppError>(__TAURI_INVOKE("import_world_font", { path })),
 	/**  Assets of the library, newest first. */
 	listLibraryAssets: (filter: AssetFilter) => typedError<Asset[], AppError>(__TAURI_INVOKE("list_library_assets", { filter })),
 	/**  Copies a file of the PC into the library. */
@@ -528,6 +532,12 @@ export type AppError =
 { code: "migration"; message: string } | 
 /**  The world reached the storage limit chosen for it: imports are refused. */
 { code: "storage_limit_reached"; message: string } | 
+/**  The font file is of a kind the app does not take (WOFF, TTC…, ADR 0020). */
+{ code: "font_format_unsupported"; message: string } | 
+/**  The font file is damaged, or is not a font. */
+{ code: "font_unreadable"; message: string } | 
+/**  The font file is over the size limit. */
+{ code: "font_too_large"; message: string } | 
 /**  Anything that should not happen; always a bug. */
 { code: "internal"; message: string };
 
@@ -602,6 +612,14 @@ export type AssetUsage =
 { kind: "chapterHeader"; chapterId: string; chapterTitle: string; storyTitle: string } | 
 /**  A sound in a chapter's text (Quill, M10). */
 { kind: "chapterSound"; chapterId: string; chapterTitle: string; storyTitle: string } | 
+/**  The font of the titles of the open world's theme (ADR 0020). */
+{ kind: "worldHeadingFont"; worldName: string } | 
+/**  A font of the wiki (ADR 0020). */
+{ kind: "wikiFont" } | 
+/**  The reading font of a story (ADR 0020). */
+{ kind: "storyFont"; storyId: string; storyTitle: string } | 
+/**  The font of a text or of a zone label on a map (ADR 0020). */
+{ kind: "mapFont"; mapId: string; mapTitle: string; inTrash: boolean } | 
 /**  An image on a canvas (M7). */
 { kind: "canvasImage"; canvasId: string; canvasTitle: string; inTrash: boolean } | 
 /**  The image of an item on a timeline (M11). */
@@ -940,6 +958,22 @@ export type FolderPatch = {
 	icon?: string | null,
 };
 
+/**
+ *  What the file lets be done with it (`OS/2.fsType`), from the most to the
+ *  least permissive.
+ */
+export type FontEmbedding = 
+/**  Embedded anywhere. */
+"installable" | 
+/**  Embedded in documents that can be edited. */
+"editable" | 
+/**  Embedded in documents to view and print: a PDF, not an ePub or a site. */
+"previewAndPrint" | 
+/**  Never embedded. Also a file that does not say, or says it badly. */
+"restricted";
+
+export type FontStyle = "normal" | "italic" | "oblique";
+
 /**  Genre of a world. It decides the card types proposed by default (M2). */
 export type Genre = "fantasy" | "scienceFiction" | "romance" | "cyberpunk" | "contemporary" | "other";
 
@@ -1020,10 +1054,11 @@ export type GraphViewport = {
 	zoom: number | null,
 };
 
-/**  Font of the headings (ADR 0015); running text stays Alegreya Sans. */
-export type HeadingFont = "alegreya" | "cinzel" | "ebGaramond" | "playfair" | 
-/**  The technical font of the Station theme. */
-"oxanium";
+/**
+ *  Font of the headings; running text stays Alegreya Sans. A shipped font by
+ *  its key, or a font of the world or of this PC (ADR 0020).
+ */
+export type HeadingFont = string;
 
 /**  A block of the Home, on its line. */
 export type HomeBlock = {
@@ -1085,6 +1120,15 @@ export type ImageFocus = {
 export type ImportedAsset = {
 	asset: Asset,
 	/**  False when the same content was already in the world. */
+	created: boolean,
+};
+
+/**  Result of a font import. */
+export type ImportedFont = {
+	asset: Asset,
+	/**  The family the file joined. */
+	family: string,
+	/**  False when the same file was already in the world. */
 	created: boolean,
 };
 
@@ -1384,7 +1428,7 @@ export type ReaderSettings = {
 	mode: ReadingMode,
 	/**  CSS `#rrggbb`, or None for the theme's own page colour. */
 	background: string | null,
-	/**  A font key of the app's free fonts (as for the wiki). */
+	/**  A font reference (ADR 0020), as for the wiki. */
 	font: string,
 	textSize: TextSize,
 	chapterLayout: ChapterLayout,
@@ -1857,7 +1901,7 @@ export type WikiTheme = {
 	preset?: string,
 	/**  Colours changed from the preset's; `None`: the preset's. */
 	palette?: WikiPalette | null,
-	/**  Font keys (the front knows them); `None`: the preset's. */
+	/**  Font references (ADR 0020); `None`: the preset's. */
 	headingFont?: string | null,
 	bodyFont?: string | null,
 	savedPalettes?: NamedPalette[],
@@ -1874,6 +1918,42 @@ export type WorldCalendar = {
 	 *  (ADR 0004, see `StoredCalendar`).
 	 */
 	week?: Week | null,
+};
+
+/**  A font of the world: the files of one family. */
+export type WorldFont = {
+	family: string,
+	/**  The least permissive of the files used. */
+	embedding: FontEmbedding,
+	/**  Upright first, from the lightest to the heaviest. */
+	files: WorldFontFile[],
+};
+
+/**  A font file of the world. */
+export type WorldFontFile = {
+	/**  `<sha256>.<ext>`, used by `useAssetUrl`. */
+	assetId: string,
+	/**  Name of the asset, for display. */
+	name: string,
+	/**  Size in bytes (u64 has no safe JS type). */
+	size: number | null,
+	/**  Name of the style (`Bold Italic`), empty when the file has none. */
+	styleName: string,
+	style: FontStyle,
+	/**  Weights covered: the same twice, unless the font is variable. */
+	weightMin: number,
+	weightMax: number,
+	embedding: FontEmbedding,
+	/**  False: the file may only be embedded whole. */
+	subsetting: boolean,
+	copyright: string | null,
+	licence: string | null,
+	licenceUrl: string | null,
+	/**
+	 *  A more recent file of the family has the same style and weight: that
+	 *  one is used, this one never is.
+	 */
+	replaced: boolean,
 };
 
 /**  A world as seen by the front. */

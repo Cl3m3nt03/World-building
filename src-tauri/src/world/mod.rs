@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use crate::db;
 use crate::domain::focus::{self, ImageFocus};
+use crate::domain::fonts::FontRef;
 use crate::error::{AppError, AppResult};
 
 pub mod assets;
@@ -576,6 +577,14 @@ pub async fn create_with(
     if let Some(id) = theme.background() {
         // A new world has no media yet.
         return Err(AppError::InvalidInput(format!("asset not found: {id}")));
+    }
+    if let Some(font) = theme.heading_font()
+        && let Some(FontRef::World(family)) = FontRef::parse(font)
+    {
+        // Nor any font of its own.
+        return Err(AppError::InvalidInput(format!(
+            "font not in this world: {family:?}"
+        )));
     }
     if !root.is_absolute() {
         return Err(AppError::InvalidInput(format!(

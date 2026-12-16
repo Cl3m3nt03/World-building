@@ -427,6 +427,19 @@ pub async fn covers_using(pool: &SqlitePool, asset_id: &str) -> AppResult<Vec<Qu
     .await?)
 }
 
+/// The stories read in `font` (ADR 0020).
+pub async fn stories_using_font(pool: &SqlitePool, font: &str) -> AppResult<Vec<QuillUserRow>> {
+    Ok(sqlx::query_as!(
+        QuillUserRow,
+        r#"SELECT id AS "id!", title, title AS "story_title!"
+           FROM stories WHERE json_extract(reader_settings, '$.font') = ?
+           ORDER BY title COLLATE NOCASE"#,
+        font
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
 /// The chapters whose header is the asset.
 pub async fn headers_using(pool: &SqlitePool, asset_id: &str) -> AppResult<Vec<QuillUserRow>> {
     Ok(sqlx::query_as!(

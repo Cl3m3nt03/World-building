@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-world-fonts"
+description = "Enables the list_world_fonts command without any pre-configured scope."
+commands.allow = ["list_world_fonts"]
+
+[[permission]]
+identifier = "deny-list-world-fonts"
+description = "Denies the list_world_fonts command without any pre-configured scope."
+commands.deny = ["list_world_fonts"]

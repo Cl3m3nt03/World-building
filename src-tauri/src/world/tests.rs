@@ -630,7 +630,7 @@ fn rich_theme() -> WorldTheme {
         accent_light: None,
         material: Material::ColdGlass,
         ornament: Ornament::Marks,
-        heading_font: HeadingFont::Oxanium,
+        heading_font: HeadingFont::parse("oxanium").unwrap(),
         scheme: Scheme::Dark,
     }
 }
@@ -808,7 +808,7 @@ async fn an_unknown_material_keeps_the_rest_of_the_theme() {
             accent_light: None,
             material: Material::Vellum,
             ornament: Ornament::None,
-            heading_font: HeadingFont::Alegreya,
+            heading_font: HeadingFont::parse("alegreya").unwrap(),
             scheme: Scheme::Dark,
         }
     );
@@ -856,7 +856,7 @@ async fn a_world_is_not_created_with_a_bad_theme() {
             accent_light: None,
             material: Material::Stone,
             ornament: Ornament::Edge,
-            heading_font: HeadingFont::Cinzel,
+            heading_font: HeadingFont::parse("cinzel").unwrap(),
             scheme: Scheme::Light,
         },
     ] {

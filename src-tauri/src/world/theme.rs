@@ -3,10 +3,11 @@
 //! own (background image from the media library, accent color, and the
 //! material, ornament, heading font and color scheme picked from closed lists).
 
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use specta::Type;
 
+use crate::domain::fonts::FontRef;
 use crate::error::{AppError, AppResult};
 
 /// Longest id of a shipped theme.
@@ -103,18 +104,6 @@ theme_choice!(
 );
 
 theme_choice!(
-    /// Font of the headings (ADR 0015); running text stays Alegreya Sans.
-    HeadingFont {
-        Alegreya,
-        Cinzel,
-        EbGaramond,
-        Playfair,
-        /// The technical font of the Station theme.
-        Oxanium,
-    }
-);
-
-theme_choice!(
     /// Light or dark mode imposed by the world while it is open (ADR 0015).
     Scheme {
         /// Follows the app's Appearance setting.
@@ -124,7 +113,58 @@ theme_choice!(
     }
 );
 
+/// Fonts of the headings shipped with the app (ADR 0015), the default first.
+/// Oxanium is the technical font of the Station theme.
+const SHIPPED_HEADING_FONTS: [&str; 5] =
+    ["alegreya", "cinzel", "ebGaramond", "playfair", "oxanium"];
+
+/// Font of the headings; running text stays Alegreya Sans. A shipped font by
+/// its key, or a font of the world or of this PC (ADR 0020).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct HeadingFont(String);
+
+impl Default for HeadingFont {
+    fn default() -> Self {
+        Self(SHIPPED_HEADING_FONTS[0].to_owned())
+    }
+}
+
+impl HeadingFont {
+    /// `None`: a shipped font this app does not know, or a bad reference.
+    pub fn parse(value: &str) -> Option<Self> {
+        let known = match FontRef::parse(value)? {
+            FontRef::Shipped(key) => SHIPPED_HEADING_FONTS.contains(&key),
+            FontRef::World(_) | FontRef::System(_) => true,
+        };
+        known.then(|| Self(value.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl<'de> Deserialize<'de> for HeadingFont {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Self::parse(&value)
+            .ok_or_else(|| D::Error::custom(format!("unknown heading font: {value:?}")))
+    }
+}
+
 impl WorldTheme {
+    /// The font of the headings of a custom theme.
+    pub fn heading_font(&self) -> Option<&str> {
+        match self {
+            Self::Custom { heading_font, .. } => Some(heading_font.as_str()),
+            _ => None,
+        }
+    }
+
     pub fn is_default(&self) -> bool {
         *self == Self::Default
     }
@@ -395,7 +435,7 @@ impl Serialize for StoredTheme {
                 #[serde(skip_serializing_if = "Ornament::is_default")]
                 ornament: Ornament,
                 #[serde(skip_serializing_if = "HeadingFont::is_default")]
-                heading_font: HeadingFont,
+                heading_font: &'a HeadingFont,
                 #[serde(skip_serializing_if = "Scheme::is_default")]
                 scheme: Scheme,
                 #[serde(flatten)]
@@ -423,7 +463,7 @@ impl Serialize for StoredTheme {
                 accent_light: accent_light.as_deref(),
                 material: *material,
                 ornament: *ornament,
-                heading_font: *heading_font,
+                heading_font,
                 scheme: *scheme,
                 unknown,
             },
@@ -436,6 +476,10 @@ impl Serialize for StoredTheme {
 mod tests {
     use super::*;
 
+    fn heading(font: &str) -> HeadingFont {
+        HeadingFont::parse(font).unwrap()
+    }
+
     fn custom(accent: &str) -> WorldTheme {
         WorldTheme::Custom {
             background: None,
@@ -443,7 +487,7 @@ mod tests {
             accent_light: None,
             material: Material::Vellum,
             ornament: Ornament::None,
-            heading_font: HeadingFont::Alegreya,
+            heading_font: heading("alegreya"),
             scheme: Scheme::App,
         }
     }
@@ -577,7 +621,7 @@ mod tests {
                 accent_light: None,
                 material: Material::ColdGlass,
                 ornament: Ornament::Marks,
-                heading_font: HeadingFont::Oxanium,
+                heading_font: heading("oxanium"),
                 scheme: Scheme::Dark,
             }
         );
@@ -592,6 +636,25 @@ mod tests {
                 json.clone()
             };
             assert_eq!(round_trip(&json), expected, "{font}");
+        }
+    }
+
+    #[test]
+    fn a_font_of_the_world_or_of_the_pc_is_read_and_written_back() {
+        for font in ["world:Écriture & Co", "system:Segoe UI"] {
+            let json = format!(
+                r##"{{"theme":{{"kind":"custom","background":null,"accent":"#4fd6f0","headingFont":"{font}"}}}}"##
+            );
+            assert_eq!(read(&json).heading_font(), Some(font));
+            assert_eq!(round_trip(&json), json);
+        }
+        // A malformed one reads as the default, and is kept as it was.
+        for font in ["world:", "system: Padded"] {
+            let json = format!(
+                r##"{{"theme":{{"kind":"custom","background":null,"accent":"#4fd6f0","headingFont":"{font}"}}}}"##
+            );
+            assert_eq!(read(&json).heading_font(), Some("alegreya"));
+            assert_eq!(round_trip(&json), json);
         }
     }
 
@@ -658,9 +721,9 @@ mod tests {
             assert_eq!(
                 heading_font,
                 if is("headingFont") {
-                    HeadingFont::Alegreya
+                    heading("alegreya")
                 } else {
-                    HeadingFont::Cinzel
+                    heading("cinzel")
                 }
             );
             assert_eq!(
@@ -722,7 +785,7 @@ mod tests {
                 accent_light: None,
                 material: Material::Vellum,
                 ornament: Ornament::Edge,
-                heading_font: HeadingFont::Alegreya,
+                heading_font: heading("alegreya"),
                 scheme: Scheme::App,
             }
         );

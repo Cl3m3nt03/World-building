@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-world-font"
+description = "Enables the import_world_font command without any pre-configured scope."
+commands.allow = ["import_world_font"]
+
+[[permission]]
+identifier = "deny-import-world-font"
+description = "Denies the import_world_font command without any pre-configured scope."
+commands.deny = ["import_world_font"]

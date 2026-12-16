@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::db;
 use crate::db::maps::{self as queries, LayerRow, MapRow, PinRow, TextRow, ZoneRow};
 use crate::domain::documents::{self, DocumentKind};
+use crate::domain::fonts::{self, FontRef};
 use crate::domain::links::{self, LinkKind};
 use crate::domain::tree;
 use crate::error::{AppError, AppResult};
@@ -167,6 +168,19 @@ fn check_len(what: &str, value: &str, max: usize) -> AppResult<()> {
     Ok(())
 }
 
+/// A font is a CSS generic family (`serif`…) or a reference to a font of the
+/// world or of this PC (ADR 0020). A map is saved whole: a font of the world
+/// deleted meanwhile is not refused, its text shows in the default font.
+fn check_font(what: &str, font: &str) -> AppResult<()> {
+    if !fonts::has_prefix(font) {
+        return check_len(what, font, MAX_SHORT_LEN);
+    }
+    match FontRef::parse(font) {
+        Some(_) => Ok(()),
+        None => Err(invalid(format!("invalid {what}: {font:?}"))),
+    }
+}
+
 fn check_id(what: &str, id: &str, seen: &mut std::collections::HashSet<String>) -> AppResult<()> {
     if id.is_empty() || id.len() > MAX_SHORT_LEN {
         return Err(invalid(format!("{what} needs an id")));
@@ -250,7 +264,7 @@ pub fn check(content: &MapContent) -> AppResult<()> {
         )?;
         check_range("zone label size", zone.label_style.size, 4.0, 400.0)?;
         check_len("zone label", &zone.label, MAX_TEXT_LEN)?;
-        check_len("zone font", &zone.label_style.font, MAX_SHORT_LEN)?;
+        check_font("zone font", &zone.label_style.font)?;
         check_len("zone color", &zone.fill_color, MAX_SHORT_LEN)?;
     }
     for text in &content.texts {
@@ -258,7 +272,7 @@ pub fn check(content: &MapContent) -> AppResult<()> {
         known_layer(&text.layer_id)?;
         check_position("text", text.x, text.y)?;
         check_len("text", &text.text, MAX_TEXT_LEN)?;
-        check_len("text font", &text.style.font, MAX_SHORT_LEN)?;
+        check_font("text font", &text.style.font)?;
         check_range("text size", text.style.size, 4.0, 400.0)?;
         check_range("letter spacing", text.style.spacing, -1.0, 5.0)?;
         check_range("text arc", text.style.arc, -1.0, 1.0)?;

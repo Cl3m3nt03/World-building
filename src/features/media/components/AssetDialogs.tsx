@@ -11,9 +11,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { Asset, AssetUsage } from "@/lib/bindings";
+import type { Asset } from "@/lib/bindings";
 import { useRenameLibraryAsset } from "../hooks/useLibrary";
 import { useAssetUsages, useDeleteAsset, useRenameAsset } from "../hooks/useManageAsset";
+import { describeUsage, usageKey } from "../usage";
 
 type DialogProps = { asset: Asset | null; onClose: () => void };
 
@@ -87,35 +88,6 @@ export function DeleteAssetDialog({ asset, onClose }: DialogProps) {
   const remove = useDeleteAsset();
   const usages = useAssetUsages(asset?.id ?? null);
   const used = (usages.data ?? []).length > 0;
-  const describeUsage = (usage: AssetUsage) => {
-    if (usage.kind === "worldMainImage") {
-      return t("media.usage.worldMainImage", { name: usage.worldName });
-    }
-    if (usage.kind === "worldTheme") {
-      return t("media.usage.worldTheme", { name: usage.worldName });
-    }
-    if (usage.kind === "wikiBanner") return t("media.usage.wikiBanner");
-    if (usage.kind === "storyCover") {
-      return t("media.usage.storyCover", { name: usage.storyTitle });
-    }
-    if (usage.kind === "chapterHeader" || usage.kind === "chapterSound") {
-      return t(`media.usage.${usage.kind}`, {
-        name: usage.chapterTitle,
-        story: usage.storyTitle,
-      });
-    }
-    const where =
-      usage.kind === "mapBackground"
-        ? t("media.usage.mapBackground", { name: usage.mapTitle })
-        : usage.kind === "canvasImage"
-          ? t("media.usage.canvasImage", { name: usage.canvasTitle })
-          : usage.kind === "timelineImage"
-            ? t("media.usage.timelineImage", { name: usage.timelineTitle })
-            : usage.kind === "cardImage"
-              ? t("media.usage.cardImage", { name: usage.cardTitle })
-              : t("media.usage.cardBlock", { name: usage.cardTitle });
-    return usage.inTrash ? t("media.usage.inTrash", { where }) : where;
-  };
 
   return (
     <Dialog
@@ -140,27 +112,7 @@ export function DeleteAssetDialog({ asset, onClose }: DialogProps) {
             <p className="font-medium">{t("media.deleteUsed")}</p>
             <ul className="list-disc pl-5">
               {usages.data?.map((usage) => (
-                <li
-                  key={
-                    usage.kind === "worldMainImage" ||
-                    usage.kind === "worldTheme" ||
-                    usage.kind === "wikiBanner"
-                      ? usage.kind
-                      : usage.kind === "storyCover"
-                        ? `${usage.kind}-${usage.storyId}`
-                        : usage.kind === "chapterHeader" || usage.kind === "chapterSound"
-                          ? `${usage.kind}-${usage.chapterId}`
-                          : usage.kind === "mapBackground"
-                            ? `${usage.kind}-${usage.mapId}`
-                            : usage.kind === "canvasImage"
-                              ? `${usage.kind}-${usage.canvasId}`
-                              : usage.kind === "timelineImage"
-                                ? `${usage.kind}-${usage.timelineId}`
-                                : `${usage.kind}-${usage.cardId}`
-                  }
-                >
-                  {describeUsage(usage)}
-                </li>
+                <li key={usageKey(usage)}>{describeUsage(t, usage)}</li>
               ))}
             </ul>
           </div>

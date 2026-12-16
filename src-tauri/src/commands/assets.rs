@@ -1,8 +1,10 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use sqlx::SqlitePool;
 use tauri::State;
 
+use crate::domain::fonts;
 use crate::domain::media::{self, Asset, AssetFilter, AssetUsage, ImportedAsset};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -51,7 +53,10 @@ impl ImportTarget {
 }
 
 /// Pool and `assets/` folder of the open world, taken without holding the lock.
-async fn open_world(state: &AppState, command: &str) -> AppResult<(SqlitePool, PathBuf)> {
+pub(crate) async fn open_world(
+    state: &AppState,
+    command: &str,
+) -> AppResult<(SqlitePool, PathBuf)> {
     state
         .world
         .lock()
@@ -90,29 +95,44 @@ pub async fn import_asset_data(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_assets(state: State<'_, AppState>, filter: AssetFilter) -> AppResult<Vec<Asset>> {
-    let (pool, _) = open_world(&state, "list_assets").await?;
+    let (pool, assets_dir) = open_world(&state, "list_assets").await?;
     let assets = media::list(&pool, &filter).await?;
     if filter.unused != Some(true) {
         return Ok(assets);
     }
-    let world_uses: Vec<String> = {
+    let (world_uses, heading_font) = {
         let guard = state.world.lock().await;
         guard
             .as_ref()
             .map(|world| {
-                world
+                let uses: Vec<String> = world
                     .file
                     .main_image
                     .iter()
                     .cloned()
                     .chain(world.file.theme.background().map(str::to_owned))
-                    .collect()
+                    .collect();
+                let font = world.file.theme.theme.heading_font().map(str::to_owned);
+                (uses, font)
             })
             .unwrap_or_default()
     };
+    let mut fonts_used = HashSet::new();
+    let fonts = fonts::list(&pool, &assets_dir, &state.fonts).await?;
+    for font in &fonts {
+        if heading_font.as_deref() == Some(fonts::world_ref(&font.family).as_str())
+            || !fonts::usages(&pool, &font.family).await?.is_empty()
+        {
+            fonts_used.insert(font.family.as_str());
+        }
+    }
     let mut unused = Vec::with_capacity(assets.len());
     for asset in assets {
-        if !world_uses.contains(&asset.id) && media::card_usages(&pool, &asset.id).await?.is_empty()
+        let used_as_font = fonts::family_using(&fonts, &asset.id)
+            .is_some_and(|family| fonts_used.contains(family));
+        if !used_as_font
+            && !world_uses.contains(&asset.id)
+            && media::card_usages(&pool, &asset.id).await?.is_empty()
         {
             unused.push(asset);
         }
@@ -136,7 +156,7 @@ pub async fn rename_asset(
 #[tauri::command]
 #[specta::specta]
 pub async fn asset_usages(state: State<'_, AppState>, id: String) -> AppResult<Vec<AssetUsage>> {
-    let (mut usages, pool) = {
+    let (mut usages, pool, assets_dir, name, heading_font) = {
         let guard = state.world.lock().await;
         let world = guard
             .as_ref()
@@ -152,8 +172,21 @@ pub async fn asset_usages(state: State<'_, AppState>, id: String) -> AppResult<V
                 world_name: world.file.name.clone(),
             });
         }
-        (usages, world.pool.clone())
+        (
+            usages,
+            world.pool.clone(),
+            world.assets_dir(),
+            world.file.name.clone(),
+            world.file.theme.theme.heading_font().map(str::to_owned),
+        )
     };
+    let fonts = fonts::list(&pool, &assets_dir, &state.fonts).await?;
+    if let Some(family) = fonts::family_using(&fonts, &id) {
+        if heading_font.as_deref() == Some(fonts::world_ref(family).as_str()) {
+            usages.push(AssetUsage::WorldHeadingFont { world_name: name });
+        }
+        usages.extend(fonts::usages(&pool, family).await?);
+    }
     usages.extend(media::card_usages(&pool, &id).await?);
     Ok(usages)
 }

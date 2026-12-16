@@ -1,8 +1,13 @@
 import type { CSSProperties } from "react";
-import { themeHeadingFont, themeLook, resolveTheme as worldTheme } from "@/features/world-theme";
+import {
+  type ShippedHeadingFont,
+  themeHeadingFont,
+  themeLook,
+  resolveTheme as worldTheme,
+} from "@/features/world-theme";
 import { contrast as accentContrast, type Mode, mix } from "@/features/world-theme/accent";
 import { grounds, MATERIAL_COLORS, materialAccent } from "@/features/world-theme/materials";
-import type { HeadingFont, WikiPalette, WikiTheme, WorldTheme } from "@/lib/bindings";
+import type { WikiPalette, WikiTheme, WorldTheme } from "@/lib/bindings";
 
 /**
  * The wiki's style (M8): a provided theme, maybe changed colour by colour,
@@ -72,7 +77,7 @@ export type WikiLook = { world: WorldTheme | null; mode: Mode };
 export const DEFAULT_LOOK: WikiLook = { world: null, mode: "light" };
 
 /** The world heading fonts (ADR 0015) as wiki fonts. */
-const HEADING_TO_SITE: Record<HeadingFont, SiteFontKey> = {
+const HEADING_TO_SITE: Record<ShippedHeadingFont, SiteFontKey> = {
   alegreya: "alegreya",
   cinzel: "cinzel",
   ebGaramond: "garamond",

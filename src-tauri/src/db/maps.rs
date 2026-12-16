@@ -297,6 +297,24 @@ pub async fn using_asset(pool: &SqlitePool, asset_id: &str) -> AppResult<Vec<Map
     .await?)
 }
 
+/// Maps (in the trash too) with a text or a zone label in `font`, by title
+/// (ADR 0020).
+pub async fn using_font(pool: &SqlitePool, font: &str) -> AppResult<Vec<MapUserRow>> {
+    Ok(sqlx::query_as!(
+        MapUserRow,
+        r#"SELECT d.id AS "id!", d.title, d.trashed_at IS NOT NULL AS "in_trash!: bool"
+           FROM maps m JOIN documents d ON d.id = m.document_id
+           WHERE EXISTS (SELECT 1 FROM map_texts t
+                         WHERE t.map_id = d.id AND json_extract(t.style, '$.font') = ?1)
+              OR EXISTS (SELECT 1 FROM map_zones z
+                         WHERE z.map_id = d.id AND json_extract(z.label_style, '$.font') = ?1)
+           ORDER BY d.title COLLATE NOCASE"#,
+        font
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
 /// The asset was deleted: the maps on it no longer have a background.
 pub async fn clear_background(pool: &SqlitePool, asset_id: &str) -> AppResult<()> {
     sqlx::query!(

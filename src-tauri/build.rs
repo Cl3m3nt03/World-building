@@ -13,6 +13,8 @@ const COMMANDS: &[&str] = &[
     "rename_asset",
     "delete_asset",
     "asset_usages",
+    "list_world_fonts",
+    "import_world_font",
     "list_library_assets",
     "import_library_asset",
     "add_assets_to_library",

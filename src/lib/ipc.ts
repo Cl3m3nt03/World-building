@@ -38,6 +38,9 @@ const ERROR_KEYS: Record<AppError["code"], TranslationKey> = {
   database: "errors.database",
   migration: "errors.migration",
   storage_limit_reached: "errors.storage_limit_reached",
+  font_format_unsupported: "errors.font_format_unsupported",
+  font_unreadable: "errors.font_unreadable",
+  font_too_large: "errors.font_too_large",
   internal: "errors.internal",
 };
 

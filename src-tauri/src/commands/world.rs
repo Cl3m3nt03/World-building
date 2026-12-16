@@ -6,7 +6,7 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::db;
 use crate::domain::focus::ImageFocus;
-use crate::domain::{card_types, media};
+use crate::domain::{card_types, fonts, media};
 use crate::error::{AppError, AppResult};
 use crate::settings::{self, AppSettings, RecentWorld};
 use crate::state::AppState;
@@ -179,6 +179,16 @@ pub async fn set_world_theme(
     let world = guard
         .as_mut()
         .ok_or_else(|| AppError::NoWorldOpen("set_world_theme".into()))?;
+    if let Some(font) = theme.heading_font() {
+        fonts::check_choice(
+            &world.pool,
+            &world.assets_dir(),
+            &state.fonts,
+            font,
+            world.file.theme.theme.heading_font(),
+        )
+        .await?;
+    }
     world.set_theme(theme)?;
     Ok(world.info())
 }

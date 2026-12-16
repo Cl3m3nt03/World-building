@@ -3,8 +3,10 @@
 use sqlx::SqlitePool;
 use tauri::State;
 
+use crate::commands::assets::open_world;
 use crate::domain::book::{self, ExportChapter, ExportFormat};
 use crate::domain::focus::ImageFocus;
+use crate::domain::fonts;
 use crate::domain::quill::{
     self, AudioCue, Chapter, CueKind, CuePatch, Draft, DraftInfo, NewStory, Note, ReaderSettings,
     Story, StoryNote, StoryOutline, StoryPatch,
@@ -261,12 +263,17 @@ pub async fn save_reader_settings(
     story_id: String,
     settings: ReaderSettings,
 ) -> AppResult<ReaderSettings> {
-    quill::save_reader_settings(
-        &pool(&state, "save_reader_settings").await?,
-        &story_id,
-        &settings,
+    let (pool, assets_dir) = open_world(&state, "save_reader_settings").await?;
+    let saved = quill::reader_settings(&pool, &story_id).await?.font;
+    fonts::check_choice(
+        &pool,
+        &assets_dir,
+        &state.fonts,
+        &settings.font,
+        Some(&saved),
     )
-    .await
+    .await?;
+    quill::save_reader_settings(&pool, &story_id, &settings).await
 }
 
 /// The sounds of a draft (M10).

@@ -223,6 +223,18 @@ C'est la galerie de tous les fichiers importés dans le monde (images, sons et a
 
 **Place (M3, 3.12)** : le filtre « **Non utilisés** » montre les fichiers utilisés nulle part (ni image ou fond du monde, ni image ou bloc d'une carte, corbeille comprise), pour libérer de la place. Les avertissements de place (limite proche ou atteinte, disque presque plein) s'affichent aussi en haut de la médiathèque.
 
+### Polices du monde (ADR 0020, #591)
+
+On peut ajouter au monde ses propres polices : des fichiers `.ttf` ou `.otf`, copiés dans `assets/` comme les autres médias, donc emportés avec le dossier du monde.
+
+**Réalisé (étape 1, #680, sans interface pour l'instant)** :
+
+- **Import** : le Rust lit la police avant de la copier. Sont refusés, chacun avec son message, les formats pour le web (WOFF, WOFF2) et les collections (TTC), reconnus à leur contenu quel que soit leur nom, les fichiers illisibles et ceux de plus de 50 Mo. La médiathèque applique la même règle à un fichier de police.
+- **Famille** : les fichiers qui portent le même nom de famille (normal, gras, italique) forment **une** police. Deux fichiers de même style et de même graisse : le plus récemment importé sert, l'autre est signalé comme remplacé.
+- **Droits** : les droits d'intégration (`OS/2.fsType`), le copyright et la licence sont lus dans le fichier. Un fichier qui ne dit rien de ses droits, ou se contredit, est traité comme non intégrable.
+- **Référence** : partout où une police est enregistrée (titres du thème, wiki, lecture de Quill, textes et étiquettes de map), la valeur est une clé livrée (`cinzel`…), `world:<famille>` ou `system:<famille>`. Une police du monde doit exister au moment où on la choisit ; une fois enregistrée, elle reste acceptée même si ses fichiers sont supprimés. Une map, enregistrée en entier, n'est jamais refusée pour une police disparue.
+- **Usages** : une police utilisée n'apparaît pas dans « Non utilisés », et sa suppression dit où elle sert.
+
 ### Sélecteur d'image
 
 C'est une fenêtre commune à tous les endroits où l'on choisit une image (image principale du monde, puis cartes, maps et canvas). Elle affiche les images de la médiathèque en grille, avec une recherche par nom. On sélectionne d'un clic, puis on valide avec « Choisir » ; un double-clic valide directement. Au clavier, les flèches parcourent la grille, `Début` et `Fin` vont à la première et à la dernière image, et `Entrée` valide. Le bouton « Importer une image » ouvre l'explorateur de fichiers : l'image importée entre dans la médiathèque et est choisie aussitôt. L'image actuelle est présélectionnée à l'ouverture.

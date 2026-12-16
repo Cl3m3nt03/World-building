@@ -340,6 +340,7 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "trash",
+ "ttf-parser",
  "typst",
  "typst-kit",
  "typst-layout",

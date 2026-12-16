@@ -44,6 +44,7 @@ typst-pdf = "0.15.1"
 typst-kit = { version = "0.15.1", default-features = false, features = ["scan-fonts"] }
 typst-layout = "0.15.1"
 docx-rs = "0.4.22"
+ttf-parser = "0.25.1"
 
 [lints.rust]
 # MSVC prints an informational "creating library .dll.lib" line when linking the
