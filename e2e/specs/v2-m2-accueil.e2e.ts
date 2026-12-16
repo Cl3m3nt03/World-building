@@ -41,7 +41,14 @@ describe("V2-M2: home and navigation", () => {
     );
     // The border under a block sets its height in rows (#658).
     const height = await $('[aria-label="Hauteur du bloc « Gérer »"]');
-    await height.click();
+    // Focused as Tab would (a click on a 12 px bar off screen may land beside it).
+    await browser.execute((element) => (element as unknown as HTMLElement).focus(), height);
+    await browser.waitUntil(
+      async () =>
+        (await browser.execute(() => document.activeElement?.getAttribute("aria-label"))) ===
+        "Hauteur du bloc « Gérer »",
+      { timeoutMsg: "the height border did not take the focus" },
+    );
     await browser.keys("End");
     await expect(height).toHaveAttribute("aria-valuetext", "30 rangées");
     await $("button=Rétablir la disposition").click();
