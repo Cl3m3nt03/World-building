@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCardTypes } from "@/features/card-types";
-import { cardListQuery } from "@/features/cards";
+import { cardQuery } from "@/features/cards";
 import { type DocumentTab, useDocumentTabs } from "@/features/document-tabs";
 import { AssetImage } from "@/features/media";
 import { documentVisual } from "@/features/sidebar";
@@ -32,7 +32,6 @@ type Visual = {
 function useTabVisual(documents: ReadonlyMap<string, TreeDocument>) {
   const { t } = useTranslation();
   const { data: types } = useCardTypes();
-  const { data: cards } = useQuery(cardListQuery(false));
   return (tab: DocumentTab): Visual => {
     if (tab.document === null) {
       return {
@@ -53,25 +52,33 @@ function useTabVisual(documents: ReadonlyMap<string, TreeDocument>) {
       document.kind,
       types?.find((type) => type.id === document.typeId),
     );
-    const card =
-      document.kind === "card" && document.imageAssetId
-        ? cards?.find((item) => item.id === document.id)
-        : undefined;
     return {
       title: document.title,
       icon: <Icon aria-hidden className="size-4 shrink-0" style={color ? { color } : undefined} />,
       thumbnail:
-        card && document.imageAssetId ? (
-          <AssetImage
-            assetId={document.imageAssetId}
-            alt=""
-            draggable={false}
-            className="size-5 shrink-0 rounded-sm object-cover ring-1 ring-border"
-            style={{ objectPosition: `${card.imageFocus.x}% ${card.imageFocus.y}%` }}
-          />
+        document.kind === "card" && document.imageAssetId ? (
+          <CardThumbnail cardId={document.id} assetId={document.imageAssetId} />
         ) : null,
     };
   };
+}
+
+/**
+ * A card's image as a tab's face, framed on the card's focal point (read with
+ * the card, which its page loads anyway; centred until then).
+ */
+function CardThumbnail({ cardId, assetId }: { cardId: string; assetId: string }) {
+  const { data: card } = useQuery(cardQuery(cardId));
+  const focus = card?.imageFocus ?? { x: 50, y: 50 };
+  return (
+    <AssetImage
+      assetId={assetId}
+      alt=""
+      draggable={false}
+      className="size-5 shrink-0 rounded-sm object-cover ring-1 ring-border"
+      style={{ objectPosition: `${focus.x}% ${focus.y}%` }}
+    />
+  );
 }
 
 type StripProps = {
