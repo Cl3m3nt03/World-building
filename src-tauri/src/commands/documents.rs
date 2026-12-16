@@ -1,6 +1,7 @@
 use sqlx::SqlitePool;
 use tauri::State;
 
+use crate::domain::document_tabs::{self, DocumentTabs};
 use crate::domain::documents::{self, Document, DocumentFilter, RecentDocument, TrashedDocument};
 use crate::domain::search::{self, SearchHit};
 use crate::domain::tree::TrashUndo;
@@ -112,4 +113,22 @@ pub async fn search_documents(
 #[specta::specta]
 pub async fn world_stats(state: State<'_, AppState>) -> AppResult<documents::WorldStats> {
     documents::stats(&pool(&state, "world_stats").await?).await
+}
+
+/// The open world's document tabs (ADR 0021), without the documents that
+/// no longer exist or are in the trash.
+#[tauri::command]
+#[specta::specta]
+pub async fn document_tabs(state: State<'_, AppState>) -> AppResult<DocumentTabs> {
+    document_tabs::document_tabs(&pool(&state, "document_tabs").await?).await
+}
+
+/// Saves the open world's document tabs (bounded) and returns them as saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_document_tabs(
+    state: State<'_, AppState>,
+    tabs: DocumentTabs,
+) -> AppResult<DocumentTabs> {
+    document_tabs::set_document_tabs(&pool(&state, "set_document_tabs").await?, tabs).await
 }

@@ -119,6 +119,8 @@
     "allow-recent-chapters",
     "allow-home-documents",
     "allow-mark-document-opened",
+    "allow-document-tabs",
+    "allow-set-document-tabs",
     "allow-recent-documents",
     "allow-rename-document",
     "allow-trash-document",
