@@ -1,7 +1,7 @@
 /**
  * M11 scenarios (docs/roadmap/M11-frise.md, 11.7), the acceptance criteria
  * of docs/features/09-frise.md:
- * - the world's calendar set (an era);
+ * - the world's calendar set (an era, a renamed weekday, ADR 0022);
  * - a timeline made with an earliest date, two cards placed on it, one made a period;
  * - « Cité dans » of a card opens the timeline on its item;
  * - an item moved a year later, kept after reopening the world.
@@ -78,8 +78,16 @@ describe("M11: the timeline", () => {
     await dialog().$("button=Ajouter une ère").click();
     await dialog().$("aria/Nom de l'ère").setValue("Après la Conquête");
     await dialog().$("aria/Abréviation").setValue("AC");
-    await dialog().$("span*=Exemple : 12 du 3e mois 298 AC").waitForDisplayed({
+    await dialog().$("span*=Exemple : Dimanche 12 du 3e mois 298 AC").waitForDisplayed({
       timeoutMsg: "the example date did not use the era",
+    });
+    // The week: Monday to Sunday by default; its seventh day renamed.
+    const sunday = dialog().$("aria/Nom du jour 7");
+    await sunday.scrollIntoView();
+    await sunday.clearValue();
+    await sunday.setValue("Sabbat");
+    await dialog().$("span*=Exemple : Sabbat 12 du 3e mois 298 AC").waitForDisplayed({
+      timeoutMsg: "the example date did not use the weekday's name",
     });
     await dialog().$("button=Enregistrer le calendrier").click();
     await browser.waitUntil(
@@ -88,9 +96,12 @@ describe("M11: the timeline", () => {
           const internals = (window as unknown as { __TAURI_INTERNALS__: Invoke })
             .__TAURI_INTERNALS__;
           const world = (await internals.invoke("current_world")) as {
-            calendar: { eras: { abbreviation: string }[] };
+            calendar: { eras: { abbreviation: string }[]; week?: { days: string[] } | null };
           };
-          return world.calendar.eras[0]?.abbreviation === "AC";
+          return (
+            world.calendar.eras[0]?.abbreviation === "AC" &&
+            world.calendar.week?.days[6] === "Sabbat"
+          );
         }),
       { timeoutMsg: "the calendar was not saved" },
     );

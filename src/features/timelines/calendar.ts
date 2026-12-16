@@ -1,4 +1,4 @@
-import type { DatePrecision, Era, WorldCalendar } from "@/lib/bindings";
+import type { DatePrecision, Era, Week, WorldCalendar } from "@/lib/bindings";
 
 /**
  * The world's calendar (ADR 0011): days are counted from the first day of
@@ -134,4 +134,68 @@ export function formatDate(
   if (precision === "month") return words.monthYear(month, yearText);
   const named = Boolean(calendar.months[date.month - 1]?.name.trim());
   return words.day(date.day, month, yearText, named);
+}
+
+/*
+ * The world's week (ADR 0022): it runs on from month to month and from year
+ * to year. A date is still a day: the week only names it.
+ */
+
+/** Shortest and longest week (the Rust side checks the same). */
+export const MIN_WEEK_DAYS = 2;
+export const MAX_WEEK_DAYS = 20;
+/** The default week: Monday to Sunday, the year 0 starting on a Monday. */
+export const DEFAULT_WEEK_DAYS = 7;
+
+/** Words the week needs from the app's language. */
+export type WeekWords = {
+  /** The default week's days, from 0 (Monday) to 6 (Sunday). */
+  weekday: (index: number) => string;
+  /** « Jour 3 »: a weekday without a name (from 1). */
+  weekdayNumber: (number: number) => string;
+};
+
+/** How many days a week of the calendar has. */
+export function weekLength(calendar: WorldCalendar): number {
+  return calendar.week?.days.length ?? DEFAULT_WEEK_DAYS;
+}
+
+/** The weekday (from 0) of a day: `(days + dayZero) mod length`, also before the year 0. */
+export function weekday(calendar: WorldCalendar, days: number): number {
+  const length = weekLength(calendar);
+  const shifted = days + (calendar.week?.dayZero ?? 0);
+  return ((shifted % length) + length) % length;
+}
+
+/** The `dayZero` that makes `days` fall on `index` in a week of `length` days. */
+export function dayZeroFor(days: number, index: number, length: number): number {
+  return (((index - days) % length) + length) % length;
+}
+
+/** The name of a weekday (from 0): the world's, else « Jour 3 », else the default week's. */
+export function weekdayName(calendar: WorldCalendar, index: number, words: WeekWords): string {
+  if (!calendar.week) return words.weekday(index);
+  return calendar.week.days[index]?.trim() || words.weekdayNumber(index + 1);
+}
+
+/** The week as written once set: the default one named in the app's language. */
+export function writtenWeek(calendar: WorldCalendar, words: WeekWords): Week {
+  return (
+    calendar.week ?? {
+      days: Array.from({ length: DEFAULT_WEEK_DAYS }, (_, index) => words.weekday(index)),
+      dayZero: 0,
+    }
+  );
+}
+
+/**
+ * The week with `length` days: names are dropped or added (empty) at the
+ * end, and `reference` keeps its weekday while it still exists.
+ */
+export function resizeWeek(week: Week, length: number, reference: number): Week {
+  const days = Array.from({ length }, (_, index) => week.days[index] ?? "");
+  const current = weekday({ eras: [], months: [], week }, reference);
+  const dayZero =
+    current < length ? dayZeroFor(reference, current, length) : Math.min(week.dayZero, length - 1);
+  return { days, dayZero };
 }

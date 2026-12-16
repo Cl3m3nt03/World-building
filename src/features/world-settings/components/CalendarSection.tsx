@@ -1,14 +1,33 @@
-import { CalendarDays, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { DEFAULT_CALENDAR, formatDate, toDays } from "@/features/timelines/calendar";
-import { useCalendarWords } from "@/features/timelines/useCalendar";
+import {
+  DEFAULT_CALENDAR,
+  dayZeroFor,
+  formatDate,
+  MAX_WEEK_DAYS,
+  MIN_WEEK_DAYS,
+  resizeWeek,
+  toDays,
+  weekday,
+  weekdayName,
+  writtenWeek,
+} from "@/features/timelines/calendar";
+import { DateField, type DateValue } from "@/features/timelines/components/DateField";
+import { useCalendarWords, useWeekWords } from "@/features/timelines/useCalendar";
 import { useSetWorldCalendar } from "@/features/world";
-import type { WorldCalendar, WorldInfo } from "@/lib/bindings";
+import type { Week, WorldCalendar, WorldInfo } from "@/lib/bindings";
 
 /** Most months and eras (the Rust side checks the same). */
 const MAX_MONTHS = 24;
@@ -28,14 +47,21 @@ function problem(calendar: WorldCalendar) {
   return null;
 }
 
+/** The week lengths offered, 2 to 20 days. */
+const WEEK_LENGTHS = Array.from(
+  { length: MAX_WEEK_DAYS - MIN_WEEK_DAYS + 1 },
+  (_, index) => MIN_WEEK_DAYS + index,
+);
+
 /**
- * The world's calendar (ADR 0011): its eras and its months, with a date
- * written as the timelines will write it. Kept when « Enregistrer » is
- * pressed, once valid.
+ * The world's calendar (ADR 0011): its eras, its months and its week
+ * (ADR 0022), with a date written as the timelines will write it. Kept
+ * when « Enregistrer » is pressed, once valid.
  */
 export function CalendarSection({ world }: { world: WorldInfo }) {
   const { t } = useTranslation();
   const words = useCalendarWords();
+  const week = useWeekWords();
   const save = useSetWorldCalendar();
   const id = useId();
   const [draft, setDraft] = useState<WorldCalendar>(world.calendar);
@@ -59,10 +85,24 @@ export function CalendarSection({ world }: { world: WorldInfo }) {
     .sort((a, b) => a.startYear - b.startYear)
     .find((era) => !era.backwards);
   const sampleYear = (firstEra?.startYear ?? 0) + 298;
+  const sampleDays = toDays(draft, { year: sampleYear, month: 3, day: 12 });
   const sample =
     issue === null
-      ? formatDate(draft, toDays(draft, { year: sampleYear, month: 3, day: 12 }), "day", words)
+      ? t("calendar.weekdayDate", {
+          weekday: weekdayName(draft, weekday(draft, sampleDays), week),
+          date: formatDate(draft, sampleDays, "day", words),
+        })
       : "";
+
+  // The week: absent, it is Monday to Sunday; once touched, written in full.
+  // A date of reference sets which weekday the year 0 starts on.
+  const shownWeek = writtenWeek(draft, week);
+  const [reference, setReference] = useState<DateValue>(() => ({
+    days: sampleDays,
+    precision: "day",
+  }));
+  const setWeek = (change: (current: Week) => Week) =>
+    setDraft((current) => ({ ...current, week: change(writtenWeek(current, week)) }));
 
   return (
     <div className="flex flex-col gap-5">
@@ -269,6 +309,112 @@ export function CalendarSection({ world }: { world: WorldInfo }) {
           <Plus />
           {t("worldSettings.calendar.addMonth")}
         </Button>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 font-semibold">
+          {t("worldSettings.calendar.week", { count: shownWeek.days.length })}
+        </legend>
+        <p className="text-xs text-muted-foreground">{t("worldSettings.calendar.weekIntro")}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span id={`${id}-week-length`} className="text-xs text-muted-foreground">
+            {t("worldSettings.calendar.weekLength")}
+          </span>
+          <Select
+            value={String(shownWeek.days.length)}
+            onValueChange={(next) =>
+              setWeek((current) => resizeWeek(current, Number(next), reference.days))
+            }
+          >
+            <SelectTrigger aria-labelledby={`${id}-week-length`} className="w-20">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {WEEK_LENGTHS.map((length) => (
+                <SelectItem key={length} value={String(length)}>
+                  {length}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!draft.week}
+            onClick={() => setDraft((current) => ({ ...current, week: null }))}
+          >
+            <RotateCcw />
+            {t("worldSettings.calendar.weekDefault")}
+          </Button>
+        </div>
+        <ol className="grid gap-2 sm:grid-cols-2">
+          {shownWeek.days.map((name, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: weekdays are known by their place
+            <li key={index} className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className="w-6 text-right text-xs text-muted-foreground tabular-nums"
+              >
+                {index + 1}
+              </span>
+              <label htmlFor={`${id}-weekday-${index}`} className="sr-only">
+                {t("worldSettings.calendar.weekdayName", { number: index + 1 })}
+              </label>
+              <Input
+                id={`${id}-weekday-${index}`}
+                value={name}
+                maxLength={60}
+                placeholder={week.weekdayNumber(index + 1)}
+                onChange={(event) =>
+                  setWeek((current) => ({
+                    ...current,
+                    days: current.days.map((day, at) => (at === index ? event.target.value : day)),
+                  }))
+                }
+              />
+            </li>
+          ))}
+        </ol>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("worldSettings.calendar.weekAnchor")}
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          {issue === null ? (
+            <DateField
+              legend={t("worldSettings.calendar.weekAnchorDate")}
+              calendar={draft}
+              value={reference}
+              onChange={setReference}
+            />
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <span id={`${id}-week-anchor`} className="text-xs font-medium text-muted-foreground">
+              {t("worldSettings.calendar.weekAnchorDay")}
+            </span>
+            <Select
+              value={String(weekday(draft, reference.days))}
+              disabled={issue !== null}
+              onValueChange={(next) =>
+                setWeek((current) => ({
+                  ...current,
+                  dayZero: dayZeroFor(reference.days, Number(next), current.days.length),
+                }))
+              }
+            >
+              <SelectTrigger aria-labelledby={`${id}-week-anchor`} className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {shownWeek.days.map((_, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: weekdays are known by their place
+                  <SelectItem key={index} value={String(index)}>
+                    {weekdayName(draft, index, week)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       </fieldset>
 
       <div

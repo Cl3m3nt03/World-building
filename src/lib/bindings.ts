@@ -271,7 +271,10 @@ export const commands = {
 	/**  Adds an item (a new id) or changes it. */
 	saveTimelineItem: (item: TimelineItem) => typedError<Timeline, AppError>(__TAURI_INVOKE("save_timeline_item", { item })),
 	deleteTimelineItem: (id: string) => typedError<Timeline, AppError>(__TAURI_INVOKE("delete_timeline_item", { id })),
-	/**  Sets the calendar of the open world (its eras and months, ADR 0011). */
+	/**
+	 *  Sets the calendar of the open world (its eras, months and week, ADR 0011
+	 *  and 0022). The keys of `world.json` this app does not know are kept.
+	 */
 	setWorldCalendar: (calendar: WorldCalendar) => typedError<WorldInfo, AppError>(__TAURI_INVOKE("set_world_calendar", { calendar })),
 	/**  Creates a graph named `title` (translated by the front), showing every card. */
 	createGraph: (title: string) => typedError<Graph, AppError>(__TAURI_INVOKE("create_graph", { title })),
@@ -1774,6 +1777,20 @@ export type VariantContent = {
 	annotations: TreeAnnotation[],
 };
 
+/**
+ *  The world's week (ADR 0022): it runs on from month to month and from
+ *  year to year. Only names a day: changing it moves no date.
+ */
+export type Week = {
+	/**
+	 *  The weekdays in order, 2 to 20; an empty name is « Jour 2 »
+	 *  (translated by the front).
+	 */
+	days: string[],
+	/**  The weekday (its place in `days`) of the first day of the year 0. */
+	dayZero: number,
+};
+
 /**  A page of the wiki: a card, a map or a timeline (M11) marked visible. */
 export type WikiPage = {
 	id: string,
@@ -1834,6 +1851,12 @@ export type WorldCalendar = {
 	eras: Era[],
 	/**  At least one. */
 	months: Month[],
+	/**
+	 *  Absent: Monday to Sunday, named in the app's language, the year 0
+	 *  starting on a Monday. Not written in `world.json` while absent
+	 *  (ADR 0004, see `StoredCalendar`).
+	 */
+	week?: Week | null,
 };
 
 /**  A world as seen by the front. */
