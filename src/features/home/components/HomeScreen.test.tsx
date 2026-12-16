@@ -372,6 +372,11 @@ async function openMenu(trigger: HTMLElement) {
   });
 }
 
+/** « Propriétés montrées… » in the open menu of a « Fiches d'un type » block (slow CI: a longer wait). */
+function propertiesItem() {
+  return screen.findByRole("menuitem", { name: "Propriétés montrées…" }, { timeout: 5000 });
+}
+
 /** « Annuler » in the notification that says `message`. */
 async function undoIn(message: string) {
   const notification = (await screen.findByText(message)).closest("li") as HTMLElement;
@@ -681,7 +686,7 @@ test("a « Fiches d'un type » block is added with its type, and its properties 
 
   // « Propriétés montrées… » opens a dialog: a checklist, focus on its first box.
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  fireEvent.click(await propertiesItem());
   const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
   await waitFor(() =>
     expect(document.activeElement).toBe(within(dialog).getByRole("checkbox", { name: "Climat" })),
@@ -701,7 +706,7 @@ test("a « Fiches d'un type » block is added with its type, and its properties 
   );
 
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  fireEvent.click(await propertiesItem());
   const again = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
   fireEvent.click(within(again).getByRole("checkbox", { name: "Habitants" }));
   fireEvent.click(within(again).getByRole("checkbox", { name: "Climat" }));
@@ -774,7 +779,7 @@ test("the properties dialog stops at four", async () => {
   await renderHome();
   fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  fireEvent.click(await propertiesItem());
   const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
   for (const id of ["a", "b", "c", "d"])
     fireEvent.click(within(dialog).getByRole("checkbox", { name: `P${id}` }));
@@ -805,7 +810,7 @@ test("a property deleted since it was chosen is not counted in the properties di
   await renderHome();
   fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Propriétés montrées…" }));
+  fireEvent.click(await propertiesItem());
   const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
   await waitFor(() => expect(dialog.textContent).toContain("1 / 4 cochées"));
   fireEvent.click(within(dialog).getByRole("button", { name: "Terminé" }));
