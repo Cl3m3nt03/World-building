@@ -183,7 +183,8 @@ pub async fn set_world_theme(
     Ok(world.info())
 }
 
-/// Sets the calendar of the open world (its eras and months, ADR 0011).
+/// Sets the calendar of the open world (its eras, months and week, ADR 0011
+/// and 0022). The keys of `world.json` this app does not know are kept.
 #[tauri::command]
 #[specta::specta]
 pub async fn set_world_calendar(

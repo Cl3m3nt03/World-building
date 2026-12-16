@@ -14,6 +14,7 @@ Chaque monde a **son calendrier**, réglé dans les réglages du monde :
 
 - des **ères**, chacune avec un nom, une abréviation et une année de départ. Exemple : « Avant la Conquête » (AC), puis « Après la Conquête » (DC), qui commence en l'an 0 ;
 - des **mois** : un nom et un nombre de jours chacun. Par défaut, douze mois de 30 jours (« Mois 1 » à « Mois 12 ») ;
+- une **semaine** : de 2 à 20 jours nommés, du lundi au dimanche par défaut (ADR 0022, voir plus bas) ;
 - le format affiché, par exemple « 298 DC », « 3e mois 298 DC » ou « 12 du 3e mois 298 DC ».
 
 Une **date** est une année, avec un mois et un jour facultatifs. Une date sans mois couvre toute l'année. L'année est comptée dans l'ère où elle tombe.
@@ -125,6 +126,16 @@ Lâchée **sur un élément** (sa bulle, son segment ou sa barre, entouré penda
 - **Molette** : le temps, comme avant. **Maj + molette** : haut et bas (Windows envoie alors la molette de côté, c'est compté pareil). **Ctrl + molette** : le zoom, comme avant. Le **glisser** sur le fond déplace dans les deux sens ; au clavier, **↑ / ↓** montent et descendent (← → restent le temps). Dans une carte (bloc « Frise »), la molette seule fait toujours défiler la carte.
 - **Vue Axe** : le dessin monte ou descend jusqu'à ce que son axe, ou ses bulles les plus hautes, atteignent le milieu de la vue (30 % de la vue reste remplie). Elle s'ouvre comme avant ; quand les bulles sont trop nombreuses pour la hauteur, l'axe et sa graduation restent en vue, et on descend pour voir les bulles du haut. Un élément atteint par Tab vient aussi en vue de haut en bas.
 - **Vue Pistes** : une demi-vue de marge au-dessus de la première piste et sous la dernière. Les pistes s'ouvrent centrées sous la règle quand elles tiennent dans la vue, sinon en haut, juste sous la règle. La date qu'affiche un glisser (élément ou fiche de la sidebar) reste en haut de la vue, même après avoir défilé.
+
+**Semaine du monde (#661, partie de #589, ADR 0022)** : le calendrier du monde a une **semaine**, réglée dans *Réglages du monde › Calendrier › Semaine*.
+- **Par défaut**, sept jours du lundi au dimanche, nommés dans la langue de l'app, l'an 0 commençant un lundi. Ce réglage par défaut n'est pas écrit dans `world.json`.
+- **Nombre de jours** : de 2 à 20 (une liste). Allonger la semaine ajoute des jours sans nom à la fin, la raccourcir retire les derniers ; la date de référence garde son jour tant qu'il existe.
+- **Noms** : chaque jour se renomme (60 caractères au plus) ; un jour sans nom s'écrit « Jour 3 ». Dès qu'on touche la semaine, elle est écrite en entier : les noms par défaut deviennent des noms du monde, dans la langue où ils ont été écrits. « Du lundi au dimanche » revient à la semaine par défaut.
+- **Premier jour** : on ne règle pas un décalage, on choisit une date du calendrier du monde et son jour de la semaine (« le 12 du 3e mois 298 tombe un Forgeron »). L'app en déduit le jour de la semaine du premier jour de l'an 0 (`dayZero`).
+- **Semaine continue** : elle court d'un mois à l'autre et d'une année à l'autre sans recommencer ; le jour d'une date est `(jours + dayZero) mod longueur`, aussi avant l'an 0.
+- L'**exemple** en bas du calendrier écrit la date avec son jour (« Exemple : Forgeron 12 du 3e mois 298 DC »).
+- **Rien ne bouge** : les dates restent des jours ; changer la semaine ne change que le nom du jour affiché.
+- Données : `calendar.week` dans `world.json` (`days`, `dayZero`), lu avec tolérance : une semaine illisible (moins de 2 ou plus de 20 jours, `dayZero` hors de la semaine) est la semaine par défaut, avec un avertissement dans le journal, et le reste du calendrier est gardé. Les clés du calendrier que l'app ne connaît pas sont gardées à la réécriture. Une version antérieure ignore la semaine et la perd en réécrivant `world.json` (accepté par l'ADR 0022).
 
 ## Critères d'acceptation
 

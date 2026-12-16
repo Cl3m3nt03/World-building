@@ -32,7 +32,7 @@ pub mod theme;
 pub mod tiles;
 pub mod tones;
 
-pub use calendar::WorldCalendar;
+pub use calendar::{StoredCalendar, WorldCalendar};
 pub use preferences::WorldPreferences;
 pub use theme::{StoredTheme, WorldTheme};
 
@@ -103,13 +103,10 @@ pub struct WorldFile {
         skip_serializing_if = "WorldPreferences::is_default"
     )]
     pub preferences: WorldPreferences,
-    /// Absent: the default calendar (ADR 0011). Read tolerantly (see `calendar`).
-    #[serde(
-        default,
-        deserialize_with = "calendar::deserialize_lenient",
-        skip_serializing_if = "WorldCalendar::is_default"
-    )]
-    pub calendar: WorldCalendar,
+    /// Absent: the default calendar (ADR 0011). Read tolerantly, and what
+    /// this app does not know in it is kept (see `calendar`).
+    #[serde(default, skip_serializing_if = "StoredCalendar::is_default")]
+    pub calendar: StoredCalendar,
     /// Most bytes the world may take on the disk (3.12): imports are refused
     /// beyond. Absent: no limit. Read tolerantly (an unreadable value is no limit).
     #[serde(
@@ -179,7 +176,7 @@ impl OpenWorld {
             main_image_focus: self.file.main_image_focus,
             theme: self.file.theme.theme.clone(),
             preferences: self.file.preferences,
-            calendar: self.file.calendar.clone(),
+            calendar: self.file.calendar.calendar.clone(),
             storage_limit: self.file.storage_limit.map(|limit| limit as f64),
             path: self.root.display().to_string(),
             schema_version: u32::try_from(self.file.schema_version).unwrap_or(u32::MAX),
@@ -269,7 +266,7 @@ impl OpenWorld {
 
     pub fn set_calendar(&mut self, calendar: WorldCalendar) -> AppResult<()> {
         let mut file = self.file.clone();
-        file.calendar = calendar.checked()?;
+        file.calendar.set(calendar)?;
         self.save(file)
     }
 
@@ -657,7 +654,7 @@ async fn create_in(
         main_image_focus: ImageFocus::default(),
         theme: theme.into(),
         preferences: WorldPreferences::default(),
-        calendar: WorldCalendar::default(),
+        calendar: StoredCalendar::default(),
         storage_limit: None,
         schema_version: db::latest_version(migrator),
         created_at: created,

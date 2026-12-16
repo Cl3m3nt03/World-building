@@ -1043,3 +1043,37 @@ fn a_world_without_tones_writes_none() {
     assert!(file.tones.is_empty());
     assert!(!serde_json::to_string(&file).unwrap().contains("tones"));
 }
+
+#[tokio::test]
+async fn the_week_and_unknown_calendar_keys_survive_reopening_and_saving() {
+    let (_dir, root) = temp_root();
+    let world = create(&root, "W", &V1).await.unwrap();
+    world.close().await;
+    let json = std::fs::read_to_string(root.join(WORLD_FILE)).unwrap();
+    let calendar = r#"{ "eras": [], "months": [{ "name": "Brume", "days": 36 }],
+        "week": { "days": ["Lunaire", "", "Forgeron"], "dayZero": 2 }, "leapYears": 4 }"#;
+    std::fs::write(
+        root.join(WORLD_FILE),
+        json.replacen('{', &format!(r#"{{ "calendar": {calendar},"#), 1),
+    )
+    .unwrap();
+
+    let mut reopened = open(&root, &V1).await.unwrap();
+    let week = reopened.info().calendar.week.unwrap();
+    assert_eq!(week.days, ["Lunaire", "", "Forgeron"]);
+    assert_eq!(week.day_zero, 2);
+    // Saving the calendar from the front (eras, months, week) keeps the rest.
+    let mut changed = reopened.info().calendar;
+    changed.week = None;
+    reopened.set_calendar(changed).unwrap();
+    reopened.close().await;
+
+    let written: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join(WORLD_FILE)).unwrap()).unwrap();
+    assert!(written["calendar"].get("week").is_none());
+    assert_eq!(written["calendar"]["leapYears"], serde_json::json!(4));
+    assert_eq!(
+        written["calendar"]["months"][0]["days"],
+        serde_json::json!(36)
+    );
+}

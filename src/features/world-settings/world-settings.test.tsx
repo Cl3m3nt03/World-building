@@ -330,7 +330,8 @@ test("the calendar is edited, shown on an example date and saved once valid", as
   const { dialog } = await renderSettings();
   act(() => useUiStore.getState().openWorldSettings("calendar"));
 
-  expect(await within(dialog).findByText("Exemple : 12 du 3e mois 298")).toBeTruthy();
+  // 298 × 360 + 71 days after a Monday: a Sunday, in the default week.
+  expect(await within(dialog).findByText("Exemple : Dimanche 12 du 3e mois 298")).toBeTruthy();
   const save = within(dialog).getByRole("button", { name: "Enregistrer le calendrier" });
   expect(save.hasAttribute("disabled")).toBe(true);
 
@@ -339,7 +340,7 @@ test("the calendar is edited, shown on an example date and saved once valid", as
   fireEvent.change(within(dialog).getByLabelText("Nom du mois 3"), {
     target: { value: "Lune de feu" },
   });
-  expect(within(dialog).getByText("Exemple : 12 Lune de feu 298 DC")).toBeTruthy();
+  expect(within(dialog).getByText("Exemple : Dimanche 12 Lune de feu 298 DC")).toBeTruthy();
 
   fireEvent.change(within(dialog).getByLabelText("Jours du mois 1"), { target: { value: "0" } });
   expect(within(dialog).getByText("Un mois compte de 1 à 400 jours.")).toBeTruthy();
@@ -355,5 +356,49 @@ test("the calendar is edited, shown on an example date and saved once valid", as
     ]);
     expect(calendar?.months[0]?.days).toBe(31);
     expect(calendar?.months[2]?.name).toBe("Lune de feu");
+    // The week was not touched: it stays absent (the default one).
+    expect(calendar?.week ?? null).toBeNull();
+  });
+});
+
+test("the week is renamed, resized and anchored, without moving a date", async () => {
+  const { dialog } = await renderSettings();
+  act(() => useUiStore.getState().openWorldSettings("calendar"));
+
+  // The default week: Monday to Sunday, in the app's language.
+  expect(await within(dialog).findByText("Semaine (7 jours)")).toBeTruthy();
+  expect((within(dialog).getByLabelText("Nom du jour 1") as HTMLInputElement).value).toBe("Lundi");
+  expect((within(dialog).getByLabelText("Nom du jour 7") as HTMLInputElement).value).toBe(
+    "Dimanche",
+  );
+  const reset = within(dialog).getByRole("button", { name: "Du lundi au dimanche" });
+  expect(reset.hasAttribute("disabled")).toBe(true);
+
+  // Five days: the names after the fifth go, the example follows.
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Jours par semaine" }));
+  fireEvent.click(await screen.findByRole("option", { name: "5" }));
+  expect(within(dialog).getByText("Semaine (5 jours)")).toBeTruthy();
+  expect(within(dialog).queryByLabelText("Nom du jour 6")).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText("Nom du jour 3"), {
+    target: { value: "Forgeron" },
+  });
+  fireEvent.change(within(dialog).getByLabelText("Nom du jour 2"), { target: { value: "" } });
+  expect(within(dialog).getByLabelText("Nom du jour 2").getAttribute("placeholder")).toBe("Jour 2");
+
+  // The example date (12 du 3e mois 298) is made a « Forgeron ».
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Son jour de la semaine" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Forgeron" }));
+  expect(within(dialog).getByText("Exemple : Forgeron 12 du 3e mois 298")).toBeTruthy();
+  expect(reset.hasAttribute("disabled")).toBe(false);
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Enregistrer le calendrier" }));
+  await waitFor(() => {
+    const call = calls.find((each) => each.command === "set_world_calendar");
+    const calendar = (call?.payload as { calendar: WorldCalendar } | undefined)?.calendar;
+    expect(calendar?.week?.days).toEqual(["Lundi", "", "Forgeron", "Jeudi", "Vendredi"]);
+    // 107 351 days after the year 0's first day: (107 351 + dayZero) mod 5 = 2.
+    expect((((107351 + (calendar?.week?.dayZero ?? -1)) % 5) + 5) % 5).toBe(2);
+    // The months are untouched: no date moves.
+    expect(calendar?.months).toEqual(WORLD.calendar.months);
   });
 });
