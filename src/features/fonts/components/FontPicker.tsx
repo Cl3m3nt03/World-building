@@ -8,9 +8,10 @@ import { fold } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { loadWorldFont } from "../fontFaces";
 import { customFontStack, parseFont, worldFontRef } from "../fontRef";
+import { fontRights } from "../fontRights";
 import { useFont, useImportFonts, useWorldFonts } from "../hooks/useWorldFonts";
 import { pickFontFiles } from "../pickFontFiles";
-import { FontBadge, isLimited, RightsBadge } from "./FontBadge";
+import { FontBadge, RightsBadge } from "./FontBadge";
 
 /** A font the place offers besides the world's: shipped with the app, or generic. */
 export type ShippedFont = {
@@ -224,7 +225,7 @@ function FontList({
             >
               {option.name}
             </span>
-            {option.font && <RightsBadge embedding={option.font.embedding} />}
+            {option.font && <RightsBadge font={option.font} />}
           </div>
         ))}
       </div>
@@ -287,9 +288,9 @@ function FontList({
             <p className="truncate text-xl leading-8 font-bold">{t("fonts.sampleTitle")}</p>
             <p className="line-clamp-2 text-sm leading-5">{t("fonts.sampleText")}</p>
           </div>
-          {current.font && isLimited(current.font.embedding) && (
+          {current.font && fontRights(current.font) !== "all" && (
             <p className="text-xs text-muted-foreground">
-              {t(`fonts.rightsDetail.${current.font.embedding}`)}
+              {t(`fonts.rightsDetail.${fontRights(current.font)}`)}
             </p>
           )}
         </div>

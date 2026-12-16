@@ -103,6 +103,37 @@ pub enum FontEmbedding {
     Restricted,
 }
 
+/// What an export does with a font (ADR 0020).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum FontUse {
+    /// Its files go with the export.
+    Embedded,
+    /// Only its name: the reader's device shows it if it has it.
+    Named,
+    /// Another font takes its place.
+    Replaced,
+}
+
+/// What a PDF does with a font. Typst only embeds the glyphs used: a font
+/// that must stay whole cannot go in (ADR 0020, addendum).
+fn pdf_use(embedding: FontEmbedding, subsetting: bool) -> FontUse {
+    if subsetting && embedding <= FontEmbedding::PreviewAndPrint {
+        FontUse::Embedded
+    } else {
+        FontUse::Replaced
+    }
+}
+
+/// What an ePub does with a font. Its files go in whole.
+fn epub_use(embedding: FontEmbedding) -> FontUse {
+    match embedding {
+        FontEmbedding::Installable | FontEmbedding::Editable => FontUse::Embedded,
+        FontEmbedding::PreviewAndPrint => FontUse::Named,
+        FontEmbedding::Restricted => FontUse::Replaced,
+    }
+}
+
 /// What a font file says about itself.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FontFace {
@@ -155,6 +186,11 @@ pub struct WorldFont {
     pub family: String,
     /// The least permissive of the files used.
     pub embedding: FontEmbedding,
+    /// False when one of the files used may only be embedded whole.
+    pub subsetting: bool,
+    /// What the book exports do with it, from the two fields above.
+    pub pdf: FontUse,
+    pub epub: FontUse,
     /// Upright first, from the lightest to the heaviest.
     pub files: Vec<WorldFontFile>,
 }
@@ -203,8 +239,17 @@ fn read_bounded(path: &Path) -> AppResult<Vec<u8>> {
 /// Reads a `.ttf` or `.otf` file before it enters the world. Refuses web
 /// fonts (WOFF, WOFF2), collections (TTC), unreadable and oversized files.
 pub fn check_file(path: &Path) -> AppResult<FontFace> {
+    read_file(path).map(|(_, face)| face)
+}
+
+/// `check_file`, with the bytes read.
+pub fn read_file(path: &Path) -> AppResult<(Vec<u8>, FontFace)> {
     match font_extension(path).as_deref() {
-        Some("ttf" | "otf") => read_face(&read_bounded(path)?),
+        Some("ttf" | "otf") => {
+            let data = read_bounded(path)?;
+            let face = read_face(&data)?;
+            Ok((data, face))
+        }
         extension => Err(AppError::FontFormatUnsupported(format!(
             "not a .ttf or .otf file: {}",
             extension.unwrap_or_default()
@@ -394,6 +439,9 @@ pub async fn list(
                 fonts.push(WorldFont {
                     family: face.family.clone(),
                     embedding: face.embedding,
+                    subsetting: true,
+                    pdf: FontUse::Replaced,
+                    epub: FontUse::Replaced,
                     files: Vec::new(),
                 });
                 fonts.len() - 1
@@ -406,6 +454,7 @@ pub async fn list(
         });
         if !replaced {
             font.embedding = font.embedding.max(face.embedding);
+            font.subsetting &= face.subsetting;
         }
         font.files.push(WorldFontFile {
             asset_id: row.id,
@@ -424,6 +473,8 @@ pub async fn list(
         });
     }
     for font in &mut fonts {
+        font.pdf = pdf_use(font.embedding, font.subsetting);
+        font.epub = epub_use(font.embedding);
         font.files
             .sort_by_key(|file| (file.style, file.weight_min, file.weight_max, file.replaced));
     }

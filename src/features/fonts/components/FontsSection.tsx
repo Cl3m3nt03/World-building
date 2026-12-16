@@ -16,6 +16,7 @@ import { describeUsage, usageKey } from "@/features/media/usage";
 import type { WorldFont, WorldFontFile } from "@/lib/bindings";
 import { formatBytes } from "@/lib/format";
 import { customFontStack, worldFontRef } from "../fontRef";
+import { fontRights } from "../fontRights";
 import { useDeleteFonts, useFont, useImportFonts, useWorldFonts } from "../hooks/useWorldFonts";
 import { pickFontFiles } from "../pickFontFiles";
 import { FontBadge, RightsBadge } from "./FontBadge";
@@ -63,7 +64,7 @@ function FontCard({ font, onDelete }: { font: WorldFont; onDelete: (what: Deleti
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="font-sans text-sm font-medium break-all">{font.family}</h3>
-            <RightsBadge embedding={font.embedding} />
+            <RightsBadge font={font} />
             <span className="text-xs text-muted-foreground">
               {formatBytes(size, i18n.language)}
             </span>
@@ -120,7 +121,7 @@ function FontCard({ font, onDelete }: { font: WorldFont; onDelete: (what: Deleti
         <p className="text-xs text-muted-foreground">{t("fonts.replacedHint")}</p>
       )}
       <div className="flex flex-col gap-1 text-xs">
-        <p className="text-muted-foreground">{t(`fonts.rightsDetail.${font.embedding}`)}</p>
+        <p className="text-muted-foreground">{t(`fonts.rightsDetail.${fontRights(font)}`)}</p>
         {usages.data && (
           <p>
             <span className="text-muted-foreground">

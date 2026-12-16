@@ -17,6 +17,8 @@ import { commands, type ExportFormat, type StoryOutline } from "@/lib/bindings";
 import { saveDialog } from "@/lib/dialogs";
 import { unwrap } from "@/lib/ipc";
 import { coverPng } from "../cover/coverPng";
+import { ExportFont } from "./ExportFont";
+import { useReaderSettings } from "./settings";
 
 /** The formats offered, with their file extension. */
 const FORMATS: { format: ExportFormat; extension: string }[] = [
@@ -39,6 +41,7 @@ export function fileName(title: string): string {
 export function ExportPanel({ outline }: { outline: StoryOutline }) {
   const { t, i18n } = useTranslation();
   const formatId = useId();
+  const reader = useReaderSettings(outline.story.id);
   const [format, setFormat] = useState<ExportFormat>("epub");
   const [chosen, setChosen] = useState<Record<string, string | null>>({});
   // The chapters keep their choice; a new chapter comes with its current draft.
@@ -186,6 +189,7 @@ export function ExportPanel({ outline }: { outline: StoryOutline }) {
           })}
         </ul>
       </fieldset>
+      <ExportFont font={reader.settings.font} format={format} />
       <Button disabled={picked.length === 0 || run.isPending} onClick={() => run.mutate()}>
         <BookDown />
         {t(run.isPending ? "quill.export.running" : "quill.export.run")}

@@ -162,3 +162,10 @@ Chaque étape est une PR, avec la spec (`docs/features/00-interface.md`, `07-wik
 6. **« Ajouter au monde »** pour une police de ce PC installable ou modifiable.
 7. **Plus tard (hors de cet ADR)** : les polices dans la bibliothèque partagée (ADR 0006), copiées dans le monde quand on les choisit ; les collections TTC si le besoin vient.
 8. **Recette** : un monde avec une police importée, ouvert depuis un autre dossier `BUILDERZ_HOME` (un « autre PC »), puis exporté en site, PDF et ePub ; un monde avec une police de ce PC absente ailleurs.
+
+## Addendum (2026-12-16, #683)
+
+1. **« Pas de sous-ensemble » (`0x100`) et PDF** : la police n'est **pas** intégrée au PDF, contrairement au tableau ci-dessus (« intégrée entière »). Le moteur de PDF (Typst, `krilla`) n'intègre que les caractères utilisés, sans réglage pour l'éviter : respecter la licence passe avant. EB Garamond prend sa place. L'ePub, lui, la reçoit entière.
+2. **L'utilisateur le sait avant d'exporter** : l'onglet Export dit si la police accompagne le livre, sinon pourquoi et laquelle la remplace. Les réglages du monde et le sélecteur le disent aussi (« Dans l'app et en ePub »).
+3. **Droits illisibles** : un fichier sans table `OS/2`, aux droits contradictoires, ou qui ne permet que les images de la police (`0x200`) est traité comme restreint (#680).
+4. **Wiki** : le sélecteur du style du site et l'export du site sont reportés à la refonte du wiki ; ce qui reste à faire est noté dans #591.

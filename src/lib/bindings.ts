@@ -974,6 +974,15 @@ export type FontEmbedding =
 
 export type FontStyle = "normal" | "italic" | "oblique";
 
+/**  What an export does with a font (ADR 0020). */
+export type FontUse = 
+/**  Its files go with the export. */
+"embedded" | 
+/**  Only its name: the reader's device shows it if it has it. */
+"named" | 
+/**  Another font takes its place. */
+"replaced";
+
 /**  Genre of a world. It decides the card types proposed by default (M2). */
 export type Genre = "fantasy" | "scienceFiction" | "romance" | "cyberpunk" | "contemporary" | "other";
 
@@ -1925,6 +1934,11 @@ export type WorldFont = {
 	family: string,
 	/**  The least permissive of the files used. */
 	embedding: FontEmbedding,
+	/**  False when one of the files used may only be embedded whole. */
+	subsetting: boolean,
+	/**  What the book exports do with it, from the two fields above. */
+	pdf: FontUse,
+	epub: FontUse,
 	/**  Upright first, from the lightest to the heaviest. */
 	files: WorldFontFile[],
 };

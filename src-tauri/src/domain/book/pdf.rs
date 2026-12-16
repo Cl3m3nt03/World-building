@@ -15,25 +15,14 @@ use typst::{Library, LibraryExt, World};
 use typst_kit::fonts::FontStore;
 use typst_layout::PagedDocument;
 
-use super::{Align, Block, Book, Run};
+use super::{Align, Block, Book, Run, fonts};
+use crate::domain::fonts::FontUse;
 use crate::domain::quill::reader::{PageTheme, TextSize};
 use crate::error::{AppError, AppResult};
 
-/// The fonts the app ships for the PDF, all SIL OFL (licences in
-/// `licenses/fonts/`): the reading fonts and Space Mono for code. Typst's own
-/// fonts are not embedded (one of them is GPL).
-const BUNDLED_FONTS: [&[u8]; 15] = [
-    include_bytes!("../../../fonts/EBGaramond.ttf"),
-    include_bytes!("../../../fonts/EBGaramond-Italic.ttf"),
-    include_bytes!("../../../fonts/Inter.ttf"),
-    include_bytes!("../../../fonts/Inter-Italic.ttf"),
-    include_bytes!("../../../fonts/Cinzel.ttf"),
-    include_bytes!("../../../fonts/PlayfairDisplay.ttf"),
-    include_bytes!("../../../fonts/PlayfairDisplay-Italic.ttf"),
-    include_bytes!("../../../fonts/Lora.ttf"),
-    include_bytes!("../../../fonts/Lora-Italic.ttf"),
-    include_bytes!("../../../fonts/SourceSerif4.ttf"),
-    include_bytes!("../../../fonts/SourceSerif4-Italic.ttf"),
+/// Space Mono, for code, SIL OFL like the reading fonts (`super::fonts`).
+/// Typst's own fonts are not embedded (one of them is GPL).
+const CODE_FONTS: [&[u8]; 4] = [
     include_bytes!("../../../fonts/SpaceMono-Regular.ttf"),
     include_bytes!("../../../fonts/SpaceMono-Bold.ttf"),
     include_bytes!("../../../fonts/SpaceMono-Italic.ttf"),
@@ -43,21 +32,86 @@ const BUNDLED_FONTS: [&[u8]; 15] = [
 /// The font of code, in every book.
 const CODE_FONT: &str = "Space Mono";
 
+/// The family a font of the world takes in the book: a name of its own, so
+/// that it is never mixed with a font of the app or of the PC that has the
+/// same family (the PDF still writes the font's real name).
+const WORLD_FONT: &str = "atlasaga world font";
+
+/// The fonts every book shares, and how many there are.
+struct SharedFonts {
+    store: FontStore,
+    count: usize,
+}
+
 /// The fonts Typst can use: the app's own first, then the PC's, only for
 /// the characters ours lack (another script, a symbol). Found once.
-fn fonts() -> &'static FontStore {
-    static FONTS: OnceLock<FontStore> = OnceLock::new();
+fn shared_fonts() -> &'static SharedFonts {
+    static FONTS: OnceLock<SharedFonts> = OnceLock::new();
     FONTS.get_or_init(|| {
         let mut store = FontStore::new();
-        store.extend(BUNDLED_FONTS.iter().flat_map(|data| {
-            Font::iter(Bytes::new(*data)).map(|font| {
+        let mut count = 0;
+        let reading = fonts::SHIPPED.iter().flat_map(|font| font.files);
+        let files = reading.map(|file| file.bytes).chain(CODE_FONTS);
+        let own = files.flat_map(|data| {
+            Font::iter(Bytes::new(data)).map(|font| {
                 let info = font.info().clone();
                 (font, info)
             })
-        }));
-        store.extend(typst_kit::fonts::system());
-        store
+        });
+        store.extend(own.inspect(|_| count += 1));
+        store.extend(typst_kit::fonts::system().inspect(|_| count += 1));
+        SharedFonts { store, count }
     })
+}
+
+/// The fonts of one book: the shared ones, then those of the world's font.
+struct BookFonts {
+    book: LazyHash<FontBook>,
+    /// Empty when the book is set in a shipped font.
+    world: Vec<Font>,
+}
+
+impl BookFonts {
+    fn of(book: &Book) -> Self {
+        let shared = shared_fonts().store.book();
+        let world: Vec<Font> = world_files(book)
+            .iter()
+            .filter_map(|file| Font::new(Bytes::new(file.bytes.clone()), 0))
+            .collect();
+        if world.is_empty() {
+            return Self {
+                book: shared.clone(),
+                world,
+            };
+        }
+        let mut all = FontBook::clone(shared);
+        for font in &world {
+            let mut info = font.info().clone();
+            info.family = WORLD_FONT.to_owned();
+            all.push(info);
+        }
+        Self {
+            book: LazyHash::new(all),
+            world,
+        }
+    }
+
+    fn font(&self, index: usize) -> Option<Font> {
+        // The world's fonts come after the shared ones, as in the book.
+        let shared = shared_fonts();
+        match index.checked_sub(shared.count) {
+            Some(own) => self.world.get(own).cloned(),
+            None => shared.store.font(index),
+        }
+    }
+}
+
+/// The files of the world's font that the PDF may embed.
+fn world_files(book: &Book) -> &[fonts::WorldFile] {
+    match &book.font {
+        Some(font) if font.pdf == FontUse::Embedded => &font.files,
+        _ => &[],
+    }
 }
 
 fn library() -> &'static LazyHash<Library> {
@@ -75,6 +129,7 @@ fn file_id(path: &str) -> AppResult<FileId> {
 struct BookWorld {
     main: Source,
     files: HashMap<FileId, Bytes>,
+    fonts: BookFonts,
     today: Option<Datetime>,
 }
 
@@ -84,7 +139,7 @@ impl World for BookWorld {
     }
 
     fn book(&self) -> &LazyHash<FontBook> {
-        fonts().book()
+        &self.fonts.book
     }
 
     fn main(&self) -> FileId {
@@ -109,7 +164,7 @@ impl World for BookWorld {
     }
 
     fn font(&self, index: usize) -> Option<Font> {
-        fonts().font(index)
+        self.fonts.font(index)
     }
 
     fn today(&self, _offset: Option<typst::foundations::Duration>) -> Option<Datetime> {
@@ -135,16 +190,15 @@ pub fn string(text: &str) -> String {
     out
 }
 
-/// The family of a reading font, shipped with the app (Typst falls back
-/// on its other fonts, then the PC's, for a character it lacks).
-pub fn font_family(key: &str) -> &'static str {
-    match key {
-        "inter" => "Inter",
-        "cinzel" => "Cinzel",
-        "playfair" => "Playfair Display",
-        "lora" => "Lora",
-        "source-serif" => "Source Serif 4",
-        _ => "EB Garamond",
+/// The reading font as Typst takes it: the world's font if the PDF may embed
+/// it, and behind it the shipped one (Typst falls back on its other fonts,
+/// then the PC's, for a character they lack).
+fn font_list(book: &Book) -> String {
+    let shipped = string(fonts::shipped(&book.settings.font).family);
+    if world_files(book).is_empty() {
+        shipped
+    } else {
+        format!("({}, {shipped})", string(WORLD_FONT))
     }
 }
 
@@ -289,7 +343,7 @@ pub fn source(book: &Book) -> String {
          #show heading.where(level: 4): set text(size: 1.05em)\n",
         title = string(&book.title),
         page = string(page),
-        font = string(font_family(&settings.font)),
+        font = font_list(book),
         code = string(CODE_FONT),
         lang = string(&lang),
         text = string(text),
@@ -380,6 +434,7 @@ pub fn compile(book: &Book) -> AppResult<PagedDocument> {
     let world = BookWorld {
         main: Source::new(file_id("/main.typ")?, source(&book)),
         files,
+        fonts: BookFonts::of(&book),
         today: Datetime::from_ymd(now.year(), u8::from(now.month()), now.day()),
     };
     typst::compile::<PagedDocument>(&world)

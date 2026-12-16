@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { FontEmbedding } from "@/lib/bindings";
+import type { WorldFont } from "@/lib/bindings";
+import { fontRights } from "../fontRights";
 
 export function FontBadge({ children }: { children: ReactNode }) {
   return (
@@ -10,15 +11,9 @@ export function FontBadge({ children }: { children: ReactNode }) {
   );
 }
 
-/** Whether an export cannot take the font with it. */
-export const isLimited = (embedding: FontEmbedding) =>
-  embedding === "restricted" || embedding === "previewAndPrint";
-
-/** Says when the exports cannot embed the font, or the PDF only. Nothing otherwise. */
-export function RightsBadge({ embedding }: { embedding: FontEmbedding }) {
+/** Says when the exports cannot take the font, or some only. Nothing otherwise. */
+export function RightsBadge({ font }: { font: WorldFont }) {
   const { t } = useTranslation();
-  if (embedding === "restricted") return <FontBadge>{t("fonts.rights.restricted")}</FontBadge>;
-  if (embedding === "previewAndPrint")
-    return <FontBadge>{t("fonts.rights.previewAndPrint")}</FontBadge>;
-  return null;
+  const rights = fontRights(font);
+  return rights === "all" ? null : <FontBadge>{t(`fonts.rights.${rights}`)}</FontBadge>;
 }

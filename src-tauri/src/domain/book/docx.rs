@@ -8,7 +8,7 @@ use docx_rs::{
     RunFonts, SpecialIndentType, Style, StyleType,
 };
 
-use super::{Align, Block, Book, Run};
+use super::{Align, Block, Book, Run, fonts};
 use crate::domain::quill::reader::TextSize;
 use crate::error::{AppError, AppResult};
 
@@ -28,15 +28,11 @@ fn text_box() -> (u32, u32) {
     (width * EMU_PER_TWIP, height * EMU_PER_TWIP)
 }
 
-/// The font names to write for a reading font (Word replaces one it lacks).
-fn font_name(key: &str) -> &'static str {
-    match key {
-        "inter" => "Inter",
-        "cinzel" => "Cinzel",
-        "playfair" => "Playfair Display",
-        "lora" => "Lora",
-        "source-serif" => "Source Serif 4",
-        _ => "EB Garamond",
+/// The font name to write (Word replaces a font it lacks).
+fn font_name(book: &Book) -> &str {
+    match &book.font {
+        Some(font) => &font.family,
+        None => fonts::shipped(&book.settings.font).family,
     }
 }
 
@@ -243,7 +239,7 @@ fn page_break() -> Paragraph {
 
 /// The Word file of the book.
 pub fn write(book: &Book) -> AppResult<Vec<u8>> {
-    let font = font_name(&book.settings.font);
+    let font = font_name(book);
     let fonts = RunFonts::new().ascii(font).hi_ansi(font).cs(font);
     // Sizes in half points.
     let size = match book.settings.text_size {

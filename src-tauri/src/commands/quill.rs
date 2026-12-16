@@ -358,6 +358,7 @@ pub async fn export_story(state: State<'_, AppState>, request: StoryExport) -> A
     let book = book::load(
         &pool,
         &assets_dir,
+        &state.fonts,
         &request.story_id,
         &request.chapters,
         &request.language,

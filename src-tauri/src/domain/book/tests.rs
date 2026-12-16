@@ -2,6 +2,7 @@ use std::io::Read;
 
 use super::*;
 use crate::db;
+use crate::domain::fonts::FontCache;
 use crate::domain::quill::reader::TextSize;
 use crate::domain::quill::{self, BookStyle, Cover, NewStory};
 
@@ -122,6 +123,7 @@ async fn a_book_holds_the_chapters_asked_from_their_drafts() {
     let book = load(
         &world.pool,
         &world.assets_dir(),
+        &FontCache::default(),
         &id,
         &[pick(1)],
         "fr",
@@ -134,6 +136,7 @@ async fn a_book_holds_the_chapters_asked_from_their_drafts() {
     let book = load(
         &world.pool,
         &world.assets_dir(),
+        &FontCache::default(),
         &id,
         &[pick(0), pick(1)],
         "fr",
@@ -150,19 +153,36 @@ async fn a_book_holds_the_chapters_asked_from_their_drafts() {
         draft_id: outline.chapters[1].current_draft_id.clone(),
     };
     assert!(
-        load(&world.pool, &world.assets_dir(), &id, &[wrong], "fr", None)
-            .await
-            .is_err()
-    );
-    assert!(
-        load(&world.pool, &world.assets_dir(), &id, &[], "fr", None)
-            .await
-            .is_err()
+        load(
+            &world.pool,
+            &world.assets_dir(),
+            &FontCache::default(),
+            &id,
+            &[wrong],
+            "fr",
+            None
+        )
+        .await
+        .is_err()
     );
     assert!(
         load(
             &world.pool,
             &world.assets_dir(),
+            &FontCache::default(),
+            &id,
+            &[],
+            "fr",
+            None
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        load(
+            &world.pool,
+            &world.assets_dir(),
+            &FontCache::default(),
             "nope",
             &[pick(0)],
             "fr",
@@ -193,6 +213,7 @@ async fn the_epub_has_its_structure_cover_and_chapters() {
     let book = load(
         &world.pool,
         &world.assets_dir(),
+        &FontCache::default(),
         &id,
         &chosen,
         "fr",
@@ -307,6 +328,7 @@ async fn the_pdf_is_made_with_its_cover_and_chapters() {
     let book = load(
         &world.pool,
         &world.assets_dir(),
+        &FontCache::default(),
         &id,
         &chosen,
         "fr",
@@ -357,6 +379,7 @@ async fn the_pdf_opens_on_its_cover() {
     let book = load(
         &world.pool,
         &world.assets_dir(),
+        &FontCache::default(),
         &id,
         &chosen,
         "fr",
@@ -448,9 +471,17 @@ async fn the_pdf_sets_french_text_in_the_fonts_the_app_ships() {
         chapter_id: outline.chapters[0].id.clone(),
         draft_id: outline.chapters[0].current_draft_id.clone(),
     }];
-    let mut book = load(&world.pool, &world.assets_dir(), &id, &chosen, "fr", None)
-        .await
-        .unwrap();
+    let mut book = load(
+        &world.pool,
+        &world.assets_dir(),
+        &FontCache::default(),
+        &id,
+        &chosen,
+        "fr",
+        None,
+    )
+    .await
+    .unwrap();
     for (key, family) in [
         ("garamond", "EB Garamond"),
         ("inter", "Inter"),
@@ -530,6 +561,7 @@ async fn the_docx_has_its_cover_chapters_and_styles() {
     let book = load(
         &world.pool,
         &world.assets_dir(),
+        &FontCache::default(),
         &id,
         &chosen,
         "fr",
@@ -605,6 +637,7 @@ fn book_of(doc: &Value) -> Book {
         title: "Livre".into(),
         language: "fr".into(),
         settings: ReaderSettings::default(),
+        font: None,
         cover: None,
         chapters: vec![BookChapter {
             title: "Chapitre 1".into(),
@@ -927,4 +960,247 @@ fn the_docx_first_line_indent_follows_the_text_size() {
             "{twips}: {document}"
         );
     }
+}
+
+// --- The fonts of the world (ADR 0020) ---------------------------------------
+
+const LORA: &[u8] = include_bytes!("../../../fonts/Lora.ttf");
+const LORA_ITALIC: &[u8] = include_bytes!("../../../fonts/Lora-Italic.ttf");
+
+/// `font` with other embedding rights (`OS/2.fsType`).
+fn with_fs_type(font: &[u8], value: u16) -> Vec<u8> {
+    let mut data = font.to_vec();
+    let count = u16::from_be_bytes([data[4], data[5]]) as usize;
+    let at = (0..count)
+        .map(|index| 12 + index * 16)
+        .find(|&at| &data[at..at + 4] == b"OS/2")
+        .map(|at| u32::from_be_bytes(data[at + 8..at + 12].try_into().unwrap()) as usize)
+        .unwrap();
+    data[at + 8..at + 10].copy_from_slice(&value.to_be_bytes());
+    data
+}
+
+/// A book set in Lora as a font of the world, with these rights.
+async fn book_in_world_font(fs_type: u16) -> Book {
+    let (dir, world, id) = story_with_two_chapters().await;
+    let cache = FontCache::default();
+    for (name, font) in [("Lora.ttf", LORA), ("Lora-Italic.ttf", LORA_ITALIC)] {
+        let source = dir.path().join(name);
+        std::fs::write(&source, with_fs_type(font, fs_type)).unwrap();
+        crate::domain::media::import(&world.pool, &world.assets_dir(), &source)
+            .await
+            .unwrap();
+    }
+    let settings = ReaderSettings {
+        font: "world:Lora".into(),
+        ..ReaderSettings::default()
+    };
+    quill::save_reader_settings(&world.pool, &id, &settings)
+        .await
+        .unwrap();
+    let outline = quill::outline(&world.pool, &id).await.unwrap();
+    let doc = serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+        text("Un cœur "),
+        { "type": "text", "text": "penché", "marks": [{ "type": "italic" }] }
+    ] }] });
+    let draft = &outline.chapters[0].current_draft_id;
+    quill::save_draft(&world.pool, draft, &doc.to_string())
+        .await
+        .unwrap();
+    let chosen = [ExportChapter {
+        chapter_id: outline.chapters[0].id.clone(),
+        draft_id: draft.clone(),
+    }];
+    load(
+        &world.pool,
+        &world.assets_dir(),
+        &cache,
+        &id,
+        &chosen,
+        "fr",
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+/// The files of an ePub: their names, the style sheet and the manifest.
+fn epub_parts(book: &Book) -> (Vec<String>, String, String) {
+    let bytes = epub::write(book).unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let names = zip.file_names().map(str::to_owned).collect();
+    let mut part = |name: &str| {
+        let mut text = String::new();
+        zip.by_name(name)
+            .unwrap()
+            .read_to_string(&mut text)
+            .unwrap();
+        text
+    };
+    let css = part("OEBPS/stylesheet.css");
+    (names, css, part("OEBPS/content.opf"))
+}
+
+/// Each row of the table of ADR 0020 (and its addendum), in both formats.
+#[tokio::test]
+async fn each_export_respects_the_rights_of_a_world_font() {
+    use crate::domain::fonts::FontUse::{Embedded, Named, Replaced};
+    for (fs_type, pdf_use, epub_use) in [
+        (0, Embedded, Embedded),
+        (8, Embedded, Embedded),
+        (4, Embedded, Named),
+        (2, Replaced, Replaced),
+        // Never in part: Typst cannot, the ePub takes the files whole.
+        (0x100, Replaced, Embedded),
+        (0x108, Replaced, Embedded),
+        (0x104, Replaced, Named),
+    ] {
+        let book = book_in_world_font(fs_type).await;
+        let font = book.font.as_ref().unwrap();
+        assert_eq!((font.pdf, font.epub), (pdf_use, epub_use), "{fs_type:#x}");
+
+        let fonts = pdf_fonts(&pdf::write(&book).unwrap());
+        let expected = if pdf_use == Embedded {
+            "Lora"
+        } else {
+            "EBGaramond"
+        };
+        assert!(
+            !fonts.is_empty() && fonts.iter().all(|name| name.starts_with(expected)),
+            "{fs_type:#x}: {fonts:?}"
+        );
+
+        let (names, css, opf) = epub_parts(&book);
+        let files = |start: &str| names.iter().filter(|name| name.starts_with(start)).count();
+        let body = css.lines().find(|line| line.starts_with("body")).unwrap();
+        if epub_use == Embedded {
+            assert_eq!(files("OEBPS/fonts/world-"), 2, "{fs_type:#x}: {names:?}");
+            assert_eq!(files("OEBPS/fonts/"), 2, "{fs_type:#x}: {names:?}");
+            assert!(opf.contains("fonts/world-1.ttf"), "{opf}");
+            assert!(
+                css.contains("Copyright 2011 The Lora Project Authors"),
+                "{css}"
+            );
+            assert!(
+                css.contains("font-weight: 400 700; src: url(fonts/world-1.ttf)"),
+                "{css}"
+            );
+        } else {
+            // EB Garamond goes with the book instead.
+            assert_eq!(files("OEBPS/fonts/world-"), 0, "{fs_type:#x}: {names:?}");
+            assert_eq!(
+                files("OEBPS/fonts/EBGaramond"),
+                2,
+                "{fs_type:#x}: {names:?}"
+            );
+            assert!(css.contains("SIL OPEN FONT LICENSE"), "{css}");
+        }
+        assert_eq!(body.contains("\"Lora\""), epub_use != Replaced, "{body}");
+        assert!(body.contains("\"EB Garamond\""), "{body}");
+        // Word only writes the name.
+        assert!(docx_part(&book, "word/styles.xml").contains("Lora"));
+    }
+}
+
+#[tokio::test]
+async fn a_world_font_goes_whole_in_the_epub_and_sets_the_pdf() {
+    let book = book_in_world_font(0).await;
+    let bytes = epub::write(&book).unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut sizes = Vec::new();
+    for index in 1..=2 {
+        let mut data = Vec::new();
+        zip.by_name(&format!("OEBPS/fonts/world-{index}.ttf"))
+            .unwrap()
+            .read_to_end(&mut data)
+            .unwrap();
+        sizes.push(data.len());
+    }
+    assert_eq!(sizes, [LORA.len(), LORA_ITALIC.len()]);
+
+    // In the PDF, the text and its italic are in the two files of the font.
+    let document = pdf::compile(&book).unwrap();
+    let mut runs = Vec::new();
+    for page in document.pages() {
+        text_runs(&page.frame, &mut runs);
+    }
+    assert!(
+        runs.iter()
+            .all(|(font, _, missing)| font == "Lora" && !missing),
+        "{runs:?}"
+    );
+    let fonts = pdf_fonts(&pdf::write(&book).unwrap());
+    assert!(
+        fonts.iter().any(|name| name.contains("Italic")),
+        "{fonts:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_world_font_that_is_gone_leaves_the_default_one() {
+    let mut book = book_in_world_font(0).await;
+    // As `load` gives it once the family left the world.
+    book.font = None;
+    let fonts = pdf_fonts(&pdf::write(&book).unwrap());
+    assert!(
+        fonts.iter().all(|name| name.starts_with("EBGaramond")),
+        "{fonts:?}"
+    );
+    let (names, css, _) = epub_parts(&book);
+    assert!(
+        names
+            .iter()
+            .any(|name| name == "OEBPS/fonts/EBGaramond.ttf"),
+        "{names:?}"
+    );
+    assert!(!css.contains("Lora"), "{css}");
+    // Its files went missing, or cannot be read by Typst: the book is made.
+    let mut book = book_in_world_font(0).await;
+    if let Some(font) = &mut book.font {
+        for file in &mut font.files {
+            file.bytes.truncate(500);
+        }
+    }
+    assert!(pdf::write(&book).is_ok());
+}
+
+#[test]
+fn the_epub_embeds_the_shipped_fonts_with_their_licence() {
+    let doc = serde_json::json!({ "type": "doc", "content": [] });
+    for font in &fonts::SHIPPED {
+        let mut book = book_of(&doc);
+        book.settings.font = font.key.into();
+        let (names, css, opf) = epub_parts(&book);
+        for file in font.files {
+            let path = format!("fonts/{}", file.name);
+            assert!(names.contains(&format!("OEBPS/{path}")), "{names:?}");
+            assert!(css.contains(&format!("url({path})")), "{css}");
+            assert!(opf.contains(&path), "{opf}");
+        }
+        assert!(css.contains("SIL OPEN FONT LICENSE"), "{}", font.key);
+        assert!(
+            css.contains(&format!("font-family: \"{}\"", font.family)),
+            "{css}"
+        );
+        // Its family is the one its files declare: the book finds them.
+        let face = crate::domain::fonts::read_face(font.files[0].bytes).unwrap();
+        assert_eq!(face.family, font.family);
+    }
+}
+
+/// What a font file says cannot leave its place in the style sheet.
+#[tokio::test]
+async fn the_texts_of_a_font_cannot_write_css() {
+    let mut book = book_in_world_font(0).await;
+    if let Some(font) = &mut book.font {
+        font.family = "A\"; } body { color: red; \\".into();
+        font.files[0].face.copyright = Some("me */ body { color: red; }".into());
+    }
+    let (_, css, _) = epub_parts(&book);
+    assert!(
+        css.contains(r#"font-family: "A\"; } body { color: red; \\""#),
+        "{css}"
+    );
+    assert!(css.contains("me * / body"), "{css}");
+    assert!(!css.contains("me */"), "{css}");
 }
