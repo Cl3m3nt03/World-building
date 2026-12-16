@@ -55,6 +55,31 @@ describe("V2-M2: home and navigation", () => {
     await $("button=Modifier l'accueil").waitForDisplayed();
   });
 
+  it("carries a block with the keyboard into a free place (#657)", async () => {
+    await $("button=Modifier l'accueil").click();
+    await $("button=Terminé").waitForDisplayed();
+    // A real click on the handle gives it the focus; Space, ↓, Space carry « Gérer » under itself.
+    await $('[aria-label^="Déplacer le bloc « Gérer »"]').click();
+    await browser.keys(" ");
+    await browser.keys("ArrowDown");
+    await browser.keys(" ");
+    const lines = async () =>
+      browser.execute(() =>
+        Array.from(document.querySelectorAll("[data-home-line]")).map((line) =>
+          Array.from(line.querySelectorAll("h2"))
+            .map((h) => h.textContent)
+            .join("+"),
+        ),
+      );
+    await browser.waitUntil(
+      async () => (await lines()).join("|") === "Aperçu du graphe|Documents récents+Gérer",
+      { timeoutMsg: "« Gérer » did not go into the free place under it" },
+    );
+    await $("button=Rétablir la disposition").click();
+    await $("button=Terminé").click();
+    await $("button=Modifier l'accueil").waitForDisplayed();
+  });
+
   it("adds the cards of a type to its Home (#648)", async () => {
     await $("button=Modifier l'accueil").click();
     await $("button=Ajouter un bloc").click();

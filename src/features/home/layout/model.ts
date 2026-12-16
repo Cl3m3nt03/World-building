@@ -324,11 +324,32 @@ export function placeInFree(layout: HomeLayout, id: string, lineIndex: number): 
 export function moveToLine(layout: HomeLayout, id: string, targetId: string): HomeLayout {
   const moved = find(layout, id);
   const target = find(layout, targetId);
+  if (!moved || !target) return layout;
+  return moveToLineAt(
+    layout,
+    id,
+    target.lineIndex,
+    moved.lineIndex < target.lineIndex ? "after" : "before",
+  );
+}
+
+/**
+ * Moves the block `id` on a line of its own, right `before` or `after` the
+ * line `lineIndex` (#657). It keeps its width. The line it leaves keeps its
+ * other blocks.
+ */
+export function moveToLineAt(
+  layout: HomeLayout,
+  id: string,
+  lineIndex: number,
+  where: "before" | "after",
+): HomeLayout {
+  const moved = find(layout, id);
   const block = moved?.line.blocks[moved.column];
-  if (!moved || !target || !block || id === targetId) return layout;
-  const below = moved.lineIndex < target.lineIndex;
+  if (!moved || !block || lineIndex < 0 || lineIndex >= layout.lines.length) return layout;
+  // Emptied lines stay until `withLines`, so the indices still match.
   const lines = without(layout, id);
-  lines.splice(target.lineIndex + (below ? 1 : 0), 0, { blocks: [block] });
+  lines.splice(lineIndex + (where === "after" ? 1 : 0), 0, { blocks: [block] });
   return withLines(lines);
 }
 

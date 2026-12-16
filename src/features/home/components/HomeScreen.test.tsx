@@ -446,6 +446,35 @@ test("the layout mode moves a block from its menu, and « Terminé » leaves it"
   expect(screen.getByRole("link", { name: "Médiathèque" }).closest("[inert]")).toBeNull();
 });
 
+test("in the layout mode, the whole header carries a block; the keyboard still goes through the handle (#657)", async () => {
+  await renderHome();
+  const header = () => document.querySelector('[data-home-header="manage"]') as HTMLElement;
+  // Out of the layout mode, a header is only a title.
+  expect(header().className).not.toContain("cursor-grab");
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  const done = await screen.findByRole("button", { name: "Terminé" });
+  await waitFor(() => expect(document.activeElement).toBe(done));
+  expect(header().className).toContain("cursor-grab");
+
+  // Space on the handle picks the block up, Escape puts it back.
+  const live = () => document.querySelector("[id^=DndLiveRegion]")?.textContent ?? "";
+  const press = async (code: "Space" | "Escape") =>
+    act(async () => {
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        code,
+        key: code === "Space" ? " " : code,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  const handle = screen.getByRole("button", { name: /^Déplacer le bloc « Gérer »/ });
+  act(() => handle.focus());
+  await press("Space");
+  await waitFor(() => expect(handle.getAttribute("aria-pressed")).toBe("true"));
+  expect(live()).toMatch(/^Gérer /);
+  await press("Escape");
+  await waitFor(() => expect(handle.getAttribute("aria-pressed")).not.toBe("true"));
+});
+
 test("the border of a block sets its width with the arrow keys", async () => {
   await renderHome();
   await editLayout();
