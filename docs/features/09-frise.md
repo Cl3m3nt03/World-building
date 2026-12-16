@@ -146,7 +146,15 @@ Lâchée **sur un élément** (sa bulle, son segment ou sa barre, entouré penda
 - **Navigation** : « Mois précédent / suivant » (ou semaine, année), le choix Mois / Semaine / Année, et « Aller à une date » qui mène le calendrier à cette date. Un élément (case, bandeau, liste du jour) s'ouvre d'un clic dans sa carte d'élément, la même que sur la frise.
 - **Clavier** : la grille est une grille ARIA avec un seul arrêt de tabulation, le jour courant. Flèches d'un jour à l'autre (haut et bas : une semaine), Début et Fin pour le début et la fin de la semaine, Page précédente et Page suivante pour le mois. Entrée ouvre la liste des éléments du jour (en vue Année, le mois). Chaque case a un nom complet (« 12 Sève 300 AdA, Forgeron, 2 éléments : Siège de Varn, Traité du Gué »). La couleur d'un élément n'est jamais la seule information : son nom est écrit.
 - Le filtre d'étiquettes estompe aussi les éléments du calendrier. La mini-carte, le zoom, la lecture et le choix Axe / Pistes ne servent qu'à la frise et n'y apparaissent pas.
-- Cette étape est en lecture : on crée et déplace les éléments depuis le calendrier dans l'étape suivante (#663). L'export du wiki n'a pas de calendrier (ADR 0022).
+- L'export du wiki n'a pas de calendrier (ADR 0022).
+
+**Placer des évènements depuis le calendrier (#663, partie de #589, ADR 0022)** : le calendrier s'édite, avec les mêmes éléments et le même historique que la frise.
+- **Un jour** : un clic (ou Entrée) ouvre une petite fenêtre : les éléments du jour s'il en a, puis « Nouvel évènement ce jour » (le nom, vide : « Nouvel événement »), la **piste** et « Ajouter » (ou Entrée). L'élément est un évènement daté au jour, sur cette frise, à la couleur de sa piste, enregistré comme sur la frise. La piste proposée est la dernière utilisée depuis le calendrier, sinon la première.
+- **Plusieurs jours** : Maj + clic sur un second jour (depuis le jour courant), ou glisser d'un jour à l'autre, ouvre la même fenêtre pour une **période** sur ces jours. Pendant le glisser, les jours couverts sont surlignés.
+- **Déplacer** : tirer un élément daté au jour vers un autre jour le déplace (une période garde sa durée ; les jours d'arrivée sont surlignés). Au clavier, sur la grille, avec un élément sélectionné : **Alt + ← / →** le déplace d'un jour (d'un mois ou d'un an pour un élément daté au mois ou à l'année, qui garde sa précision), **Alt + ↑ / ↓** d'une semaine (élément daté au jour), **Alt + Maj + ← / →** étire la fin d'une période. Le jour courant suit l'élément.
+- **« Ajouter »** de la barre d'outils (un évènement, une période, des fiches) place sur le jour courant du calendrier, au jour près.
+- Un élément s'ouvre dans sa carte d'élément, celle de la frise. **Ctrl + Z** annule dans les deux vues, avec un seul historique ; ce qui est créé ou changé dans une vue est aussitôt dans l'autre.
+- Les éléments des bandeaux (datés au mois ou à l'année) ne se tirent pas : ils s'ouvrent dans leur carte, où l'on précise leur date.
 
 ## Critères d'acceptation
 

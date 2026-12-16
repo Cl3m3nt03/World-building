@@ -192,23 +192,29 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
     void editor.apply({ kind: "save", item });
     setSelectedId(item.id);
   };
-  const createHere = (kind: "event" | "period") => {
+  // Where « Ajouter » puts things: the centre of the timeline at its unit,
+  // or the calendar's day.
+  const here = (): { day: number; unit: DatePrecision } | null => {
+    if (display === "calendar") return { day: at, unit: "day" };
     const handle = view.current;
-    const trackId = selected?.trackId ?? timeline.tracks[0]?.id;
-    if (!handle || !trackId) return;
+    if (!handle) return null;
     const unit = handle.unit();
-    create(trackId, snapDay(calendar, handle.center(), unit), unit, kind);
+    return { day: snapDay(calendar, handle.center(), unit), unit };
+  };
+  const createHere = (kind: "event" | "period") => {
+    const place = here();
+    const trackId = selected?.trackId ?? timeline.tracks[0]?.id;
+    if (!place || !trackId) return;
+    create(trackId, place.day, place.unit, kind);
   };
   const addCards = () => {
-    const handle = view.current;
+    const place = here();
     const trackId = selected?.trackId ?? timeline.tracks[0]?.id;
-    if (!handle || !trackId) return;
-    const unit = handle.unit();
-    setAddingCards({
-      trackId,
-      date: { days: snapDay(calendar, handle.center(), unit), precision: unit },
-    });
+    if (!place || !trackId) return;
+    setAddingCards({ trackId, date: { days: place.day, precision: place.unit } });
   };
+  // The track a calendar's new item goes to at first: the last one used.
+  const [lastTrackId, setLastTrackId] = useState<string | undefined>(undefined);
   const remove = (id: string) => {
     void editor.apply({ kind: "delete", id });
     if (id === selectedId) setSelectedId(null);
@@ -367,6 +373,27 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
               }
             }}
             dimmedIds={dimmedIds}
+            trackId={lastTrackId}
+            onCreate={(draft) => {
+              const track = timeline.tracks.find((each) => each.id === draft.trackId);
+              if (!track) return;
+              setLastTrackId(track.id);
+              void editor.apply({
+                kind: "save",
+                item: {
+                  id: crypto.randomUUID(),
+                  trackId: track.id,
+                  cardId: null,
+                  title: draft.title,
+                  color: track.color,
+                  description: "",
+                  start: draft.start,
+                  end: draft.end,
+                  precision: "day",
+                },
+              });
+            }}
+            onChange={(item) => void editor.apply({ kind: "save", item })}
           />
         ) : (
           <TimelineView
@@ -480,30 +507,28 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
             aria-label={t("timelines.toolbar")}
             className="glass-float float-in absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full p-1 shadow-lg"
           >
-            {display === "timeline" ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" className="rounded-full">
-                    <Plus />
-                    {t("timelines.add")}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start">
-                  <DropdownMenuItem onSelect={() => createHere("event")}>
-                    <Diamond />
-                    {t("timelines.addEvent")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => createHere("period")}>
-                    <RectangleHorizontal />
-                    {t("timelines.addPeriod")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={addCards}>
-                    <IdCard />
-                    {t("timelines.addCards.open")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" className="rounded-full">
+                  <Plus />
+                  {t("timelines.add")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start">
+                <DropdownMenuItem onSelect={() => createHere("event")}>
+                  <Diamond />
+                  {t("timelines.addEvent")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => createHere("period")}>
+                  <RectangleHorizontal />
+                  {t("timelines.addPeriod")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={addCards}>
+                  <IdCard />
+                  {t("timelines.addCards.open")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <TagFilter all={allTags} chosen={tags} onChange={setTags} />
             {display === "timeline" ? (
               <Button
