@@ -30,8 +30,7 @@ function TitleField({ graph }: { graph: Graph }) {
 }
 
 /** A graph, opened in the World tab: its name, the cards and their links (M5). */
-export function GraphPage() {
-  const { graphId } = useParams({ from: "/world/$worldId/world/graph/$graphId" });
+export function GraphPage({ graphId }: { graphId: string }) {
   const graph = useGraph(graphId);
   const data = useGraphData();
   const types = useCardTypes();
@@ -52,7 +51,7 @@ export function GraphPage() {
 
 function GraphEditor({ graph, data, types }: { graph: Graph; data: GraphData; types: CardType[] }) {
   const { t } = useTranslation();
-  const { worldId } = useParams({ from: "/world/$worldId/world/graph/$graphId" });
+  const { worldId } = useParams({ from: "/world/$worldId" });
   const navigate = useNavigate();
   const view = useRef<GraphCanvasHandle>(null);
   const { config, update: setConfig, setViewport, flush, error } = useGraphConfig(graph);

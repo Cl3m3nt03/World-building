@@ -8,6 +8,7 @@ import { createAppRouter } from "@/app/router";
 import { useUiStore } from "@/app/stores/ui";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AppSettings, Asset, WorldInfo, WorldTheme } from "@/lib/bindings";
+import { flushPendingSaves } from "@/lib/pendingSaves";
 import { createQueryClient } from "@/lib/query";
 import { accentFor, contrast, foregroundOn, isHexColor, MIN_CONTRAST } from "./accent";
 import { accentOf, findPreset, PRESETS, resolveTheme } from "./presets";
@@ -421,4 +422,17 @@ test("a free color shows at once and is saved once the drag settles", async () =
   await waitFor(() =>
     expect(saved).toEqual([{ kind: "custom", background: null, accent: "#2255aa" }]),
   );
+});
+
+test("a free color picked is saved before the world closes, once (#621)", async () => {
+  world = { ...WORLD, theme: { kind: "custom", background: null, accent: "#c8912e" } };
+  const dialog = await renderThemeSection();
+  const picker = await within(dialog).findByLabelText(/Couleur libre/);
+
+  fireEvent.change(picker, { target: { value: "#2255aa" } });
+  await act(() => flushPendingSaves());
+  expect(saved).toEqual([{ kind: "custom", background: null, accent: "#2255aa" }]);
+  fireEvent.blur(picker);
+  await act(() => flushPendingSaves());
+  expect(saved).toHaveLength(1);
 });

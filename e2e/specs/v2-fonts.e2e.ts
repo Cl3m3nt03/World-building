@@ -33,6 +33,16 @@ const loadedFonts = () =>
       .map((face) => `${face.family.replaceAll('"', "")} ${face.status}`),
   );
 
+/**
+ * The « Police des titres » button, showing `font`. Found by its text: its
+ * name is made of two elements (its label and the font), which the `aria/`
+ * selector cannot match.
+ */
+const titleFont = (font: string) =>
+  $(
+    `//*[@role="dialog"]//*[./span[normalize-space()="Police des titres"]]/button[normalize-space()="${font}"]`,
+  );
+
 async function openFonts() {
   await openWorldSettings(WORLD);
   await $('//*[@role="dialog"]//*[@role="tab"][normalize-space()="Polices"]').click();
@@ -64,9 +74,11 @@ describe("ADR 0020: the fonts of a world", () => {
   it("uses it for the world's titles, kept after reopening the world", async () => {
     await $('//*[@role="dialog"]//*[@role="tab"][normalize-space()="Thème"]').click();
     await $('//*[@role="dialog"]//*[@role="tab"][normalize-space()="Modifier"]').click();
-    await $("aria/Police des titres Alegreya").click();
+    await titleFont("Alegreya").click();
     await $('//*[@role="option"][contains(., "Space Mono")]').click();
-    await $("aria/Police des titres Space Mono").waitForDisplayed();
+    await titleFont("Space Mono").waitForDisplayed();
+    // While it fades out, the picker would take the Escape meant for the window.
+    await $("aria/Rechercher une police").waitForExist({ reverse: true });
     await browser.keys("Escape");
     await $('[role="dialog"]').waitForExist({ reverse: true });
 

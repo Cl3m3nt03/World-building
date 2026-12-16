@@ -93,6 +93,46 @@ describe("ADR 0021: document tabs", () => {
     );
   });
 
+  it("closes with Ctrl+W, reopens with Ctrl+Shift+T and goes round with Ctrl+Tab (#668)", async () => {
+    await browser.keys(["Control", "w"]);
+    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond|Galadriel", {
+      timeoutMsg: "Ctrl+W did not close the active tab",
+    });
+    expect(await selectedTab()).toBe("Galadriel");
+    await browser.keys(["Control", "Shift", "t"]);
+    await browser.waitUntil(
+      async () => (await tabNames()).join("|") === "Elrond|Galadriel|Fondcombe",
+      { timeoutMsg: "Ctrl+Shift+T did not reopen the tab at its place" },
+    );
+    expect(await selectedTab()).toBe("Fondcombe");
+    await browser.keys(["Control", "Tab"]);
+    await browser.waitUntil(async () => (await selectedTab()) === "Elrond", {
+      timeoutMsg: "Ctrl+Tab did not go round to the first tab",
+    });
+    await browser.keys(["Control", "Shift", "Tab"]);
+    await browser.waitUntil(async () => (await selectedTab()) === "Fondcombe", {
+      timeoutMsg: "Ctrl+Shift+Tab did not go back",
+    });
+  });
+
+  it("closes the tab of a trashed document; « Annuler » puts it back (#669)", async () => {
+    await sidebarItem("Galadriel").click({ button: "right" });
+    await $(
+      '//*[@role="menuitem"][starts-with(normalize-space(), "Mettre à la corbeille")]',
+    ).click();
+    await browser.waitUntil(async () => (await tabNames()).join("|") === "Elrond|Fondcombe", {
+      timeoutMsg: "the trashed document kept its tab",
+    });
+    await $(
+      '//li[.//*[normalize-space()="« Galadriel » est dans la corbeille"]]//button[normalize-space()="Annuler"]',
+    ).click();
+    await browser.waitUntil(
+      async () => (await tabNames()).join("|") === "Elrond|Galadriel|Fondcombe",
+      { timeoutMsg: "« Annuler » did not bring the tab back at its place" },
+    );
+    expect(await selectedTab()).toBe("Fondcombe");
+  });
+
   it("brings the tabs back when the world is reopened", async () => {
     await $("button=Mondes").click();
     await $("h1=Mondes").waitForDisplayed();

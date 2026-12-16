@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { CardType, TemplateSection } from "@/lib/bindings";
+import { flushPendingSaves } from "@/lib/pendingSaves";
 import { createQueryClient } from "@/lib/query";
 import { TemplateEditor } from "./TemplateEditor";
 
@@ -88,6 +89,20 @@ test("moves and deletes sections; untitled ones are not kept", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Ajouter une section" }));
   fireEvent.blur(screen.getByRole("textbox", { name: "Titre de la section 2" }));
   await waitFor(() => expect(lastTemplate()?.map((s) => s.title)).toEqual(["A"]));
+});
+
+test("a section typed is saved before the world closes, once (#621)", async () => {
+  renderEditor(cardType("character", [{ title: "A", prompt: "" }]));
+  const title = screen.getByRole("textbox", { name: "Titre de la section 1" });
+
+  fireEvent.change(title, { target: { value: "Apparence" } });
+  await act(() => flushPendingSaves());
+  expect(patches.map(({ patch }) => patch.guidedTemplate)).toEqual([
+    [{ title: "Apparence", prompt: "" }],
+  ]);
+  fireEvent.blur(title);
+  await act(() => flushPendingSaves());
+  expect(patches).toHaveLength(1);
 });
 
 test("a subtype without its own template says it uses its type's", () => {

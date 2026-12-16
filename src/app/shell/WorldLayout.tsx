@@ -10,6 +10,8 @@ import { Toaster } from "./Toaster";
 import { type ShellTab, TopBar } from "./TopBar";
 import { useDocumentTabsSession } from "./tabs/useDocumentTabsSession";
 import { useTabActions } from "./tabs/useTabActions";
+import { useTabShortcuts } from "./tabs/useTabShortcuts";
+import { useTabsFollowDocuments } from "./tabs/useTabsFollowDocuments";
 
 export const SHELL_TABS = ["home", "world", "wiki", "quill"] as const satisfies readonly ShellTab[];
 
@@ -66,6 +68,10 @@ export function WorldLayout() {
   // The document tabs (ADR 0021): read when the world opens, kept with the URL.
   useDocumentTabsSession(worldId);
   const { showActive } = useTabActions();
+  // Ctrl+W, Ctrl+Shift+T, Ctrl+Tab… on the document tabs, in World only.
+  useTabShortcuts(pathTab === "world");
+  // A document trashed or gone takes its tab with it.
+  useTabsFollowDocuments();
   // Another tab: the page enters from its side. The tab follows the URL at
   // once; the page, from the matches the router has finished loading, so
   // the old page stays, untouched, until the new one is there.

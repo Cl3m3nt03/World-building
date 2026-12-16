@@ -389,6 +389,23 @@ test("a type's name typed is saved before the world closes, once (#614)", async 
   expect(callsOf("update_card_type")).toHaveLength(1);
 });
 
+test("a type's name goes on being typed while its save returns (#621)", async () => {
+  renderDialog();
+  const name = (await screen.findByLabelText("Nom du type")) as HTMLInputElement;
+
+  fireEvent.change(name, { target: { value: "Héros" } });
+  await act(() => flushPendingSaves());
+  fireEvent.change(name, { target: { value: "Héros et " } });
+  // The list is read again with the first name.
+  expect(await screen.findByRole("button", { name: "Héros" })).toBeTruthy();
+  expect(name.value).toBe("Héros et ");
+
+  fireEvent.change(name, { target: { value: "Héros et héroïnes" } });
+  fireEvent.blur(name);
+  expect(await screen.findByRole("button", { name: "Héros et héroïnes" })).toBeTruthy();
+  expect(name.value).toBe("Héros et héroïnes");
+});
+
 test("a type deleted while its name is typed is not saved after (#614)", async () => {
   renderDialog();
   fireEvent.click(await screen.findByRole("button", { name: "Lieu" }));

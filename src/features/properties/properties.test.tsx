@@ -39,6 +39,8 @@ let cardProps: CardProperty[];
 let valueCount: number;
 let optionUses: number;
 let reorderFails: boolean;
+/** Filled when not `null`: each save of a value waits there to be answered. */
+let heldSaves: ((fails?: boolean) => void)[] | null;
 
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -51,6 +53,7 @@ beforeEach(() => {
   valueCount = 3;
   optionUses = 0;
   reorderFails = false;
+  heldSaves = null;
   mockIPC((command, payload) => {
     calls.push({ command, payload });
     const args = payload as Record<string, unknown>;
@@ -130,12 +133,21 @@ beforeEach(() => {
         typeProps = typeProps.filter((p) => p.id !== args.id);
         return null;
       case "set_property_value": {
-        cardProps = cardProps.map((p) =>
-          p.definition.id === args.propertyId
-            ? { ...p, value: args.value as PropertyValue | null }
-            : p,
-        );
-        return cardProps;
+        const store = () => {
+          cardProps = cardProps.map((p) =>
+            p.definition.id === args.propertyId
+              ? { ...p, value: args.value as PropertyValue | null }
+              : p,
+          );
+          return cardProps;
+        };
+        const held = heldSaves;
+        if (!held) return store();
+        return new Promise((resolve, reject) => {
+          held.push((fails) =>
+            fails ? reject({ code: "io", message: "disk full" }) : resolve(store()),
+          );
+        });
       }
       default:
         return null;
@@ -326,6 +338,155 @@ test("a text value typed is saved before the world closes, and not again on blur
   fireEvent.blur(title);
   await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
   expect(callsOf("set_property_value")).toHaveLength(1);
+});
+
+/** Answers the oldest held save, and lets the card show it. */
+async function answerSave(fails = false) {
+  await waitFor(() => expect(heldSaves?.length).toBeGreaterThan(0));
+  await act(async () => {
+    heldSaves?.shift()?.(fails);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+const sentValues = () =>
+  callsOf("set_property_value").map(
+    (call) => (call.payload as { value: { value: unknown } | null }).value?.value ?? null,
+  );
+
+/** The card « aragorn », and a change of one of its values made elsewhere. */
+async function renderCard() {
+  const queryClient = createQueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <CardProperties cardId="aragorn" />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+  const field = async (name: string) =>
+    (await screen.findByRole("textbox", { name })) as HTMLInputElement;
+  const changeElsewhere = (propertyId: string, value: PropertyValue) =>
+    act(async () => {
+      cardProps = cardProps.map((p) => (p.definition.id === propertyId ? { ...p, value } : p));
+      await queryClient.invalidateQueries();
+    });
+  return { title: await field("Titre"), age: await field("Âge"), changeElsewhere };
+}
+
+test("text typed while a save is on its way stays, and is saved after it (#621)", async () => {
+  heldSaves = [];
+  const { title } = await renderCard();
+
+  act(() => title.focus());
+  fireEvent.change(title, { target: { value: "Roi du " } });
+  act(() => void flushPendingSaves());
+  fireEvent.change(title, { target: { value: "Roi du Gondor" } });
+  await answerSave();
+  expect(title.value).toBe("Roi du Gondor");
+
+  act(() => title.blur());
+  // Left, then typed again before the second save returns.
+  fireEvent.change(title, { target: { value: "Roi du Gondor et d'Arnor" } });
+  await answerSave();
+  expect(title.value).toBe("Roi du Gondor et d'Arnor");
+  fireEvent.blur(title);
+  await answerSave();
+
+  expect(title.value).toBe("Roi du Gondor et d'Arnor");
+  expect(sentValues()).toEqual(["Roi du ", "Roi du Gondor", "Roi du Gondor et d'Arnor"]);
+});
+
+test("a field left while two saves are on their way never goes back to the first (#621)", async () => {
+  heldSaves = [];
+  const { title } = await renderCard();
+
+  fireEvent.change(title, { target: { value: "Roi du " } });
+  act(() => void flushPendingSaves());
+  fireEvent.change(title, { target: { value: "Roi du Gondor" } });
+  fireEvent.blur(title);
+  // The saves run in order: the second waits for the first.
+  await waitFor(() => expect(heldSaves).toHaveLength(1));
+  await answerSave();
+  expect(title.value).toBe("Roi du Gondor");
+  await answerSave();
+  expect(title.value).toBe("Roi du Gondor");
+  expect(sentValues()).toEqual(["Roi du ", "Roi du Gondor"]);
+});
+
+test("a number keeps what was typed until the field is left (#621)", async () => {
+  const { age } = await renderCard();
+
+  act(() => age.focus());
+  fireEvent.change(age, { target: { value: "1,50" } });
+  await act(() => flushPendingSaves());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(sentValues()).toEqual([1.5]);
+  expect(age.value).toBe("1,50");
+
+  act(() => age.blur());
+  expect(age.value).toBe("1.5");
+  // The same number typed another way: nothing to save.
+  fireEvent.change(age, { target: { value: "1,5" } });
+  fireEvent.blur(age);
+  expect(age.value).toBe("1.5");
+  expect(sentValues()).toEqual([1.5]);
+});
+
+test("a value changed elsewhere shows unless the field is being edited (#621)", async () => {
+  const { title, changeElsewhere } = await renderCard();
+
+  await changeElsewhere("title", { kind: "text", value: "Grand-Pas" });
+  await waitFor(() => expect(title.value).toBe("Grand-Pas"));
+
+  // Focused and untouched: it follows, and leaving it saves nothing.
+  act(() => title.focus());
+  await changeElsewhere("title", { kind: "text", value: "Estel" });
+  await waitFor(() => expect(title.value).toBe("Estel"));
+  act(() => title.blur());
+  expect(sentValues()).toEqual([]);
+
+  // Typed and saved, then changed elsewhere: shown once the field is left.
+  act(() => title.focus());
+  fireEvent.change(title, { target: { value: "Elessar" } });
+  await act(() => flushPendingSaves());
+  await changeElsewhere("title", { kind: "text", value: "Telcontar" });
+  expect(title.value).toBe("Elessar");
+  act(() => title.blur());
+  await waitFor(() => expect(title.value).toBe("Telcontar"));
+  expect(sentValues()).toEqual(["Elessar"]);
+});
+
+test("a value whose save fails stays in the field and is sent again (#621)", async () => {
+  heldSaves = [];
+  const { title } = await renderCard();
+
+  fireEvent.change(title, { target: { value: "Elessar" } });
+  fireEvent.blur(title);
+  await answerSave(true);
+  expect(title.value).toBe("Elessar");
+  expect(await screen.findByRole("alert")).toBeTruthy();
+
+  act(() => void flushPendingSaves());
+  await answerSave();
+  expect(title.value).toBe("Elessar");
+  expect(sentValues()).toEqual(["Elessar", "Elessar"]);
+});
+
+test("closing waits for a value already on its way (#621)", async () => {
+  heldSaves = [];
+  const { title } = await renderCard();
+  fireEvent.change(title, { target: { value: "Elessar" } });
+  fireEvent.blur(title);
+
+  const closed = vi.fn();
+  await act(async () => {
+    void flushPendingSaves().then(closed);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(closed).not.toHaveBeenCalled();
+  await answerSave();
+  await waitFor(() => expect(closed).toHaveBeenCalled());
 });
 
 test("a named link to several cards is added from its family", async () => {

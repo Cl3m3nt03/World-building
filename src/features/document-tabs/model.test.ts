@@ -2,11 +2,15 @@ import { describe, expect, test } from "vitest";
 import {
   activate,
   addEmptyTab,
+  closeOthers,
   closeTab,
+  cycleTab,
   MAX_TABS,
+  moveTab,
   NO_TABS,
   openDocument,
   readTabs,
+  reopenTab,
   showHome,
   type TabsState,
 } from "./model";
@@ -151,5 +155,57 @@ test("tabs read from the world keep the limit and a known active tab", () => {
   expect(readTabs({ tabs: many, active: `s${MAX_TABS + 1}` })).toEqual({
     tabs: many.slice(0, MAX_TABS),
     active: null,
+  });
+});
+
+describe("reordering", () => {
+  test("a tab moves to its new place; the active one stays", () => {
+    const state = { tabs: tabs("a", "b", "c"), active: "s1" };
+    expect(moveTab(state, "s1", 2)).toEqual({
+      tabs: [state.tabs[1], state.tabs[2], state.tabs[0]],
+      active: "s1",
+    });
+    expect(moveTab(state, "s3", 0).tabs.map((tab) => tab.document)).toEqual(["c", "a", "b"]);
+    // Out of the strip: to its end; same place or unknown tab: nothing.
+    expect(moveTab(state, "s1", 9).tabs.map((tab) => tab.document)).toEqual(["b", "c", "a"]);
+    expect(moveTab(state, "s2", 1)).toBe(state);
+    expect(moveTab(state, "nope", 0)).toBe(state);
+  });
+});
+
+test("« Fermer les autres onglets » keeps one tab, made active", () => {
+  const state = { tabs: tabs("a", "b", "c"), active: "s1" };
+  expect(closeOthers(state, "s2")).toEqual({ tabs: [state.tabs[1]], active: "s2" });
+});
+
+test("Ctrl+Tab goes round the strip, from the first with none active", () => {
+  const state = { tabs: tabs("a", "b", "c"), active: "s3" };
+  expect(cycleTab(state, 1)).toBe("s1");
+  expect(cycleTab(state, -1)).toBe("s2");
+  expect(cycleTab({ ...state, active: "s1" }, -1)).toBe("s3");
+  expect(cycleTab({ ...state, active: null }, 1)).toBe("s1");
+  expect(cycleTab({ ...state, active: null }, -1)).toBe("s3");
+  expect(cycleTab(NO_TABS, 1)).toBeUndefined();
+});
+
+describe("reopening a closed tab", () => {
+  const closed = { tab: { id: "x", document: "d" }, index: 1 };
+
+  test("it comes back at its place, made active", () => {
+    const { state } = reopenTab({ tabs: tabs("a", "b"), active: "s1" }, closed);
+    expect(state.tabs.map((tab) => tab.id)).toEqual(["s1", "x", "s2"]);
+    expect(state.active).toBe("x");
+    // Its place is past the end now: at the end.
+    expect(reopenTab({ tabs: [], active: null }, closed).state.tabs).toEqual([closed.tab]);
+  });
+
+  test("its document opened again meanwhile: that tab is activated", () => {
+    const state = { tabs: tabs("a", "d"), active: "s1" };
+    expect(reopenTab(state, closed)).toEqual({ state: { ...state, active: "s2" }, full: false });
+  });
+
+  test("at the limit, it is not reopened", () => {
+    const state = { tabs: tabs(...Array.from({ length: MAX_TABS }, () => null)), active: null };
+    expect(reopenTab(state, closed)).toEqual({ state, full: true });
   });
 });
