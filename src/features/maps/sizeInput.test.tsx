@@ -1,9 +1,19 @@
 // @vitest-environment jsdom
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { MapText } from "@/lib/bindings";
+import { createQueryClient } from "@/lib/query";
 import { TextPanel } from "./components/TextPanel";
+import { ZonePanel } from "./components/ZonePanel";
+import { newZone } from "./zones";
+
+// The panel links to the zone's card; no router here.
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useParams: () => ({ worldId: "w1" }),
+}));
 
 afterEach(cleanup);
 
@@ -64,4 +74,32 @@ test("an out-of-range size is clamped when leaving the field", () => {
   expect(onSave).toHaveBeenLastCalledWith(
     expect.objectContaining({ style: expect.objectContaining({ size: 200 }) }),
   );
+});
+
+test.each([
+  ["text", () => <Harness onSave={() => {}} />],
+  [
+    "zone",
+    () => (
+      <QueryClientProvider client={createQueryClient()}>
+        <ZonePanel
+          zone={newZone("l1", [])}
+          card={undefined}
+          layers={[{ id: "l1", name: "Calque 1", visible: true }]}
+          onChange={() => {}}
+          onDelete={() => {}}
+        />
+      </QueryClientProvider>
+    ),
+  ],
+])("the font of a %s shrinks to its column, beside the size (#645)", (_, panel) => {
+  render(panel());
+  const font = screen.getByRole("combobox", { name: "Police" });
+
+  // jsdom has no layout: the trigger fills a column that may shrink under
+  // the width of the font's name.
+  expect(font.classList.contains("w-full")).toBe(true);
+  expect(font.classList.contains("w-fit")).toBe(false);
+  expect(font.parentElement?.classList.contains("min-w-0")).toBe(true);
+  expect(font.parentElement?.parentElement?.className).toContain("minmax(0,1fr)");
 });
