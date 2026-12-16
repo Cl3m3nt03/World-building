@@ -77,6 +77,7 @@ fn block(id: &str, kind: HomeBlockKind, span: u8) -> HomeBlock {
         count: None,
         type_id: None,
         properties: None,
+        rows: None,
     }
 }
 
@@ -213,4 +214,45 @@ async fn a_type_cards_block_keeps_its_type_and_four_properties_at_most() {
     assert_eq!(saved.type_id.as_deref(), Some("place"));
     assert_eq!(saved.sort, Some(HomeSort::Name));
     assert_eq!(saved.properties, Some(ids(&["a", "b", "c", "d"])));
+}
+
+#[tokio::test]
+async fn a_block_keeps_a_bounded_height_and_an_old_layout_has_none() {
+    let (_dir, world) = world().await;
+    let layout = HomeLayout {
+        lines: vec![HomeLine {
+            blocks: vec![
+                HomeBlock {
+                    rows: Some(1),
+                    ..block("g", HomeBlockKind::Graph, 6)
+                },
+                HomeBlock {
+                    rows: Some(200),
+                    ..block("m", HomeBlockKind::Manage, 3)
+                },
+                HomeBlock {
+                    rows: Some(12),
+                    ..block("r", HomeBlockKind::Recent, 3)
+                },
+            ],
+        }],
+    };
+
+    let saved = set_home_layout(&world.pool, Some(layout))
+        .await
+        .unwrap()
+        .unwrap();
+    let rows: Vec<Option<u8>> = saved.lines[0].blocks.iter().map(|b| b.rows).collect();
+    assert_eq!(rows, [Some(HOME_MIN_ROWS), Some(HOME_MAX_ROWS), Some(12)]);
+
+    // A layout saved before #658 has no height: each block keeps its content's.
+    queries::set(
+        &world.pool,
+        HOME_KEY,
+        r#"{"lines":[{"blocks":[{"id":"g","kind":"graph","span":9}]}]}"#,
+    )
+    .await
+    .unwrap();
+    let read = home_layout(&world.pool).await.unwrap().unwrap();
+    assert_eq!(read.lines[0].blocks[0].rows, None);
 }

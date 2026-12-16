@@ -7,6 +7,8 @@ import {
   DEFAULT_LAYOUT,
   free,
   leaveLine,
+  MAX_ROWS,
+  MIN_ROWS,
   maxSpan,
   moveInLine,
   moveLine,
@@ -17,6 +19,7 @@ import {
   remove,
   resize,
   setOptions,
+  setRows,
   sortOf,
 } from "./model";
 
@@ -180,4 +183,28 @@ test("the recent documents keep their order of before until another is chosen", 
   expect([sortOf(recent), countOf(recent)]).toEqual(["opened", 8]);
   const changed = setOptions(DEFAULT_LAYOUT, "recent", { sort: "updated" });
   expect(sortOf(changed.lines[1]?.blocks[0] as HomeBlock)).toBe("updated");
+});
+
+test("a block's height is set in bounded rows, and given back to its content (#658)", () => {
+  const tall = setRows(DEFAULT_LAYOUT, "manage", 12);
+  expect(tall.lines[0]?.blocks[1]?.rows).toBe(12);
+  // The other blocks keep the height of their content.
+  expect(tall.lines[0]?.blocks[0]).not.toHaveProperty("rows");
+  expect(setRows(DEFAULT_LAYOUT, "manage", 1).lines[0]?.blocks[1]?.rows).toBe(MIN_ROWS);
+  expect(setRows(DEFAULT_LAYOUT, "manage", 99).lines[0]?.blocks[1]?.rows).toBe(MAX_ROWS);
+  // `null`: the height of its content again, with no field left.
+  expect(setRows(tall, "manage", null)).toEqual(DEFAULT_LAYOUT);
+  // Read back: a saved height out of bounds is brought back, a broken one dropped.
+  const read = normalize({
+    lines: [
+      {
+        blocks: [
+          { ...block("a", 6), rows: 2.6 },
+          { ...block("b", 6, "manage"), rows: Number.NaN },
+        ],
+      },
+    ],
+  });
+  expect(read.lines[0]?.blocks.map((b) => b.rows ?? null)).toEqual([MIN_ROWS, null]);
+  expect(read.lines[0]?.blocks[1]).not.toHaveProperty("rows");
 });

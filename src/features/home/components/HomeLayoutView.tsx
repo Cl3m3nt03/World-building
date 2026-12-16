@@ -29,6 +29,7 @@ import {
   ArrowRight,
   ArrowUp,
   Columns2,
+  FoldVertical,
   GripVertical,
   ListOrdered,
   MoreHorizontal,
@@ -41,6 +42,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -73,6 +75,8 @@ import {
   LIST_OPTIONS,
   leaveLine,
   MAX_LINE_BLOCKS,
+  MAX_ROWS,
+  MIN_ROWS,
   MIN_SPAN,
   maxSpan,
   moveInLine,
@@ -80,8 +84,10 @@ import {
   moveToLine,
   placeBeside,
   placeInFree,
+  ROW_REM,
   resize,
   setOptions,
+  setRows,
   sortOf,
 } from "../layout/model";
 import { BLOCK_LOOKS, SORT_LABELS, useBlockTitle } from "./HomeBlocks";
@@ -390,6 +396,9 @@ function LayoutBlock({
       )}
       <section
         aria-labelledby={headingId}
+        data-home-section={block.id}
+        // A height set in rows (#658): the content scrolls inside.
+        style={block.rows ? { height: `${block.rows * ROW_REM}rem` } : undefined}
         className={cn(
           "glass-panel flex flex-col gap-3 rounded-lg p-4",
           editing && "ring-1 ring-border-strong",
@@ -505,6 +514,13 @@ function LayoutBlock({
                       {t("home.layout.joinPrevious")}
                     </DropdownMenuItem>
                   )}
+                  <DropdownMenuItem
+                    disabled={!block.rows}
+                    onSelect={() => act((layout) => setRows(layout, block.id, null))}
+                  >
+                    <FoldVertical />
+                    {t("home.layout.autoHeight")}
+                  </DropdownMenuItem>
                   {list && (
                     <>
                       <DropdownMenuSeparator />
@@ -579,17 +595,33 @@ function LayoutBlock({
           )}
         </div>
         {/* While the layout changes, the blocks are shown, not used. */}
-        <div className="flex min-w-0 flex-col" inert={editing}>
+        <div
+          className={cn(
+            "flex min-w-0 flex-col",
+            // It scrolls on the block's padding, so that entries set past its edges, rings and
+            // lifted tiles are not cut.
+            block.rows && "-m-2 min-h-0 flex-1 overflow-y-auto p-2",
+          )}
+          inert={editing}
+        >
           {children}
         </div>
       </section>
       {editing && (
-        <WidthBorder
-          name={name}
-          span={block.span}
-          max={widest}
-          onResize={(delta) => onChange((layout) => resize(layout, block.id, delta))}
-        />
+        <>
+          <WidthBorder
+            name={name}
+            span={block.span}
+            max={widest}
+            onResize={(delta) => onChange((layout) => resize(layout, block.id, delta))}
+          />
+          <HeightBorder
+            id={block.id}
+            name={name}
+            rows={block.rows ?? null}
+            onResize={(rows) => onChange((layout) => setRows(layout, block.id, rows))}
+          />
+        </>
       )}
     </div>
   );
@@ -698,8 +730,11 @@ function WidthBorder({
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const line = event.currentTarget.closest<HTMLElement>("[data-home-line]");
-    if (!line) return;
+    if (!line || event.button !== 0) return;
+    // Kept from selecting text, so the mouse's own focus is lost: given here,
+    // the arrows then work on the border just grabbed (as CardWidth, #634).
     event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     const gap = Number.parseFloat(getComputedStyle(line).columnGap) || 0;
     start.current = { x: event.clientX, pitch: (line.clientWidth + gap) / COLUMNS, span };
@@ -735,6 +770,114 @@ function WidthBorder({
       className="group/border absolute inset-y-0 -right-3.5 z-10 hidden w-3 cursor-col-resize touch-none justify-center outline-none @min-[40rem]:flex"
     >
       <span className="my-3 w-0.5 rounded-full bg-border-strong transition-colors group-hover/border:bg-primary group-focus-visible/border:bg-ring" />
+    </div>
+  );
+}
+
+/** One row of a block's height, in pixels (it follows the root font size). */
+function rowPixels(): number {
+  return ROW_REM * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+}
+
+/**
+ * The border under a block (#658): dragged with the pointer, it sets the
+ * block's height in rows; ↑ ↓ change it by a row (from the height it has
+ * when it follows its content), Home and End go to the lowest and the
+ * highest, Delete and a double-click give it back the height of its content.
+ */
+function HeightBorder({
+  id,
+  name,
+  rows,
+  onResize,
+}: {
+  id: string;
+  name: string;
+  /** `null`: the height of its content. */
+  rows: number | null;
+  /** Sets the height in rows, or `null` for the content's. */
+  onResize: (rows: number | null) => void;
+}) {
+  const { t } = useTranslation();
+  const start = useRef<{ y: number; height: number; row: number } | null>(null);
+  // The height last asked for, until the layout shows it: quick key presses add up.
+  const asked = useRef<{ rows: number | null } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: forgotten once the layout shows a height
+  useEffect(() => {
+    asked.current = null;
+  }, [rows]);
+  /** The height set (`null`: its content's), counting one asked and not yet shown. */
+  const shown = () => (asked.current ? asked.current.rows : rows);
+  /** The block's height now, in whole rows. */
+  const current = () => {
+    const pending = shown();
+    if (pending !== null) return pending;
+    const section = document.querySelector<HTMLElement>(`[data-home-section="${id}"]`);
+    return Math.round((section?.offsetHeight ?? 0) / rowPixels());
+  };
+  const clamp = (value: number) => Math.min(MAX_ROWS, Math.max(MIN_ROWS, value));
+  const [measured, setMeasured] = useState(MIN_ROWS);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const key = event.key;
+    let next: number | null | undefined;
+    if (key === "ArrowUp" || key === "ArrowLeft") next = clamp(current() - 1);
+    else if (key === "ArrowDown" || key === "ArrowRight") next = clamp(current() + 1);
+    else if (key === "Home") next = MIN_ROWS;
+    else if (key === "End") next = MAX_ROWS;
+    else if (key === "Delete" || key === "Backspace") next = null;
+    if (next === undefined) return;
+    event.preventDefault();
+    if (next === shown()) return;
+    asked.current = { rows: next };
+    onResize(next);
+  };
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const section = document.querySelector<HTMLElement>(`[data-home-section="${id}"]`);
+    if (!section || event.button !== 0) return;
+    // As for the width: the arrows then work on the border just grabbed.
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    start.current = { y: event.clientY, height: section.offsetHeight, row: rowPixels() };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const from = start.current;
+    if (!from || from.row === 0) return;
+    // Snapped to whole rows, from the height at the start to the one under the pointer.
+    const wanted = clamp(Math.round((from.height + event.clientY - from.y) / from.row));
+    if (wanted !== rows) onResize(wanted);
+  };
+  const onPointerUp = () => {
+    start.current = null;
+  };
+
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: an <hr> cannot take the focus and the arrow keys
+    <div
+      role="separator"
+      tabIndex={0}
+      aria-orientation="horizontal"
+      aria-label={t("home.layout.height", { name })}
+      aria-valuemin={MIN_ROWS}
+      aria-valuemax={MAX_ROWS}
+      // Following its content, it says the height it has (measured on focus).
+      aria-valuenow={rows ?? measured}
+      aria-valuetext={
+        rows === null ? t("home.layout.heightAuto") : t("home.layout.heightValue", { count: rows })
+      }
+      title={t("home.layout.heightHint")}
+      data-home-height={id}
+      onFocus={() => setMeasured(clamp(current()))}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onDoubleClick={() => rows !== null && onResize(null)}
+      className="group/height absolute inset-x-0 -bottom-3.5 z-10 flex h-3 cursor-row-resize touch-none items-center outline-none"
+    >
+      <span className="mx-auto h-0.5 w-12 rounded-full bg-border-strong transition-colors group-hover/height:bg-primary group-focus-visible/height:bg-ring" />
     </div>
   );
 }

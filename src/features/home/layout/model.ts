@@ -15,6 +15,14 @@ export const COLUMNS = 12;
 export const MIN_SPAN = 3;
 /** Most blocks on one line. */
 export const MAX_LINE_BLOCKS = 3;
+/**
+ * A block's height, when set, is a number of rows of 2.5 rem (#658), from
+ * 4 (10 rem) to 30 (75 rem), as the Rust side bounds it. Unset, the block
+ * has the height of its content.
+ */
+export const ROW_REM = 2.5;
+export const MIN_ROWS = 4;
+export const MAX_ROWS = 30;
 
 /** The kinds of blocks this version knows, in the order « Ajouter un bloc » offers them. */
 export const BLOCK_KINDS: readonly HomeBlockKind[] = [
@@ -99,6 +107,10 @@ export function free(line: HomeLine): number {
   return Math.max(0, COLUMNS - used(line));
 }
 
+function clampRows(rows: number): number {
+  return Math.min(MAX_ROWS, Math.max(MIN_ROWS, Math.round(rows)));
+}
+
 function clampSpan(span: number): number {
   return Math.min(COLUMNS, Math.max(MIN_SPAN, Math.round(Number.isFinite(span) ? span : COLUMNS)));
 }
@@ -130,8 +142,18 @@ export function normalize(layout: HomeLayout): HomeLayout {
       const span = clampSpan(block.span);
       const sort =
         block.sort && LIST_OPTIONS[block.kind]?.sorts.includes(block.sort) ? block.sort : null;
-      const tidy = span === block.span && (block.sort ?? null) === sort;
-      blocks.push(tidy ? block : { ...block, span, sort });
+      const rows =
+        typeof block.rows === "number" && Number.isFinite(block.rows)
+          ? clampRows(block.rows)
+          : null;
+      const tidy =
+        span === block.span && (block.sort ?? null) === sort && (block.rows ?? null) === rows;
+      if (tidy) {
+        blocks.push(block);
+        continue;
+      }
+      const { rows: _rows, ...rest } = block;
+      blocks.push(rows === null ? { ...rest, span, sort } : { ...rest, span, sort, rows });
     }
     if (blocks.length === 0) continue;
     if (used({ blocks }) > COLUMNS) blocks = shared(blocks);
@@ -349,6 +371,25 @@ export function setOptions(layout: HomeLayout, id: string, options: BlockOptions
   return withLines(
     layout.lines.map((line) => ({
       blocks: line.blocks.map((block) => (block.id === id ? { ...block, ...options } : block)),
+    })),
+  );
+}
+
+/**
+ * Sets the height of the block \`id\`, in rows (bounded), or gives it back the
+ * height of its content (\`null\`).
+ */
+export function setRows(layout: HomeLayout, id: string, rows: number | null): HomeLayout {
+  return withLines(
+    layout.lines.map((line) => ({
+      blocks: line.blocks.map((block) => {
+        if (block.id !== id) return block;
+        if (rows === null) {
+          const { rows: _rows, ...rest } = block;
+          return rest;
+        }
+        return { ...block, rows: clampRows(rows) };
+      }),
     })),
   );
 }

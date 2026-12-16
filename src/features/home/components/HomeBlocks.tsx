@@ -98,7 +98,7 @@ function ManageEntries({ worldId }: { worldId: string }) {
 export function HomeBlockContent({ block, worldId }: { block: HomeBlock; worldId: string }) {
   switch (block.kind) {
     case "graph":
-      return <HomeGraphPreview worldId={worldId} large />;
+      return <HomeGraphPreview worldId={worldId} large fill={block.rows != null} />;
     case "recent":
       return (
         <RecentDocuments

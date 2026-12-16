@@ -132,6 +132,8 @@ let chapterLimits: number[];
 let savedLayouts: (HomeLayout | null)[];
 
 beforeEach(() => {
+  // jsdom has no pointer capture; the borders take it on pointerdown.
+  HTMLElement.prototype.setPointerCapture ??= () => {};
   vi.spyOn(console, "warn").mockImplementation(() => {});
   mockConvertFileSrc("windows");
   useUiStore.setState({ worldSettings: null, cardTypesOpen: false });
@@ -369,6 +371,16 @@ test("shows the world's graph once cards are linked, with its search and filters
   expect(within(toolbar).queryByRole("button", { name: "Réglages du graphe" })).toBeNull();
 });
 
+/**
+ * Enters the layout mode and waits for the focus to reach « Terminé »: a menu
+ * opened before would lose the focus to it, and close.
+ */
+async function editLayout() {
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  const done = await screen.findByRole("button", { name: "Terminé" });
+  await waitFor(() => expect(document.activeElement).toBe(done));
+}
+
 async function openMenu(trigger: HTMLElement) {
   await act(async () => {
     trigger.focus();
@@ -436,7 +448,7 @@ test("the layout mode moves a block from its menu, and « Terminé » leaves it"
 
 test("the border of a block sets its width with the arrow keys", async () => {
   await renderHome();
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   const border = await screen.findByRole("separator", {
     name: "Largeur du bloc « Documents récents »",
   });
@@ -458,9 +470,51 @@ test("the border of a block sets its width with the arrow keys", async () => {
   await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:3 manage:9", "recent:7"]));
 });
 
+test.each([
+  ["width", "Largeur du bloc « Aperçu du graphe »", "ArrowLeft", 0, { kind: "graph", span: 8 }],
+  ["height", "Hauteur du bloc « Gérer »", "End", 1, { kind: "manage", rows: 30 }],
+])(
+  "the %s border pressed with the mouse takes the focus, so the keys then work on it (#634)",
+  async (_, name, key, column, saved) => {
+    await renderHome();
+    await editLayout();
+    const border = screen.getByRole("separator", { name });
+    fireEvent.pointerDown(border, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    expect(document.activeElement).toBe(border);
+    fireEvent.pointerUp(border, { pointerId: 1 });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+    await waitFor(() => expect(savedLayouts.at(-1)?.lines[0]?.blocks[column]).toMatchObject(saved));
+  },
+);
+
+test("the border under a block sets its height in rows, and Delete gives it back its content's (#658)", async () => {
+  await renderHome();
+  await editLayout();
+  const border = () => screen.getByRole("separator", { name: "Hauteur du bloc « Gérer »" });
+  // Following its content at first.
+  expect(border().getAttribute("aria-valuetext")).toBe("Hauteur de son contenu");
+  fireEvent.keyDown(border(), { key: "End" });
+  await waitFor(() => expect(border().getAttribute("aria-valuetext")).toBe("30 rangées"));
+  expect(screen.getByRole("region", { name: "Gérer" }).style.height).toBe("75rem");
+  fireEvent.keyDown(border(), { key: "ArrowUp" });
+  await waitFor(() =>
+    expect(savedLayouts.at(-1)?.lines[0]?.blocks[1]).toMatchObject({ kind: "manage", rows: 29 }),
+  );
+  // « Hauteur automatique » in the block's menu, or Delete on the border.
+  fireEvent.keyDown(border(), { key: "Delete" });
+  await waitFor(() => expect(savedLayouts.at(-1)?.lines[0]?.blocks[1]).not.toHaveProperty("rows"));
+  expect(screen.getByRole("region", { name: "Gérer" }).style.height).toBe("");
+  await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Gérer »" }));
+  expect(
+    (await screen.findByRole("menuitem", { name: "Hauteur automatique" })).getAttribute(
+      "aria-disabled",
+    ),
+  ).toBe("true");
+});
+
 test("a removed block comes back with « Annuler », and in a free place with « + »", async () => {
   await renderHome();
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   // The free place at the right of the recent documents offers « + ».
   expect(screen.getAllByRole("button", { name: "Ajouter un bloc ici" })).toHaveLength(1);
 
@@ -500,7 +554,7 @@ test("a removed block comes back with « Annuler », and in a free place with «
 test("« Rétablir la disposition » goes back to the default one, with « Annuler »", async () => {
   homeLayout = { lines: [{ blocks: [{ id: "r", kind: "recent", span: 6 }] }] };
   await renderHome();
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   fireEvent.click(screen.getByRole("button", { name: "Rétablir la disposition" }));
 
   expect(await screen.findByRole("region", { name: "Gérer" })).toBeTruthy();
@@ -568,7 +622,7 @@ test("without a chapter, the block says where to write one", async () => {
 test("a list block is added at a free place, and its order and count are chosen from its menu", async () => {
   chapters = [chapter("c1", "Le gué", "Les Brumes", null)];
   await renderHome();
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   await openMenu(screen.getByRole("button", { name: "Ajouter un bloc ici" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Derniers chapitres" }));
   expect(await screen.findByRole("region", { name: "Derniers chapitres" })).toBeTruthy();
@@ -721,7 +775,7 @@ test("a type's cards keep their image at its focal point, and say when the type 
 test("a « Fiches d'un type » block is added with its type, and its properties are ticked in a dialog", async () => {
   cards = [card("ys", "Ys", "place", 3)];
   await renderHome();
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   await openMenu(screen.getByRole("button", { name: "Ajouter un bloc" }));
   await act(async () => {
     fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Fiches d'un type" }), {
@@ -789,7 +843,7 @@ test("the recent documents can be listed by change or creation, chosen from the 
   expect(documentSorts.at(-1)).toBe("opened");
   expect(screen.getByRole("region", { name: "Documents récents" }).textContent).not.toContain("·");
 
-  fireEvent.click(screen.getByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Documents récents »" }));
   await act(async () => {
     fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Trier par" }), {
@@ -833,7 +887,7 @@ test("the properties dialog stops at four", async () => {
     ],
   };
   await renderHome();
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
   fireEvent.click(await propertiesItem());
   const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
@@ -845,6 +899,11 @@ test("the properties dialog stops at four", async () => {
   // Unticking one frees a place.
   fireEvent.click(within(dialog).getByRole("checkbox", { name: "Pb" }));
   expect(fifth.disabled).toBe(false);
+  // Closed here: its focus going back to the block's menu must not reach the next test.
+  fireEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Disposition du bloc « Lieu »"),
+  );
 });
 
 test("a property deleted since it was chosen is not counted in the properties dialog", async () => {
@@ -864,7 +923,7 @@ test("a property deleted since it was chosen is not counted in the properties di
     ],
   };
   await renderHome();
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier l'accueil" }));
+  await editLayout();
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Lieu »" }));
   fireEvent.click(await propertiesItem());
   const dialog = await screen.findByRole("dialog", { name: "Propriétés montrées : Lieu" });
