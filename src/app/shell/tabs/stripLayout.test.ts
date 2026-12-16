@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { stripLayout } from "./stripLayout";
 
-// Widths in rem. The world island with its name: 12 rem.
-const base = { island: 12, railShown: true, hasActive: true };
+// Widths in rem. The world island with its name: 12 rem; the rail folded, its button before it.
+const base = { island: 12, railButton: true, hasActive: true };
 
 test("with room, every tab shows its name and the island its name", () => {
   expect(stripLayout({ ...base, column: 60, tabs: 3 })).toEqual({
@@ -34,7 +34,9 @@ test("the world island shrinks to its image when two tabs no longer fit beside i
   expect(layout.mode).toBe("full");
   // Without the rail button, the island keeps its name a little longer.
   expect(stripLayout({ ...base, column: 30, tabs: 2 }).compactIsland).toBe(true);
-  expect(stripLayout({ ...base, column: 30, tabs: 2, railShown: false }).compactIsland).toBe(false);
+  expect(stripLayout({ ...base, column: 30, tabs: 2, railButton: false }).compactIsland).toBe(
+    false,
+  );
 });
 
 test("narrower still, the strip scrolls, then keeps only « Tous les onglets » and « + »", () => {

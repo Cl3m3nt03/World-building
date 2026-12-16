@@ -16,7 +16,7 @@ export type StripLayout = { mode: StripMode; compactIsland: boolean };
 
 /** Sizes in rem, as the classes of the strip draw them. */
 export const STRIP_SIZES = {
-  /** A tab's widest and narrowest with its name (`basis-48`, `min-w-28`). */
+  /** A tab's widest and narrowest with its name (`w-48`, `min-w-28`). */
   tabMax: 12,
   tabMin: 7,
   /** A tab with its icon only, « + », and « Tous les onglets » with its count. */
@@ -36,7 +36,8 @@ type Measures = {
   column: number;
   /** The world island's width with its name, in rem. */
   island: number;
-  railShown: boolean;
+  /** The rail's button is before the island (the rail is folded). */
+  railButton: boolean;
   tabs: number;
   /** A tab is active (in World): it keeps its name. */
   hasActive: boolean;
@@ -49,9 +50,15 @@ function around(items: number): number {
 }
 
 /** The strip's layout for the room the column leaves it. Exported for the tests. */
-export function stripLayout({ column, island, railShown, tabs, hasActive }: Measures): StripLayout {
+export function stripLayout({
+  column,
+  island,
+  railButton,
+  tabs,
+  hasActive,
+}: Measures): StripLayout {
   const s = STRIP_SIZES;
-  const before = railShown ? s.railButton + s.columnGap : 0;
+  const before = railButton ? s.railButton + s.columnGap : 0;
   const full = (count: number) => count * s.tabMin + around(count);
   const roomBeside = (width: number) => column - before - width - s.columnGap;
   // The island keeps its name while two tabs (or all, if fewer) still fit.
@@ -78,7 +85,7 @@ function rem(): number {
  */
 export function useStripLayout(
   column: RefObject<HTMLElement | null>,
-  { railShown, tabs, hasActive }: { railShown: boolean; tabs: number; hasActive: boolean },
+  { railButton, tabs, hasActive }: { railButton: boolean; tabs: number; hasActive: boolean },
 ): StripLayout {
   const [sizes, setSizes] = useState<{ column: number; island: number } | null>(null);
   useLayoutEffect(() => {
@@ -106,5 +113,5 @@ export function useStripLayout(
     return () => observer.disconnect();
   }, [column]);
   if (!sizes) return { mode: "full", compactIsland: false };
-  return stripLayout({ ...sizes, railShown, tabs, hasActive });
+  return stripLayout({ ...sizes, railButton, tabs, hasActive });
 }

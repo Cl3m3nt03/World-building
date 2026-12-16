@@ -71,7 +71,7 @@ export function TopBar({ activeTab, onTabClick, onSearch }: TopBarProps) {
   const tabActive = useDocumentTabs((state) => state.active !== null);
   const inWorld = activeTab === "world";
   const strip = useStripLayout(column, {
-    railShown,
+    railButton: !railShown,
     tabs: tabCount,
     hasActive: inWorld && tabActive,
   });

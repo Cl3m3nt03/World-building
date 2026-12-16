@@ -121,12 +121,19 @@ export function DocumentTabStrip({ mode, inWorld }: StripProps) {
     }
   };
 
-  // Scrolling, the active tab is always brought into view.
+  // Scrolling, the active tab is always brought into view, again when the
+  // strip changes width.
   useLayoutEffect(() => {
-    if (mode !== "scroll" || !active) return;
-    list.current
-      ?.querySelector(`[data-tab-id="${active}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const element = list.current;
+    if (mode !== "scroll" || !active || !element) return;
+    const reveal = () =>
+      element
+        .querySelector(`[data-tab-id="${active}"]`)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [mode, active]);
 
   // The wheel scrolls the strip sideways.
@@ -138,8 +145,25 @@ export function DocumentTabStrip({ mode, inWorld }: StripProps) {
       event.preventDefault();
       element.scrollLeft += event.deltaY;
     };
+    // The sides with tabs out of view fade out.
+    const edges = () => {
+      element.dataset.moreBefore = String(element.scrollLeft > 1);
+      element.dataset.moreAfter = String(
+        element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
+      );
+    };
+    edges();
+    const observer = new ResizeObserver(edges);
+    observer.observe(element);
+    element.addEventListener("scroll", edges, { passive: true });
     element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", edges);
+      element.removeEventListener("wheel", onWheel);
+      delete element.dataset.moreBefore;
+      delete element.dataset.moreAfter;
+    };
   }, [mode]);
 
   const scrolling = mode === "scroll";
@@ -159,7 +183,10 @@ export function DocumentTabStrip({ mode, inWorld }: StripProps) {
           aria-orientation="horizontal"
           className={cn(
             "flex min-w-0 items-center gap-0.5",
-            scrolling && "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            scrolling &&
+              "scroll-px-4 overflow-x-auto [--fade-after:currentColor] [--fade-before:currentColor] [scrollbar-width:none] data-[more-after=true]:[--fade-after:transparent] data-[more-before=true]:[--fade-before:transparent] [&::-webkit-scrollbar]:hidden",
+            scrolling &&
+              "[mask-image:linear-gradient(to_right,var(--fade-before),currentColor_1rem,currentColor_calc(100%-1rem),var(--fade-after))]",
           )}
         >
           {tabs.map((tab) => {
@@ -211,7 +238,7 @@ export function DocumentTabStrip({ mode, inWorld }: StripProps) {
               </div>
             );
             return named ? (
-              <div key={tab.id} role="presentation" className="flex min-w-28 shrink basis-48">
+              <div key={tab.id} role="presentation" className="flex w-48 min-w-28 shrink">
                 {item}
               </div>
             ) : (
