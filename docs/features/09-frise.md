@@ -156,6 +156,12 @@ Lâchée **sur un élément** (sa bulle, son segment ou sa barre, entouré penda
 - Un élément s'ouvre dans sa carte d'élément, celle de la frise. **Ctrl + Z** annule dans les deux vues, avec un seul historique ; ce qui est créé ou changé dans une vue est aussitôt dans l'autre.
 - Les éléments des bandeaux (datés au mois ou à l'année) ne se tirent pas : ils s'ouvrent dans leur carte, où l'on précise leur date.
 
+**Dates des fiches sur le calendrier (#664, partie de #589, ADR 0022)** : un calque **« Dates des fiches »** (bouton de la barre d'outils en vue Calendrier), **éteint par défaut**, montre en lecture les propriétés « Date » des fiches du monde (ADR 0014) qui tombent dans la période affichée.
+- Une date au jour est dans sa case, une date au mois dans « Tout le mois », une date à l'année dans « Toute l'année », comme les éléments ; une date de la vue Année marque son jour. Chacune porte l'icône et la couleur du type de la fiche, un cadre en pointillé, et s'écrit « Robert Baratheon · Naissance ». Son nom complet dit que c'est la date d'une fiche ; la case du jour la compte et la nomme.
+- Un clic ouvre la fiche. Ces dates ne se tirent pas et ne créent aucun élément de frise ; changer la date sur la fiche la déplace sur le calendrier.
+- Les fiches de la corbeille n'y sont pas, ni les dates d'une propriété que la fiche ne montre plus (type changé).
+- Données : aucune table nouvelle. La commande `card_dates_between` donne les dates qui couvrent un jour de la période, dans le calendrier du monde (au plus 2000), lues avec tolérance (une valeur illisible n'est pas une date, comme sur la fiche). Le calque reste éteint à chaque ouverture de la frise.
+
 ## Critères d'acceptation
 
 - Un calendrier à deux ères et douze mois nommés affiche « 12 du 3e mois 298 DC ».

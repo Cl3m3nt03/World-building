@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT v.card_id AS \"card_id!\", d.title AS card_title, c.type_id,\n                  v.property_id AS \"property_id!\", p.label, v.value\n           FROM property_values v\n           JOIN property_definitions p ON p.id = v.property_id\n           JOIN cards c ON c.document_id = v.card_id\n           JOIN documents d ON d.id = v.card_id\n           WHERE p.kind = 'date' AND d.trashed_at IS NULL\n             AND CAST(json_extract(v.value, '$.value.days') AS INTEGER) BETWEEN ? AND ?\n             AND (p.card_id = v.card_id OR p.type_id = c.type_id\n                  OR p.type_id = (SELECT parent_id FROM card_types WHERE id = c.type_id))\n           ORDER BY CAST(json_extract(v.value, '$.value.days') AS INTEGER), d.title, p.label",
+  "describe": {
+    "columns": [
+      {
+        "name": "card_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_values",
+            "name": "card_id"
+          }
+        }
+      },
+      {
+        "name": "card_title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "type_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cards",
+            "name": "type_id"
+          }
+        }
+      },
+      {
+        "name": "property_id!",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_values",
+            "name": "property_id"
+          }
+        }
+      },
+      {
+        "name": "label",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_definitions",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "name": "value",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_values",
+            "name": "value"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7065248ebf515c8f300247a409a2600a5a832b6264d554031761a02391f471e8"
+}

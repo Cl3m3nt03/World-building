@@ -352,3 +352,42 @@ pub async fn copy_values(
     }
     Ok(())
 }
+
+/// A card's date value (ADR 0014), with what the calendar shows of it.
+pub struct DateValueRow {
+    pub card_id: String,
+    pub card_title: String,
+    pub type_id: Option<String>,
+    pub property_id: String,
+    pub label: String,
+    pub value: String,
+}
+
+/// The date values of the cards out of the trash whose day is between
+/// `from` and `to` (a less precise date starts on its first day), for the
+/// properties the card still shows: its own, its type's or its parent type's.
+pub async fn date_values_between(
+    pool: &SqlitePool,
+    from: i64,
+    to: i64,
+) -> AppResult<Vec<DateValueRow>> {
+    let rows = sqlx::query_as!(
+        DateValueRow,
+        r#"SELECT v.card_id AS "card_id!", d.title AS card_title, c.type_id,
+                  v.property_id AS "property_id!", p.label, v.value
+           FROM property_values v
+           JOIN property_definitions p ON p.id = v.property_id
+           JOIN cards c ON c.document_id = v.card_id
+           JOIN documents d ON d.id = v.card_id
+           WHERE p.kind = 'date' AND d.trashed_at IS NULL
+             AND CAST(json_extract(v.value, '$.value.days') AS INTEGER) BETWEEN ? AND ?
+             AND (p.card_id = v.card_id OR p.type_id = c.type_id
+                  OR p.type_id = (SELECT parent_id FROM card_types WHERE id = c.type_id))
+           ORDER BY CAST(json_extract(v.value, '$.value.days') AS INTEGER), d.title, p.label"#,
+        from,
+        to
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}

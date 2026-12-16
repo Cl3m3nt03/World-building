@@ -6,7 +6,8 @@
  * - « Cité dans » of a card opens the timeline on its item;
  * - an item moved a year later, kept after reopening the world;
  * - the timeline shown as a calendar, its year items in « Toute l'année » (ADR 0022),
- *   and an event added on a day there, found on the timeline.
+ *   an event added on a day there, found on the timeline, and a card's date
+ *   shown by « Dates des fiches ».
  */
 
 import {
@@ -251,6 +252,37 @@ describe("M11: the timeline", () => {
     await $(`${day}[contains(@aria-label, "Tournoi")]`).waitForExist({
       timeoutMsg: "the new event is not on its day",
     });
+
+    // The cards' dates (#664): Robert's coronation, set by script on his card,
+    // shows on its day once « Dates des fiches » is on; it is not an item.
+    await browser.execute(
+      async (days) => {
+        const internals = (window as unknown as { __TAURI_INTERNALS__: Invoke })
+          .__TAURI_INTERNALS__;
+        const cards = (await internals.invoke("list_cards", { trashed: false })) as {
+          id: string;
+          title: string;
+        }[];
+        const robert = cards.find((card) => card.title === "Robert Baratheon");
+        if (!robert) return;
+        const property = (await internals.invoke("create_property", {
+          owner: { on: "card", cardId: robert.id },
+          label: "Sacre",
+          kind: "date",
+        })) as { id: string };
+        await internals.invoke("set_property_value", {
+          cardId: robert.id,
+          propertyId: property.id,
+          value: { kind: "date", value: { days, precision: "day" } },
+        });
+      },
+      284 * YEAR + 19,
+    );
+    await $("aria/Dates des fiches").click();
+    await $(
+      "aria/Robert Baratheon · Sacre, 20 du 1er mois 284 AC (date d'une fiche : ouvrir la fiche)",
+    ).waitForExist({ timeoutMsg: "the card's date is not on the calendar" });
+    expect((await saved())?.some((item) => item.start === 284 * YEAR + 19)).toBe(false);
 
     await $('//*[@role="radio"][normalize-space()="Frise"]').click();
     await $("aria/Robert Baratheon, 284 AC").waitForDisplayed({

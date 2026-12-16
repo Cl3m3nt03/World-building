@@ -1,4 +1,11 @@
-import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Grid3x3 } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  Grid3x3,
+  type LucideIcon,
+} from "lucide-react";
 import {
   type CSSProperties,
   type FormEvent,
@@ -23,8 +30,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { typeColor } from "@/features/card-types";
-import type { Card, Timeline, TimelineItem, WorldCalendar } from "@/lib/bindings";
+import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
+import type { Card, CardDate, Timeline, TimelineItem, WorldCalendar } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import { formatDate, fromDays, monthName, weekday, weekdayName, weekLength } from "../calendar";
 import {
@@ -71,7 +78,17 @@ type Props = {
   onChange?: (item: TimelineItem) => void;
   /** The track a new item goes to at first (the last one used). */
   trackId?: string | undefined;
+  /**
+   * The « Dates des fiches » layer (ADR 0022): the cards' dates of the
+   * period, shown read-only beside the items; a click opens the card.
+   */
+  cardDates?: readonly CardDate[] | undefined;
+  onOpenCard?: (cardId: string) => void;
 };
+
+/** The ids the layer's dates take among the items (never a real item's). */
+const CARD_DATE = "card-date:";
+const isCardDate = (id: string) => id.startsWith(CARD_DATE);
 
 /** What « Ajouter » of a day makes: an event, or a period over days. */
 export type NewItem = { title: string; trackId: string; start: number; end: number | null };
@@ -113,12 +130,44 @@ export function CalendarView({
   onCreate,
   onChange,
   trackId,
+  cardDates,
+  onOpenCard,
 }: Props) {
   const { t } = useTranslation();
   const words = useCalendarWords();
   const week = useWeekWords();
   const span = shownSpan(calendar, scale, at);
-  const sorted = sortItems(calendar, timeline.items, span);
+  // The cards' dates, drawn as read-only items of their type's colour.
+  const types = useCardTypes().data;
+  const typesById = new Map((types ?? []).map((type) => [type.id, type]));
+  const icons = new Map<string, LucideIcon>();
+  const layer: TimelineItem[] = (cardDates ?? []).map((date) => {
+    const type = date.typeId ? typesById.get(date.typeId) : undefined;
+    const id = `${CARD_DATE}${date.cardId}:${date.propertyId}`;
+    if (type) icons.set(id, typeIcon(type.icon));
+    return {
+      id,
+      trackId: "",
+      cardId: date.cardId,
+      title: t("timelines.calendar.cardDate", {
+        card: date.cardTitle,
+        property: date.propertyLabel,
+      }),
+      color: type?.color ?? "slate",
+      description: "",
+      start: date.date.days,
+      end: null,
+      precision: date.date.precision,
+    };
+  });
+  const shownItems = layer.length > 0 ? [...timeline.items, ...layer] : timeline.items;
+  const sorted = sortItems(calendar, shownItems, span);
+  /** A click on an item: its card for a card's date, else the item. */
+  const pick = (id: string) => {
+    if (!isCardDate(id)) return onSelect(id);
+    const cardId = layer.find((each) => each.id === id)?.cardId;
+    if (cardId) onOpenCard?.(cardId);
+  };
   const nameOf = (item: TimelineItem) =>
     item.title.trim() || (item.cardId ? cardsById.get(item.cardId)?.title : "") || "";
   const datesOf = (item: TimelineItem) => {
@@ -127,6 +176,11 @@ export function CalendarView({
       ? start
       : `${start} – ${formatDate(calendar, item.end, item.precision, words)}`;
   };
+  /** An item's full name: a card's date says it opens the card. */
+  const labelOf = (item: TimelineItem) =>
+    isCardDate(item.id)
+      ? t("timelines.calendar.cardDateLabel", { name: nameOf(item), date: datesOf(item) })
+      : `${nameOf(item)}, ${datesOf(item)}`;
 
   // The grid takes the focus back on its new day after a key moved it.
   const grid = useRef<HTMLDivElement>(null);
@@ -226,10 +280,12 @@ export function CalendarView({
       key={item.id}
       item={item}
       name={nameOf(item)}
-      label={`${nameOf(item)}, ${datesOf(item)}`}
+      label={labelOf(item)}
+      icon={icons.get(item.id)}
+      cardDate={isCardDate(item.id)}
       selected={item.id === selectedId}
       dimmed={dimmedIds?.has(item.id) ?? false}
-      onSelect={() => onSelect(item.id)}
+      onSelect={() => pick(item.id)}
       className={className}
     />
   );
@@ -387,7 +443,7 @@ export function CalendarView({
             <YearView
               calendar={calendar}
               at={at}
-              items={timeline.items}
+              items={shownItems}
               monthItems={sorted.months}
               chip={chip}
               cellProps={cellProps}
@@ -450,13 +506,14 @@ export function CalendarView({
                   listed={listed}
                   showMonth={scale === "week"}
                   nameOf={nameOf}
-                  datesOf={datesOf}
                   selectedId={selectedId}
                   dimmedIds={dimmedIds}
                   onSelect={(id) => {
                     // The click that ends a press was already taken by it.
-                    if (performance.now() - pressEnded.current > CLICK_AFTER_DRAG_MS) onSelect(id);
+                    if (performance.now() - pressEnded.current > CLICK_AFTER_DRAG_MS) pick(id);
                   }}
+                  labelOf={labelOf}
+                  iconOf={(item) => icons.get(item.id)}
                   onMore={(day) => openDay(day)}
                   pressedDays={pressedDays}
                   draggable={onChange !== undefined}
@@ -509,7 +566,7 @@ export function CalendarView({
                       className="h-auto w-full justify-start py-1.5 text-left"
                       style={{ "--item": typeColor(item.color) } as CSSProperties}
                       onClick={() => {
-                        onSelect(item.id);
+                        pick(item.id);
                         setOpened(null);
                       }}
                     >
@@ -636,6 +693,8 @@ function ItemChip({
   item,
   name,
   label,
+  icon: Icon,
+  cardDate,
   selected,
   dimmed,
   onSelect,
@@ -644,6 +703,8 @@ function ItemChip({
   item: TimelineItem;
   name: string;
   label: string;
+  icon: LucideIcon | undefined;
+  cardDate: boolean;
   selected: boolean;
   dimmed: boolean;
   onSelect: () => void;
@@ -660,14 +721,24 @@ function ItemChip({
       className={cn(
         "flex max-w-60 items-center gap-1.5 rounded-full border border-[color-mix(in_oklab,var(--item)_55%,transparent)] bg-[color-mix(in_oklab,var(--item)_18%,transparent)] px-2 py-0.5 text-xs font-medium outline-none",
         "hover:bg-[color-mix(in_oklab,var(--item)_30%,transparent)] focus-visible:ring-2 focus-visible:ring-ring",
+        cardDate && "border-dashed bg-transparent",
         selected && "ring-2 ring-ring",
         dimmed && "opacity-30",
         className,
       )}
     >
-      <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--item)]" />
+      <ItemMark icon={Icon} />
       <span className="truncate">{name}</span>
     </button>
+  );
+}
+
+/** Before an item's name: its colour, or its card type's icon for a card's date. */
+function ItemMark({ icon: Icon }: { icon: LucideIcon | undefined }) {
+  return Icon ? (
+    <Icon aria-hidden className="size-3 shrink-0 text-[var(--item)]" />
+  ) : (
+    <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--item)]" />
   );
 }
 
@@ -691,11 +762,12 @@ function WeekRow({
   listed,
   showMonth,
   nameOf,
-  datesOf,
   selectedId,
   dimmedIds,
   onSelect,
   onMore,
+  labelOf,
+  iconOf,
   pressedDays,
   draggable,
   cellProps,
@@ -711,11 +783,12 @@ function WeekRow({
   listed: number | null;
   showMonth: boolean;
   nameOf: (item: TimelineItem) => string;
-  datesOf: (item: TimelineItem) => string;
   selectedId: string | null;
   dimmedIds: ReadonlySet<string> | undefined;
   onSelect: (id: string) => void;
   onMore: (day: number) => void;
+  labelOf: (item: TimelineItem) => string;
+  iconOf: (item: TimelineItem) => LucideIcon | undefined;
   /** The days a drag shows (a period being made, or where an item lands). */
   pressedDays: { from: number; to: number } | null;
   draggable: boolean;
@@ -817,10 +890,11 @@ function WeekRow({
             key={segment.item.id}
             segment={segment}
             name={nameOf(segment.item)}
-            label={`${nameOf(segment.item)}, ${datesOf(segment.item)}`}
+            label={labelOf(segment.item)}
+            icon={iconOf(segment.item)}
             selected={segment.item.id === selectedId}
             dimmed={dimmedIds?.has(segment.item.id) ?? false}
-            draggable={draggable}
+            draggable={draggable && !isCardDate(segment.item.id)}
             onSelect={() => onSelect(segment.item.id)}
           />
         ))}
@@ -853,6 +927,7 @@ function SegmentChip({
   segment,
   name,
   label,
+  icon,
   selected,
   dimmed,
   draggable,
@@ -861,6 +936,7 @@ function SegmentChip({
   segment: Segment;
   name: string;
   label: string;
+  icon: LucideIcon | undefined;
   selected: boolean;
   dimmed: boolean;
   draggable: boolean;
@@ -891,15 +967,16 @@ function SegmentChip({
               starts ? "ml-1 rounded-l-md border-l-[3px] border-l-[var(--item)]" : "",
               ends ? "mr-1 rounded-r-md border-r" : "",
             )
-          : "mx-1 rounded-md hover:bg-accent/70",
+          : cn(
+              "mx-1 rounded-md hover:bg-accent/70",
+              isCardDate(item.id) && "border border-dashed border-[var(--item)]",
+            ),
         selected && "ring-2 ring-ring",
         dimmed && "opacity-30",
         draggable && "cursor-grab touch-none",
       )}
     >
-      {period ? null : (
-        <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--item)]" />
-      )}
+      {period ? null : <ItemMark icon={icon} />}
       <span className="truncate">{name}</span>
     </button>
   );

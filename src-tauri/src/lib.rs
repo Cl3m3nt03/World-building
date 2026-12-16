@@ -147,6 +147,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::timelines::delete_timeline_track,
         commands::timelines::save_timeline_item,
         commands::timelines::delete_timeline_item,
+        commands::timelines::card_dates_between,
         commands::world::set_world_calendar,
         commands::graphs::create_graph,
         commands::graphs::get_graph,

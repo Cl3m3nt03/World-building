@@ -2,6 +2,7 @@
 
 pub mod book;
 pub mod canvases;
+pub mod card_dates;
 pub mod card_types;
 pub mod cards;
 pub mod content;

@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { documentKeys } from "@/features/cards/hooks/keys";
 import { openInNewTab } from "@/features/document-tabs";
+import { propertyKeys } from "@/features/properties/hooks/useProperties";
 import { commands, type TimelineBounds } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 
@@ -20,6 +21,18 @@ export const timelineQuery = (id: string) => ({
 
 export function useTimeline(id: string) {
   return useQuery(timelineQuery(id));
+}
+
+/**
+ * The cards' « Date » properties covering a day of a period (ADR 0022):
+ * the calendar's « Dates des fiches » layer, asked for only while it is on.
+ */
+export function useCardDates(span: { from: number; to: number } | null) {
+  return useQuery({
+    queryKey: propertyKeys.cardDates(span?.from ?? 0, span?.to ?? 0),
+    queryFn: () => unwrap(commands.cardDatesBetween(span?.from ?? 0, span?.to ?? 0)),
+    enabled: span !== null,
+  });
 }
 
 /** No first nor last date: the view frames the items. */
