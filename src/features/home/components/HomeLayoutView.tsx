@@ -730,8 +730,11 @@ function WidthBorder({
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const line = event.currentTarget.closest<HTMLElement>("[data-home-line]");
-    if (!line) return;
+    if (!line || event.button !== 0) return;
+    // Kept from selecting text, so the mouse's own focus is lost: given here,
+    // the arrows then work on the border just grabbed (as CardWidth, #634).
     event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     const gap = Number.parseFloat(getComputedStyle(line).columnGap) || 0;
     start.current = { x: event.clientX, pitch: (line.clientWidth + gap) / COLUMNS, span };
@@ -832,7 +835,9 @@ function HeightBorder({
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const section = document.querySelector<HTMLElement>(`[data-home-section="${id}"]`);
     if (!section || event.button !== 0) return;
+    // As for the width: the arrows then work on the border just grabbed.
     event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     start.current = { y: event.clientY, height: section.offsetHeight, row: rowPixels() };
   };

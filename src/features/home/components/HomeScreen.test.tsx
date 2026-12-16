@@ -132,6 +132,8 @@ let chapterLimits: number[];
 let savedLayouts: (HomeLayout | null)[];
 
 beforeEach(() => {
+  // jsdom has no pointer capture; the borders take it on pointerdown.
+  HTMLElement.prototype.setPointerCapture ??= () => {};
   vi.spyOn(console, "warn").mockImplementation(() => {});
   mockConvertFileSrc("windows");
   useUiStore.setState({ worldSettings: null, cardTypesOpen: false });
@@ -467,6 +469,23 @@ test("the border of a block sets its width with the arrow keys", async () => {
   fireEvent.keyDown(graph, { key: "Home" });
   await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:3 manage:9", "recent:7"]));
 });
+
+test.each([
+  ["width", "Largeur du bloc « Aperçu du graphe »", "ArrowLeft", 0, { kind: "graph", span: 8 }],
+  ["height", "Hauteur du bloc « Gérer »", "End", 1, { kind: "manage", rows: 30 }],
+])(
+  "the %s border pressed with the mouse takes the focus, so the keys then work on it (#634)",
+  async (_, name, key, column, saved) => {
+    await renderHome();
+    await editLayout();
+    const border = screen.getByRole("separator", { name });
+    fireEvent.pointerDown(border, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    expect(document.activeElement).toBe(border);
+    fireEvent.pointerUp(border, { pointerId: 1 });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+    await waitFor(() => expect(savedLayouts.at(-1)?.lines[0]?.blocks[column]).toMatchObject(saved));
+  },
+);
 
 test("the border under a block sets its height in rows, and Delete gives it back its content's (#658)", async () => {
   await renderHome();
