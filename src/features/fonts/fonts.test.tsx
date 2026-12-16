@@ -35,6 +35,9 @@ function file(id: string, changes: Partial<WorldFontFile> = {}): WorldFontFile {
 const RUNES: WorldFont = {
   family: "Runes du Nord",
   embedding: "installable",
+  subsetting: true,
+  pdf: "embedded",
+  epub: "embedded",
   files: [
     file("a"),
     file("b", { styleName: "Bold", weightMin: 700, weightMax: 700 }),
@@ -44,6 +47,9 @@ const RUNES: WorldFont = {
 const PLUME: WorldFont = {
   family: "Plume",
   embedding: "restricted",
+  subsetting: true,
+  pdf: "replaced",
+  epub: "replaced",
   files: [file("d", { weightMin: 300, weightMax: 900, embedding: "restricted" })],
 };
 
@@ -99,7 +105,7 @@ beforeEach(() => {
     }
     if (command === "import_world_font") {
       if (importFails) throw { code: "font_format_unsupported", message: "WOFF2" };
-      const added: WorldFont = { family: "Nouvelle", embedding: "installable", files: [file("e")] };
+      const added: WorldFont = { ...RUNES, family: "Nouvelle", files: [file("e")] };
       fonts = [...fonts, added];
       return { asset: {}, family: "Nouvelle", created: true };
     }

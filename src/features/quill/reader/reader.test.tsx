@@ -4,10 +4,11 @@ import { clearMocks, mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { StoryOutline } from "@/lib/bindings";
+import type { ExportFormat, StoryOutline, WorldFont } from "@/lib/bindings";
 import { createQueryClient } from "@/lib/query";
 import { readMode } from "../components/ModeBar";
 import { BookText, blockTexts } from "./BookText";
+import { ExportFont } from "./ExportFont";
 import { fileName } from "./ExportPanel";
 import { ReaderStyle } from "./ReaderStyle";
 import { ReaderView } from "./ReaderView";
@@ -93,6 +94,55 @@ test("a page's colours: its theme's, or its background with a text that reads on
   );
 });
 
+const RUNES: WorldFont = {
+  family: "Runes",
+  embedding: "installable",
+  subsetting: true,
+  pdf: "embedded",
+  epub: "embedded",
+  files: [],
+};
+
+test("the export says before it runs what happens to the font, and which one replaces it", async () => {
+  const cases: [string, Partial<WorldFont>, ExportFormat, RegExp][] = [
+    ["lora", {}, "pdf", /^Lora, jointe au livre\.$/],
+    ["lora", {}, "docx", /^Lora\. Word l'affiche si elle est installée/],
+    ["world:Runes", {}, "pdf", /^Runes, jointe au livre\.$/],
+    ["world:Runes", {}, "docx", /^Runes\. Word l'affiche/],
+    [
+      "world:Runes",
+      { embedding: "previewAndPrint", epub: "named" },
+      "epub",
+      /^EB Garamond remplacera « Runes » dans l'ePub, sauf .* qu'à un PDF\.$/,
+    ],
+    [
+      "world:Runes",
+      { embedding: "restricted", pdf: "replaced", epub: "replaced" },
+      "pdf",
+      /^EB Garamond remplacera « Runes » dans ce livre : .* ne dit pas que son auteur autorise/,
+    ],
+    [
+      "world:Runes",
+      { subsetting: false, pdf: "replaced" },
+      "pdf",
+      /^EB Garamond remplacera « Runes » dans le PDF : .* de la joindre entière\. L'ePub, lui, la prend entière\.$/,
+    ],
+    ["world:Runes", { subsetting: false, pdf: "replaced" }, "epub", /^Runes, jointe au livre\.$/],
+    ["world:Gone", {}, "epub", /^« Gone » n'est plus dans ce monde : EB Garamond prendra sa place/],
+  ];
+  for (const [font, changes, format, said] of cases) {
+    mockIPC((command) => (command === "list_world_fonts" ? [{ ...RUNES, ...changes }] : null));
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <ExportFont font={font} format={format} />
+      </QueryClientProvider>,
+    );
+    expect((await screen.findByRole("status")).textContent).toMatch(said);
+    cleanup();
+    clearMocks();
+  }
+});
+
 test("the reading font is one of the app's, or the world's with EB Garamond behind it", () => {
   expect(readerFont("lora")).toContain("Lora");
   expect(readerFont("unknown")).toContain("Garamond");
@@ -107,9 +157,7 @@ test("the reading font is one of the app's, or the world's with EB Garamond behi
 test("the Style tab picks a font of the world, and says when it is gone", async () => {
   mockConvertFileSrc("windows");
   mockIPC((command) =>
-    command === "list_world_fonts"
-      ? [{ family: "Runes", embedding: "restricted", files: [] }]
-      : null,
+    command === "list_world_fonts" ? [{ ...RUNES, pdf: "replaced", epub: "replaced" }] : null,
   );
   const onChange = vi.fn();
   const show = (font: string) => (

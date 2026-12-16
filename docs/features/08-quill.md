@@ -157,7 +157,7 @@ La couverture est présentée en **vue 3D** d'un livre, qu'on peut faire tourner
   - une table des matières ;
   - une page par chapitre, avec son image d'en-tête si la mise en page en a une, et les images du texte ;
   - le thème, le fond, la police et la taille des réglages de lecture.
-- Les polices ne sont pas embarquées : la liseuse prend la sienne si elle ne les a pas.
+- La police de lecture est jointe au livre depuis #683 (voir plus bas) ; avant, la liseuse prenait la sienne si elle ne l'avait pas.
 
 **Réalisé en M10 (10.7)** : l'export **PDF** (Typst, compilé dans l'app, sans outil externe).
 - Pages A5 :
@@ -178,6 +178,12 @@ La couverture est présentée en **vue 3D** d'un livre, qu'on peut faire tourner
   - les pages numérotées.
 - Le texte est justifié avec le retrait de première ligne du PDF (1,2 em, écrit sur chaque paragraphe pour que Word, LibreOffice et Google Docs le lisent, #610) : un paragraphe qui en suit un autre est en retrait, pas le premier d'un chapitre, d'une citation ou d'un point de liste, ni celui qui suit un titre, un séparateur, une image, une liste ou du code ; un texte centré ou à droite n'en a pas (#605) ; gras, italique, barré, souligné, citations en retrait, listes, séparateurs et images (ajustées à la page) sont gardés.
 - La police des réglages est écrite ; Word la remplace s'il ne l'a pas.
+
+**Police du livre (#683, ADR 0020)** : avant d'exporter, l'onglet Export dit ce que devient la police de lecture dans le format choisi, en clair, avec le nom de celle qui la remplace (EB Garamond) et la raison.
+- **ePub** : la police est jointe, entière, avec son copyright et sa licence en tête de la feuille de style ; les six polices de l'app le sont aussi.
+- **PDF** : une police du monde est intégrée comme celles de l'app. Une police que son auteur demande de joindre entière ne l'est pas : un PDF ne garde que les lettres utilisées.
+- **Aperçu et impression seulement** : intégrée au PDF, seulement nommée dans l'ePub. **Droits absents ou restreints** : remplacée dans les deux.
+- **Word** : seul le nom est écrit.
 
 ## Modèle de données (indicatif)
 

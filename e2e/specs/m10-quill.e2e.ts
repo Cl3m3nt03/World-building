@@ -221,6 +221,12 @@ describe("M10: Quill, advanced", () => {
       ["Word (DOCX)", "docx"],
     ] as const) {
       await $(`//label[starts-with(normalize-space(), "${label}")]`).click();
+      // The world's font chosen above: said before exporting (ADR 0020).
+      await $(
+        extension === "docx"
+          ? "p*=Space Mono. Word l'affiche si elle est installée"
+          : "p=Space Mono, jointe au livre.",
+      ).waitForDisplayed();
       const file = path.join(folder, `${STORY}.${extension}`);
       await answerNext(file);
       await $("button=Exporter").click();
@@ -233,6 +239,10 @@ describe("M10: Quill, advanced", () => {
       const head = readFileSync(file).subarray(0, 5).toString("latin1");
       // ePub and Word are zip archives; a PDF starts with its header.
       expect(head.startsWith(extension === "pdf" ? "%PDF-" : "PK")).toBe(true);
+      // Its file is in the ePub (names are in clear in a zip archive).
+      if (extension === "epub") {
+        expect(readFileSync(file).includes("OEBPS/fonts/world-1.ttf")).toBe(true);
+      }
     }
   });
 });
