@@ -1,51 +1,58 @@
 import { expect, test } from "vitest";
-import { stripLayout } from "./stripLayout";
+import { stripLayout, windowOf } from "./stripLayout";
 
-// Widths in rem. The world island with its name: 12 rem; the rail folded, its button before it.
-const base = { island: 12, railButton: true, hasActive: true };
+// Widths in rem. The world island with its name: 9 rem; the rail folded,
+// its button before it.
+const base = { island: 9, railButton: true, hasActive: true };
 
 test("with room, every tab shows its name and the island its name", () => {
-  expect(stripLayout({ ...base, column: 60, tabs: 3 })).toEqual({
+  expect(stripLayout({ ...base, column: 60, tabs: 6 })).toEqual({
     mode: "full",
     compactIsland: false,
+    visible: 6,
   });
-  // No tab: only « + » after the island.
-  expect(stripLayout({ ...base, column: 20, tabs: 0 })).toEqual({
+  // No tab: the island keeps its name whatever the room.
+  expect(stripLayout({ ...base, column: 10, tabs: 0 }).compactIsland).toBe(false);
+});
+
+test("the island shrinks to its image before a single name is lost", () => {
+  // 6 named tabs at 4.5 rem need about 30 rem: not beside the island at 40.
+  expect(stripLayout({ ...base, column: 40, tabs: 6 })).toEqual({
     mode: "full",
-    compactIsland: false,
-  });
-});
-
-test("narrower, the inactive tabs keep their icon only", () => {
-  // 60 rem: three named tabs need 7 rem each, eight do not.
-  expect(stripLayout({ ...base, column: 60, tabs: 8 }).mode).toBe("icons");
-});
-
-test("with no active tab (outside World), every tab may be an icon", () => {
-  const narrow = { ...base, column: 34, tabs: 6 };
-  expect(stripLayout({ ...narrow, hasActive: false }).mode).toBe("icons");
-  expect(stripLayout({ ...narrow, hasActive: true }).mode).toBe("scroll");
-});
-
-test("the world island shrinks to its image when two tabs no longer fit beside it", () => {
-  // Near 1024 px: about 23 rem in the column.
-  const layout = stripLayout({ ...base, column: 23, tabs: 2 });
-  expect(layout.compactIsland).toBe(true);
-  expect(layout.mode).toBe("full");
-  // Without the rail button, the island keeps its name a little longer.
-  expect(stripLayout({ ...base, column: 30, tabs: 2 }).compactIsland).toBe(true);
-  expect(stripLayout({ ...base, column: 30, tabs: 2, railButton: false }).compactIsland).toBe(
-    false,
-  );
-});
-
-test("narrower still, the strip scrolls, then keeps only « Tous les onglets » and « + »", () => {
-  expect(stripLayout({ ...base, column: 21, tabs: 12 })).toEqual({
-    mode: "scroll",
     compactIsland: true,
+    visible: 6,
   });
-  expect(stripLayout({ ...base, column: 12, tabs: 12 })).toEqual({
+});
+
+test("narrower, the inactive tabs keep their icon only, the active one its name", () => {
+  expect(stripLayout({ ...base, column: 34, tabs: 8 })).toEqual({
+    mode: "icons",
+    compactIsland: true,
+    visible: 8,
+  });
+});
+
+test("narrower still, only whole tabs around the active one show", () => {
+  const layout = stripLayout({ ...base, column: 30, tabs: 20 });
+  expect(layout.mode).toBe("window");
+  // 30 rem, less the rail button and the shrunk island (5.5), « + » and « Tous
+  // les onglets » (5.5): the active tab (7) and 5 icons with their gaps.
+  expect(layout.visible).toBe(6);
+});
+
+test("with hardly any room, only « Tous les onglets » and « + » are left", () => {
+  expect(stripLayout({ ...base, column: 12, tabs: 20 })).toEqual({
     mode: "menu",
     compactIsland: true,
+    visible: 0,
   });
+});
+
+test("a window is centred on the active tab as far as the ends allow", () => {
+  expect(windowOf(20, 5, 10)).toEqual([8, 13]);
+  expect(windowOf(20, 5, 1)).toEqual([0, 5]);
+  expect(windowOf(20, 5, 19)).toEqual([15, 20]);
+  // No active tab (outside World): from the first.
+  expect(windowOf(20, 5, -1)).toEqual([0, 5]);
+  expect(windowOf(3, 5, 2)).toEqual([0, 3]);
 });
