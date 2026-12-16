@@ -17,12 +17,15 @@ import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { useCreateCanvas } from "@/features/canvases";
 import { CreateCardMenu } from "@/features/cards";
+import { useDocumentTabs } from "@/features/document-tabs";
 import { useCreateGraph } from "@/features/graphs";
 import { CreateMapDialog } from "@/features/maps";
 import { useSidebarState, WorldSidebar } from "@/features/sidebar";
 import { CreateTimelineDialog } from "@/features/timelines";
 import { useCreateTree } from "@/features/trees";
 import { usePageTransition } from "./navigation";
+import { PaneDropZones } from "./panes/PaneDropZones";
+import { PaneLayout } from "./panes/PaneLayout";
 import { slideLayout } from "./useSlideCollapse";
 
 /**
@@ -142,6 +145,28 @@ export function StartWith() {
 }
 
 /**
+ * Measures World's document area for the side by side (ADR 0021): whether a
+ * pane more fits. It covers the area and takes no pointer.
+ */
+function AreaMeter() {
+  const setAreaWidth = useDocumentTabs((state) => state.setAreaWidth);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const area = ref.current;
+    if (!area) return;
+    const measure = () => {
+      const unit = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setAreaWidth(area.clientWidth / unit);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [setAreaWidth]);
+  return <div ref={ref} aria-hidden className="pointer-events-none absolute inset-0 -z-10" />;
+}
+
+/**
  * World tab: resizable sidebar + central workspace. The sidebar's width and
  * collapse are kept per world (ADR 0005); collapsed, a button at the top
  * left of the workspace brings it back. The handle takes the focus and is
@@ -154,7 +179,13 @@ export function WorldWorkspace() {
     strict: false,
   });
   const page = useRef<HTMLElement>(null);
-  usePageTransition(page, cardId ?? mapId ?? graphId ?? treeId ?? canvasId ?? timelineId ?? null, {
+  // Side by side (ADR 0021, step 2): the panes, while a document is shown;
+  // World's home takes the whole area, the layout kept.
+  const panes = useDocumentTabs((state) => state.layout.panes.length);
+  const shownDocument = cardId ?? mapId ?? graphId ?? treeId ?? canvasId ?? timelineId;
+  const sideBySide = panes >= 2 && shownDocument !== undefined;
+  // Side by side, another active pane is not another page: nothing enters.
+  usePageTransition(page, sideBySide ? undefined : (shownDocument ?? null), {
     target: "panel",
   });
   const sidebar = useSidebarState();
@@ -249,7 +280,12 @@ export function WorldWorkspace() {
         className="w-1 rounded-full bg-transparent hover:bg-border-strong focus-visible:bg-primary"
       />
       <ResizablePanel>
-        <main ref={page} className="relative h-full">
+        <main
+          ref={page}
+          // Where a dragged document opens a pane beside the one shown (ADR 0021).
+          data-document-area={(!sideBySide && shownDocument !== undefined) || undefined}
+          className="relative h-full"
+        >
           {collapsed && (
             <Button
               ref={expandButton}
@@ -263,7 +299,9 @@ export function WorldWorkspace() {
               <PanelLeftOpen />
             </Button>
           )}
-          <Outlet />
+          <AreaMeter />
+          <PaneDropZones />
+          {sideBySide ? <PaneLayout /> : <Outlet />}
         </main>
       </ResizablePanel>
     </ResizablePanelGroup>

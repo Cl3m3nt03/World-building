@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useCardTypes } from "@/features/card-types";
 import { useCardList } from "@/features/cards";
 import { useMarkOpened } from "@/features/cards/hooks/useCards";
+import { useIsActivePane } from "@/features/document-tabs";
 import type { Card, CardType, RelationTree, RelationType } from "@/lib/bindings";
 import { documentRoute } from "@/lib/documentRoute";
 import { addKnown, isBlank, knownCards } from "../fromKnown";
@@ -83,6 +84,7 @@ function TreeEditor({
   const [managingRelations, setManagingRelations] = useState(false);
 
   // Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for the variant shown; fields keep their own.
+  const isActivePane = useIsActivePane();
   const historyKeys = useRef({
     undo: () => editor.undo(variantId),
     redo: () => editor.redo(variantId),
@@ -90,6 +92,8 @@ function TreeEditor({
   historyKeys.current = { undo: () => editor.undo(variantId), redo: () => editor.redo(variantId) };
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
+      // Only the active pane's editor acts on the keys (ADR 0021).
+      if (!isActivePane()) return;
       if (!(event.ctrlKey || event.metaKey)) return;
       const target = event.target;
       if (
@@ -110,7 +114,7 @@ function TreeEditor({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [isActivePane]);
   const content = editor.contents[variantId];
   const addVariant = (name: string) =>
     variants.add.mutate(

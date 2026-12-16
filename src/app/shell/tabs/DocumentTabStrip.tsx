@@ -1,6 +1,7 @@
 import {
   closestCenter,
   DndContext,
+  type DragMoveEvent,
   type Modifier,
   PointerSensor,
   useSensor,
@@ -10,9 +11,21 @@ import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dn
 import { CSS } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
-import { ArrowLeft, ArrowRight, Compass, CopyX, Layers, Plus, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Compass,
+  CopyX,
+  Layers,
+  PanelLeft,
+  PanelRight,
+  PanelRightClose,
+  Plus,
+  X,
+} from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useToasts } from "@/app/stores/toasts";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -32,7 +45,13 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCardTypes } from "@/features/card-types";
 import { cardQuery } from "@/features/cards";
-import { type DocumentTab, useDocumentTabs } from "@/features/document-tabs";
+import {
+  type DocumentTab,
+  removePane,
+  roomForAnother,
+  showBeside,
+  useDocumentTabs,
+} from "@/features/document-tabs";
 import { AssetImage } from "@/features/media";
 import { documentVisual } from "@/features/sidebar";
 import type { TreeDocument } from "@/lib/bindings";
@@ -121,6 +140,35 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
   const storedActive = useDocumentTabs((state) => state.active);
   const active = inWorld ? storedActive : null;
   const { activateTab, close, closeOthers, move, add, documents } = useTabActions();
+  const panes = useDocumentTabs((state) => state.layout.panes);
+  const setLayout = useDocumentTabs((state) => state.setLayout);
+  // « Afficher à droite / à gauche » (ADR 0021, step 2): the tab in a pane
+  // beside the active one, made active; refused, with a message, when a pane
+  // more would not fit.
+  const showTabBeside = (id: string, side: "left" | "right") => {
+    const store = useDocumentTabs.getState();
+    const moving = store.layout.panes.some((pane) => pane.tab === id);
+    if (!moving && !roomForAnother(store.layout, store.areaWidth)) {
+      useToasts.getState().show({ message: t("panes.noRoom") });
+      return;
+    }
+    let placed = false;
+    setLayout((current, state) => {
+      const next = showBeside(current, state, id, side);
+      placed = next !== null;
+      return next;
+    });
+    if (placed) activateTab(id, { replace: true });
+  };
+  const removeTabPane = (id: string) => {
+    const store = useDocumentTabs.getState();
+    if (id === store.active) {
+      const at = store.layout.panes.findIndex((pane) => pane.tab === id);
+      const neighbour = store.layout.panes[at - 1] ?? store.layout.panes[at + 1];
+      if (neighbour) activateTab(neighbour.tab, { replace: true });
+    }
+    setLayout((current) => removePane(current, id));
+  };
   // A press that moves the pointer drags the tab; a plain click still shows it.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const visual = useTabVisual(documents);
@@ -214,7 +262,26 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
             sensors={sensors}
             collisionDetection={closestCenter}
             modifiers={[alongTheStrip]}
-            onDragEnd={({ active: dragged, over }) => {
+            // Dragged down onto the document area: a pane's sides light up,
+            // and a drop there shows the tab beside that pane (step 2).
+            onDragMove={(event) => {
+              const pointer = pointerOf(event);
+              const onStrip = list.current?.closest("[data-tab-strip]")?.getBoundingClientRect();
+              useDocumentTabs
+                .getState()
+                .setPaneDrag(
+                  pointer && onStrip && pointer.y > onStrip.bottom
+                    ? { tab: String(event.active.id), ...pointer }
+                    : null,
+                );
+            }}
+            onDragCancel={() => useDocumentTabs.getState().setPaneDrag(null)}
+            onDragEnd={(event) => {
+              const { active: dragged, over } = event;
+              const store = useDocumentTabs.getState();
+              const drag = store.paneDrag;
+              store.setPaneDrag(null);
+              if (drag && store.paneDrop?.(drag)) return;
               if (!over || dragged.id === over.id) return;
               move(
                 String(dragged.id),
@@ -243,6 +310,10 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
                     onActivate={() => activateTab(tab.id)}
                     onClose={() => closeTab(tab.id)}
                     onCloseOthers={() => closeOthers(tab.id)}
+                    inPane={panes.some((pane) => pane.tab === tab.id)}
+                    canShowBeside={inWorld && active !== null && tab.id !== active}
+                    onShowBeside={(side) => showTabBeside(tab.id, side)}
+                    onRemovePane={() => removeTabPane(tab.id)}
                     onMove={(step) => moveTab(tab.id, step)}
                     onKeyDown={(event) => onKeyDown(event, tab)}
                     onFocus={() => setFocusId(tab.id)}
@@ -280,6 +351,13 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
   );
 }
 
+/** Where the pointer is during a drag: where it started, moved by the drag. */
+function pointerOf(event: DragMoveEvent): { x: number; y: number } | null {
+  const start = event.activatorEvent;
+  if (!(start instanceof MouseEvent)) return null;
+  return { x: start.clientX + event.delta.x, y: start.clientY + event.delta.y };
+}
+
 /** The tabs only slide along the strip. */
 const alongTheStrip: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
@@ -299,6 +377,12 @@ type TabItemProps = {
   onActivate: () => void;
   onClose: () => void;
   onCloseOthers: () => void;
+  /** Shown in a pane of the side by side (step 2). */
+  inPane: boolean;
+  /** « Afficher à droite / à gauche » applies: beside the active tab, in World. */
+  canShowBeside: boolean;
+  onShowBeside: (side: "left" | "right") => void;
+  onRemovePane: () => void;
   onMove: (step: number) => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   onFocus: () => void;
@@ -322,6 +406,10 @@ function TabItem({
   onActivate,
   onClose,
   onCloseOthers,
+  inPane,
+  canShowBeside,
+  onShowBeside,
+  onRemovePane,
   onMove,
   onKeyDown,
   onFocus,
@@ -342,6 +430,7 @@ function TabItem({
       tabIndex={focusable ? 0 : -1}
       data-tab-id={tab.id}
       data-active={isActive || undefined}
+      data-in-pane={(inPane && !isActive) || undefined}
       data-dragging={isDragging || undefined}
       onClick={onActivate}
       onAuxClick={(event) => {
@@ -360,6 +449,8 @@ function TabItem({
         "transition-colors duration-(--bz-duration-fast) ease-atlas hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-dragging:z-10 data-dragging:bg-muted/70",
         // The active one: the stronger ink and an accent underline.
         "after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity after:duration-(--bz-duration-fast) data-active:after:opacity-100",
+        // Shown in another pane of the side by side: a lighter mark, a thin line.
+        "data-in-pane:after:h-px data-in-pane:after:opacity-60",
         named ? "w-full min-w-0 px-2" : "w-8 shrink-0 justify-center",
         isActive ? "font-medium text-foreground" : "text-muted-foreground",
       )}
@@ -403,6 +494,21 @@ function TabItem({
         <CopyX />
         {t("documentTabs.menu.closeOthers")}
       </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem disabled={!canShowBeside} onSelect={() => onShowBeside("right")}>
+        <PanelRight />
+        {t("documentTabs.menu.showRight")}
+      </ContextMenuItem>
+      <ContextMenuItem disabled={!canShowBeside} onSelect={() => onShowBeside("left")}>
+        <PanelLeft />
+        {t("documentTabs.menu.showLeft")}
+      </ContextMenuItem>
+      {inPane && (
+        <ContextMenuItem onSelect={onRemovePane}>
+          <PanelRightClose />
+          {t("documentTabs.menu.removePane")}
+        </ContextMenuItem>
+      )}
       <ContextMenuSeparator />
       <ContextMenuItem disabled={first} onSelect={() => onMove(-1)}>
         <ArrowLeft />
