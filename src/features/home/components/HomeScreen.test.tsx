@@ -126,6 +126,8 @@ let askedProperties: string[][];
 let extraProperties: PropertyDefinition[];
 /** The orders the chapters were asked in. */
 let chapterSorts: string[];
+/** How many chapters were asked for. */
+let chapterLimits: number[];
 /** Every layout sent to `set_home_layout`. */
 let savedLayouts: (HomeLayout | null)[];
 
@@ -141,6 +143,7 @@ beforeEach(() => {
   savedLayouts = [];
   chapters = [];
   chapterSorts = [];
+  chapterLimits = [];
   documentSorts = [];
   cards = [];
   askedProperties = [];
@@ -204,6 +207,7 @@ beforeEach(() => {
       case "recent_chapters": {
         const { sort, limit } = payload as { sort: string; limit: number };
         chapterSorts.push(sort);
+        chapterLimits.push(limit);
         return chapters.slice(0, limit);
       }
       case "get_home_layout":
@@ -595,6 +599,58 @@ test("a list block is added at a free place, and its order and count are chosen 
   );
   // Created, not written: the date says so.
   expect(await screen.findByText(/créé il y a 3\sj/)).toBeTruthy();
+});
+
+test("in the layout mode, each list block shows how many items it shows, and changes it (#659)", async () => {
+  chapters = [chapter("c1", "Le gué", "Les Brumes", null)];
+  homeLayout = {
+    lines: [
+      {
+        blocks: [
+          { id: "c", kind: "chapters", span: 6 },
+          { id: "manage", kind: "manage", span: 3 },
+        ],
+      },
+      { blocks: [{ id: "recent", kind: "recent", span: 9 }] },
+    ],
+  };
+  await renderHome();
+  await screen.findByRole("region", { name: "Derniers chapitres" });
+  // Out of the layout mode, no control.
+  expect(screen.queryByRole("button", { name: /^Nombre affiché/ })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Modifier l'accueil" }));
+  const done = await screen.findByRole("button", { name: "Terminé" });
+  await waitFor(() => expect(document.activeElement).toBe(done));
+  // On each list block, not on « Gérer ».
+  expect(
+    screen
+      .getAllByRole("button", { name: /^Nombre affiché/ })
+      .map((b) => b.getAttribute("aria-label")),
+  ).toEqual([
+    "Nombre affiché dans « Derniers chapitres » : 6",
+    "Nombre affiché dans « Documents récents » : 8",
+  ]);
+  const control = screen.getByRole("button", {
+    name: "Nombre affiché dans « Derniers chapitres » : 6",
+  });
+  expect(control.textContent).toBe("6");
+  await openMenu(control);
+  expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual([
+    "3 éléments",
+    "4 éléments",
+    "6 éléments",
+    "8 éléments",
+    "12 éléments",
+  ]);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "3 éléments" }));
+  await waitFor(() => expect(chapterLimits.at(-1)).toBe(3));
+  await waitFor(() =>
+    expect(savedLayouts.at(-1)?.lines[0]?.blocks[0]).toMatchObject({ kind: "chapters", count: 3 }),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Nombre affiché dans « Derniers chapitres » : 3" }),
+  ).toBeTruthy();
 });
 
 test("« Fiches d'un type » shows the cards of a type and its subtypes, with the chosen properties", async () => {
