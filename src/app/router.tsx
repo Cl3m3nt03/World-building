@@ -1,4 +1,4 @@
-import type { EnsureQueryDataOptions, QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   createHashHistory,
   createRootRouteWithContext,
@@ -8,29 +8,19 @@ import {
   type RouterHistory,
   redirect,
 } from "@tanstack/react-router";
+import { DOCUMENT_VIEWS } from "@/app/documentViews";
 import { ErrorScreen, NotFoundScreen } from "@/app/ErrorScreen";
+import { ready } from "@/app/ready";
 import { Backdrop } from "@/app/shell/Backdrop";
 import { RouteAnnouncer } from "@/app/shell/RouteAnnouncer";
 import { StartWith, WorldWorkspace } from "@/app/shell/Workspace";
 import { WorldLayout } from "@/app/shell/WorldLayout";
 import { WorldRail } from "@/app/shell/WorldRail";
 import { useUiStore } from "@/app/stores/ui";
-import { CanvasPage, canvasQuery } from "@/features/canvases";
-import { cardTypesQuery } from "@/features/card-types";
-import {
-  backlinksQuery,
-  CardPage,
-  cardContentQuery,
-  cardListQuery,
-  cardQuery,
-} from "@/features/cards";
 import { DesignSystemPage } from "@/features/design-system";
 import { documentTabsQuery } from "@/features/document-tabs";
-import { GraphPage, graphDataQuery, graphQuery } from "@/features/graphs";
 import { HomeScreen, homeLayoutQuery } from "@/features/home";
-import { MapPage, mapQuery } from "@/features/maps";
 import { MediaLibraryScreen } from "@/features/media";
-import { cardPropertiesQuery } from "@/features/properties";
 import {
   EditStoryPage,
   type Mode,
@@ -42,8 +32,7 @@ import {
   WritingSpace,
 } from "@/features/quill";
 import { sidebarStateQuery } from "@/features/sidebar";
-import { TimelinePage, timelineQuery, timelineSearch } from "@/features/timelines";
-import { relationTypesQuery, TreePage, treeQuery } from "@/features/trees";
+import { timelineSearch } from "@/features/timelines";
 import {
   WikiCardPage,
   WikiHome,
@@ -92,21 +81,6 @@ import {
  */
 
 type RouterContext = { queryClient: QueryClient };
-
-/**
- * A page is shown once the data it waits for is there (motion plan, batch B):
- * the router keeps the previous page on screen until these resolve, so a
- * document never shows an empty glass panel, then its title, then the rest.
- * Cached data resolves at once. A failure is left to the page, which shows it.
- * The same loaders preload a document hovered in the sidebar.
- */
-async function ready(
-  queryClient: QueryClient,
-  // biome-ignore lint/suspicious/noExplicitAny: each query has its own data type.
-  ...queries: EnsureQueryDataOptions<any, Error, any, readonly unknown[]>[]
-) {
-  await Promise.all(queries.map((query) => queryClient.ensureQueryData(query).catch(() => null)));
-}
 
 /**
  * The app's frame: the backdrop, the world rail (V2-2+.1) beside the page,
@@ -218,53 +192,46 @@ const worldTabIndexRoute = createRoute({
 const cardRoute = createRoute({
   getParentRoute: () => worldTabRoute,
   path: "card/$cardId",
-  loader: ({ context, params }) =>
-    ready(
-      context.queryClient,
-      cardQuery(params.cardId),
-      cardContentQuery(params.cardId),
-      cardPropertiesQuery(params.cardId),
-      backlinksQuery(params.cardId),
-      cardTypesQuery(),
-      cardListQuery(false),
-    ),
-  component: CardPage,
+  loader: ({ context, params }) => DOCUMENT_VIEWS.card.load(context.queryClient, params.cardId),
+  component: function CardRoute() {
+    return <DOCUMENT_VIEWS.card.Page id={cardRoute.useParams().cardId} />;
+  },
 });
 
 const mapRoute = createRoute({
   getParentRoute: () => worldTabRoute,
   path: "map/$mapId",
-  loader: ({ context, params }) => ready(context.queryClient, mapQuery(params.mapId)),
-  component: MapPage,
+  loader: ({ context, params }) => DOCUMENT_VIEWS.map.load(context.queryClient, params.mapId),
+  component: function MapRoute() {
+    return <DOCUMENT_VIEWS.map.Page id={mapRoute.useParams().mapId} />;
+  },
 });
 
 const graphRoute = createRoute({
   getParentRoute: () => worldTabRoute,
   path: "graph/$graphId",
-  loader: ({ context, params }) =>
-    ready(context.queryClient, graphQuery(params.graphId), graphDataQuery(), cardTypesQuery()),
-  component: GraphPage,
+  loader: ({ context, params }) => DOCUMENT_VIEWS.graph.load(context.queryClient, params.graphId),
+  component: function GraphRoute() {
+    return <DOCUMENT_VIEWS.graph.Page id={graphRoute.useParams().graphId} />;
+  },
 });
 
 const treeRoute = createRoute({
   getParentRoute: () => worldTabRoute,
   path: "tree/$treeId",
-  loader: ({ context, params }) =>
-    ready(
-      context.queryClient,
-      treeQuery(params.treeId),
-      cardListQuery(false),
-      cardTypesQuery(),
-      relationTypesQuery(),
-    ),
-  component: TreePage,
+  loader: ({ context, params }) => DOCUMENT_VIEWS.tree.load(context.queryClient, params.treeId),
+  component: function TreeRoute() {
+    return <DOCUMENT_VIEWS.tree.Page id={treeRoute.useParams().treeId} />;
+  },
 });
 
 const canvasRoute = createRoute({
   getParentRoute: () => worldTabRoute,
   path: "canvas/$canvasId",
-  loader: ({ context, params }) => ready(context.queryClient, canvasQuery(params.canvasId)),
-  component: CanvasPage,
+  loader: ({ context, params }) => DOCUMENT_VIEWS.canvas.load(context.queryClient, params.canvasId),
+  component: function CanvasRoute() {
+    return <DOCUMENT_VIEWS.canvas.Page id={canvasRoute.useParams().canvasId} />;
+  },
 });
 
 /**
@@ -275,8 +242,10 @@ const timelineRoute = createRoute({
   getParentRoute: () => worldTabRoute,
   path: "timeline/$timelineId",
   loader: ({ context, params }) =>
-    ready(context.queryClient, timelineQuery(params.timelineId), cardListQuery(false)),
-  component: TimelinePage,
+    DOCUMENT_VIEWS.timeline.load(context.queryClient, params.timelineId),
+  component: function TimelineRoute() {
+    return <DOCUMENT_VIEWS.timeline.Page id={timelineRoute.useParams().timelineId} />;
+  },
   validateSearch: timelineSearch,
 });
 

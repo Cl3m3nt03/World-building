@@ -138,7 +138,7 @@ export function ItemEditor({
   const { t } = useTranslation();
   const words = useCalendarWords();
   const id = useId();
-  const { worldId } = useParams({ from: "/world/$worldId/world/timeline/$timelineId" });
+  const { worldId } = useParams({ from: "/world/$worldId" });
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
   const [tag, setTag] = useState("");
