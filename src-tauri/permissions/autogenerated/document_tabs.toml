@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-document-tabs"
+description = "Enables the document_tabs command without any pre-configured scope."
+commands.allow = ["document_tabs"]
+
+[[permission]]
+identifier = "deny-document-tabs"
+description = "Denies the document_tabs command without any pre-configured scope."
+commands.deny = ["document_tabs"]

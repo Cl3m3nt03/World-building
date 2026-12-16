@@ -102,6 +102,8 @@ const COMMANDS: &[&str] = &[
     "delete_relation_type",
     "list_documents",
     "mark_document_opened",
+    "document_tabs",
+    "set_document_tabs",
     "recent_documents",
     "rename_document",
     "trash_document",

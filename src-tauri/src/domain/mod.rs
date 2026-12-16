@@ -5,6 +5,7 @@ pub mod canvases;
 pub mod card_types;
 pub mod cards;
 pub mod content;
+pub mod document_tabs;
 pub mod documents;
 pub mod focus;
 pub mod graphs;

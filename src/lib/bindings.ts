@@ -51,6 +51,13 @@ export const commands = {
 	listDocuments: (filter: DocumentFilter) => typedError<Document[], AppError>(__TAURI_INVOKE("list_documents", { filter })),
 	/**  Records that a document was opened (recent documents on Home). */
 	markDocumentOpened: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("mark_document_opened", { id })),
+	/**
+	 *  The open world's document tabs (ADR 0021), without the documents that
+	 *  no longer exist or are in the trash.
+	 */
+	documentTabs: () => typedError<DocumentTabs_Serialize, AppError>(__TAURI_INVOKE("document_tabs")),
+	/**  Saves the open world's document tabs (bounded) and returns them as saved. */
+	setDocumentTabs: (tabs: DocumentTabs_Deserialize) => typedError<DocumentTabs_Serialize, AppError>(__TAURI_INVOKE("set_document_tabs", { tabs })),
 	/**  Documents opened most recently, not in the trash (at most `limit`). */
 	recentDocuments: (limit: number) => typedError<RecentDocument[], AppError>(__TAURI_INVOKE("recent_documents", { limit })),
 	renameDocument: (id: string, title: string) => typedError<Document, AppError>(__TAURI_INVOKE("rename_document", { id, title })),
@@ -790,6 +797,35 @@ export type DocumentFilter = {
 export type DocumentKind = "card" | "map" | "graph" | "canvas" | "tree" | 
 /**  A timeline of the world (M11, ADR 0011). */
 "timeline";
+
+/**  A tab: one document, or none (an empty tab, opened with « + »). */
+export type DocumentTab = {
+	/**  A UUID, made by the front. */
+	id: string,
+	/**  The id of its document; `None`: an empty tab, which shows World's home. */
+	document: string | null,
+};
+
+/**  The tabs of a world, in the order of the strip. */
+export type DocumentTabs = DocumentTabs_Serialize | DocumentTabs_Deserialize;
+
+/**  The tabs of a world, in the order of the strip. */
+export type DocumentTabs_Deserialize = {
+	tabs: DocumentTab[],
+	/**  The active tab's id; `None` when World's home is shown. */
+	active: string | null,
+	/**  The panes, from left to right (step 2). Absent or empty: no side by side. */
+	panes?: TabPane[],
+};
+
+/**  The tabs of a world, in the order of the strip. */
+export type DocumentTabs_Serialize = {
+	tabs: DocumentTab[],
+	/**  The active tab's id; `None` when World's home is shown. */
+	active: string | null,
+	/**  The panes, from left to right (step 2). Absent or empty: no side by side. */
+	panes?: TabPane[],
+};
 
 /**
  *  Everything the sidebar shows: folders and live documents, with their place
@@ -1545,6 +1581,15 @@ export type StoryPatch = {
 	title?: string | null,
 	bookStyle?: BookStyle | null,
 	cover?: Cover | null,
+};
+
+/**
+ *  A pane of the side-by-side layout (step 2): the tab it shows and its
+ *  width, in percent of the document area.
+ */
+export type TabPane = {
+	tab: string,
+	size: number | null,
 };
 
 /**  A section of a guided template: a title and a question to help write it. */

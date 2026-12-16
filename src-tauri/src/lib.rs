@@ -43,6 +43,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::library::library_storage,
         commands::documents::list_documents,
         commands::documents::mark_document_opened,
+        commands::documents::document_tabs,
+        commands::documents::set_document_tabs,
         commands::documents::recent_documents,
         commands::documents::rename_document,
         commands::documents::trash_document,
