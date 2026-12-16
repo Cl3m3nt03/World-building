@@ -82,6 +82,7 @@
     "allow-delete-timeline-track",
     "allow-save-timeline-item",
     "allow-delete-timeline-item",
+    "allow-card-dates-between",
     "allow-set-world-calendar",
     "dialog:allow-save",
     "allow-create-graph",

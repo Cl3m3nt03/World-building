@@ -1237,6 +1237,12 @@ test("an item is dragged to another day, keeps its length, and Ctrl+Z undoes it"
   fireEvent.pointerDown(bar, { button: 0, pointerId: 1 });
   under = cell(12);
   fireEvent.pointerMove(under, { pointerId: 1 });
+  // While it is dragged, the siege fades where it is and its name shows where it lands.
+  await waitFor(() => expect(bar.className).toContain("opacity-30"));
+  const ghosts = [...grid.querySelectorAll('[aria-hidden="true"]')].filter(
+    (element) => element.textContent === "Siège" && element.className.includes("border-dashed"),
+  );
+  expect(ghosts.length).toBeGreaterThan(0);
   fireEvent.pointerUp(under, { pointerId: 1 });
   Reflect.deleteProperty(document, "elementsFromPoint");
   await waitFor(() =>
@@ -1319,4 +1325,77 @@ test("« Ajouter › Un événement » in the calendar puts it on the focused da
       expect.objectContaining({ start: MONTH3 + 3, end: null, precision: "day" }),
     ),
   );
+});
+
+// --- Card dates on the calendar (#664) ---------------------------------------
+
+test("« Dates des fiches » shows the cards' dates of the month, read-only; off by default", async () => {
+  withDayItems();
+  const router = await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3}`);
+  const grid = await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  // Off by default: nothing asked.
+  expect(calls.some((call) => call.command === "card_dates_between")).toBe(false);
+  mockIPC((command, payload) => {
+    calls.push({ command, payload });
+    switch (command) {
+      case "current_world":
+        return WORLD;
+      case "list_card_types":
+        return [];
+      case "list_cards":
+        return [ROBERT];
+      case "get_timeline":
+        return stored;
+      case "card_dates_between":
+        return [
+          {
+            cardId: "robert",
+            cardTitle: "Robert Baratheon",
+            typeId: null,
+            propertyId: "birth",
+            propertyLabel: "Naissance",
+            date: { days: MONTH3 + 14, precision: "day" },
+          },
+          {
+            cardId: "robert",
+            cardTitle: "Robert Baratheon",
+            typeId: null,
+            propertyId: "crowning",
+            propertyLabel: "Sacre",
+            date: { days: MONTH3, precision: "month" },
+          },
+        ];
+      default:
+        return null;
+    }
+  });
+
+  const toggle = screen.getByRole("button", { name: "Dates des fiches" });
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(calls).toContainEqual({
+      command: "card_dates_between",
+      payload: { from: MONTH3, to: MONTH3 + 29 },
+    }),
+  );
+  // A day's date in its cell, a month's date in « Tout le mois ».
+  const date = await within(grid).findByRole("button", {
+    name: "Robert Baratheon · Naissance, 15 du 3e mois 283 AC (date d'une fiche : ouvrir la fiche)",
+  });
+  expect(
+    within(screen.getByRole("group", { name: "Tout le mois" })).getByRole("button", {
+      name: /^Robert Baratheon · Sacre, /,
+    }),
+  ).toBeTruthy();
+  expect(
+    within(grid).getByRole("gridcell", {
+      name: /^15 du 3e mois 283 AC, .*Robert Baratheon · Naissance/,
+    }),
+  ).toBeTruthy();
+
+  // Read-only: a click opens the card, nothing is saved.
+  fireEvent.click(date);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/world/demo/world/card/robert"));
+  expect(calls.some((call) => call.command === "save_timeline_item")).toBe(false);
 });

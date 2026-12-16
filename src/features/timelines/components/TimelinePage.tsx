@@ -40,10 +40,10 @@ import type { Card, DatePrecision, Timeline, TimelineItem, WorldCalendar } from 
 import { documentRoute, wikiTimelineRoute } from "@/lib/documentRoute";
 import { livesAt } from "../ages";
 import { formatDate, weekday, weekLength } from "../calendar";
-import { type CalendarScale, openingDay, type TimelineSearch } from "../calendarGrid";
+import { type CalendarScale, openingDay, shownSpan, type TimelineSearch } from "../calendarGrid";
 import { shiftDay, snapDay } from "../edit";
 import { useTimelineEditor } from "../hooks/useTimelineEditor";
-import { useRenameTimeline, useTimeline } from "../hooks/useTimelines";
+import { useCardDates, useRenameTimeline, useTimeline } from "../hooks/useTimelines";
 import { useCalendar, useCalendarWords } from "../useCalendar";
 import { AddCardsDialog } from "./AddCardsDialog";
 import { CalendarView } from "./CalendarView";
@@ -213,6 +213,11 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
     if (!place || !trackId) return;
     setAddingCards({ trackId, date: { days: place.day, precision: place.unit } });
   };
+  // « Dates des fiches » (ADR 0022): off at first, asked for the period shown.
+  const [cardDatesOn, setCardDatesOn] = useState(false);
+  const cardDates = useCardDates(
+    display === "calendar" && cardDatesOn ? shownSpan(calendar, scale, at) : null,
+  );
   // The track a calendar's new item goes to at first: the last one used.
   const [lastTrackId, setLastTrackId] = useState<string | undefined>(undefined);
   const remove = (id: string) => {
@@ -394,6 +399,8 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
               });
             }}
             onChange={(item) => void editor.apply({ kind: "save", item })}
+            cardDates={cardDatesOn ? cardDates.data : undefined}
+            onOpenCard={(cardId) => void navigate(documentRoute(worldId, "card", cardId))}
           />
         ) : (
           <TimelineView
@@ -530,6 +537,19 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
               </DropdownMenuContent>
             </DropdownMenu>
             <TagFilter all={allTags} chosen={tags} onChange={setTags} />
+            {display === "calendar" ? (
+              <Button
+                variant={cardDatesOn ? "secondary" : "ghost"}
+                size="icon-sm"
+                className="rounded-full"
+                aria-pressed={cardDatesOn}
+                aria-label={t("timelines.calendar.cardDates")}
+                title={t("timelines.calendar.cardDates")}
+                onClick={() => setCardDatesOn((on) => !on)}
+              >
+                <IdCard />
+              </Button>
+            ) : null}
             {display === "timeline" ? (
               <Button
                 variant="ghost"

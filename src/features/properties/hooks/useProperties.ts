@@ -13,6 +13,8 @@ import { unwrap } from "@/lib/ipc";
 /** Query keys of the properties (see the conventions in src/lib/query.ts). */
 export const propertyKeys = {
   all: () => ["properties"] as const,
+  /** The cards' dates of a period, for a timeline's calendar (ADR 0022). */
+  cardDates: (from: number, to: number) => [...propertyKeys.all(), "cardDates", from, to] as const,
   ofType: (typeId: string) => [...propertyKeys.all(), "type", typeId] as const,
   ofCard: (cardId: string) => [...propertyKeys.all(), "card", cardId] as const,
 };
@@ -195,6 +197,8 @@ export function useSetPropertyValue(cardId: string) {
       unwrap(commands.setPropertyValue(cardId, propertyId, value)),
     onSuccess: (properties) => {
       queryClient.setQueryData(propertyKeys.ofCard(cardId), properties);
+      // A date may have moved on a timeline's calendar.
+      void queryClient.invalidateQueries({ queryKey: [...propertyKeys.all(), "cardDates"] });
       // Backlinks live under the documents' keys (features/cards).
       void queryClient.invalidateQueries({ queryKey: ["documents", "backlinks"] });
     },

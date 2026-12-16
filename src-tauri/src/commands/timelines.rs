@@ -3,6 +3,7 @@
 use sqlx::SqlitePool;
 use tauri::State;
 
+use crate::domain::card_dates::{self, CardDate};
 use crate::domain::timelines::{self, Timeline, TimelineBounds, TimelineItem, TimelineLink};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -144,4 +145,23 @@ pub async fn save_timeline_link(
 #[specta::specta]
 pub async fn delete_timeline_link(state: State<'_, AppState>, id: String) -> AppResult<Timeline> {
     timelines::delete_link(&pool(&state, "delete_timeline_link").await?, &id).await
+}
+
+/// The « Date » properties of the world's cards covering a day from `from`
+/// to `to` (ADR 0022): the calendar's « Dates des fiches » layer. Read only.
+#[tauri::command]
+#[specta::specta]
+pub async fn card_dates_between(
+    state: State<'_, AppState>,
+    from: i32,
+    to: i32,
+) -> AppResult<Vec<CardDate>> {
+    let (pool, calendar) = {
+        let guard = state.world.lock().await;
+        let world = guard
+            .as_ref()
+            .ok_or_else(|| AppError::NoWorldOpen("card_dates_between".into()))?;
+        (world.pool.clone(), world.file.calendar.calendar.clone())
+    };
+    card_dates::between(&pool, &calendar, from, to).await
 }

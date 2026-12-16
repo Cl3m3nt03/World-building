@@ -272,6 +272,11 @@ export const commands = {
 	saveTimelineItem: (item: TimelineItem) => typedError<Timeline, AppError>(__TAURI_INVOKE("save_timeline_item", { item })),
 	deleteTimelineItem: (id: string) => typedError<Timeline, AppError>(__TAURI_INVOKE("delete_timeline_item", { id })),
 	/**
+	 *  The « Date » properties of the world's cards covering a day from `from`
+	 *  to `to` (ADR 0022): the calendar's « Dates des fiches » layer. Read only.
+	 */
+	cardDatesBetween: (from: number, to: number) => typedError<CardDate[], AppError>(__TAURI_INVOKE("card_dates_between", { from, to })),
+	/**
 	 *  Sets the calendar of the open world (its eras, months and week, ADR 0011
 	 *  and 0022). The keys of `world.json` this app does not know are kept.
 	 */
@@ -691,6 +696,16 @@ export type Card = {
 	updatedAt: string,
 	/**  Set while the card is in the trash. */
 	trashedAt: string | null,
+};
+
+/**  A card's date, as the calendar shows it. */
+export type CardDate = {
+	cardId: string,
+	cardTitle: string,
+	typeId: string | null,
+	propertyId: string,
+	propertyLabel: string,
+	date: PropertyDate,
 };
 
 /**  Some properties of a card, with its values (#648). */

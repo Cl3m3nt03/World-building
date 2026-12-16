@@ -80,6 +80,7 @@ const COMMANDS: &[&str] = &[
     "delete_timeline_track",
     "save_timeline_item",
     "delete_timeline_item",
+    "card_dates_between",
     "set_world_calendar",
     "create_graph",
     "get_graph",
