@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { NO_TABS, type TabsState } from "./model";
+import { type ClosedTab, MAX_CLOSED, NO_TABS, type TabsState } from "./model";
 
 /**
  * How long a request for a new tab waits for its navigation, in
@@ -16,6 +16,12 @@ type DocumentTabsStore = TabsState & {
    * document): set just before navigating to it, read once by the route.
    */
   nextInNewTab: { document: string; at: number } | null;
+  /** The tabs closed during the session, the latest last (Ctrl+Shift+T). */
+  closed: ClosedTab[];
+  /** Keeps a closed tab to be reopened; an empty tab is not kept. */
+  rememberClosed: (closed: ClosedTab) => void;
+  /** Takes the latest closed tab back from the list. */
+  takeClosed: () => ClosedTab | undefined;
   /** The tabs read from a world (ADR 0021: reopened as they were left). */
   hydrate: (worldId: string, saved: TabsState) => void;
   /** Applies an operation of `model.ts`. */
@@ -37,8 +43,19 @@ export const useDocumentTabs = create<DocumentTabsStore>()((set, get) => ({
   ...NO_TABS,
   worldId: null,
   nextInNewTab: null,
+  closed: [],
+  rememberClosed: (closed) => {
+    if (closed.tab.document === null) return;
+    set((state) => ({ closed: [...state.closed, closed].slice(-MAX_CLOSED) }));
+  },
+  takeClosed: () => {
+    const last = get().closed.at(-1);
+    if (last) set((state) => ({ closed: state.closed.slice(0, -1) }));
+    return last;
+  },
+  // Another world, or the same opened again: a new session, nothing to reopen.
   hydrate: (worldId, saved) =>
-    set({ worldId, tabs: saved.tabs, active: saved.active, nextInNewTab: null }),
+    set({ worldId, tabs: saved.tabs, active: saved.active, nextInNewTab: null, closed: [] }),
   update: (change) =>
     set((state) => {
       const next = change({ tabs: state.tabs, active: state.active });
