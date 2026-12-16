@@ -15,6 +15,7 @@ import type {
   WorldPatch,
   WorldPreferences,
 } from "@/lib/bindings";
+import { flushPendingSaves } from "@/lib/pendingSaves";
 import { createQueryClient } from "@/lib/query";
 
 const IMAGE: Asset = {
@@ -65,6 +66,8 @@ type Call = { command: string; payload: unknown };
 let calls: Call[];
 let world: WorldInfo | null;
 let deleteFails: boolean;
+/** Held: `update_world` answers when it resolves. */
+let updateHeld: Promise<void> | null;
 
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -73,6 +76,7 @@ beforeEach(() => {
   calls = [];
   world = { ...WORLD };
   deleteFails = false;
+  updateHeld = null;
   mockIPC((command, payload) => {
     calls.push({ command, payload });
     switch (command) {
@@ -97,7 +101,7 @@ beforeEach(() => {
             description: patch.description ?? world.description,
           };
         }
-        return world;
+        return updateHeld ? updateHeld.then(() => world) : world;
       }
       case "set_world_main_image":
         if (world) world = { ...world, mainImage: (payload as { assetId: string | null }).assetId };
@@ -209,6 +213,30 @@ test("never saves an empty name", async () => {
   expect(screen.getByText(/Le nom ne peut pas être vide/)).toBeTruthy();
   await new Promise((resolve) => setTimeout(resolve, 700));
   expect(updates()).toHaveLength(0);
+});
+
+test("the name and description typed are saved before the world closes (#621)", async () => {
+  await renderSettings();
+  let release = () => {};
+  updateHeld = new Promise((resolve) => {
+    release = resolve;
+  });
+
+  fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Aldoria II" } });
+  fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Un monde." } });
+  // Closing waits for the save, also when it was already on its way.
+  const closed = vi.fn();
+  await act(async () => {
+    void flushPendingSaves();
+    void flushPendingSaves().then(closed);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(updates().map((call) => call.payload)).toEqual([
+    { patch: { name: "Aldoria II", description: "Un monde." } },
+  ]);
+  expect(closed).not.toHaveBeenCalled();
+  release();
+  await waitFor(() => expect(closed).toHaveBeenCalled());
 });
 
 test("a description typed just before leaving the section is saved", async () => {
