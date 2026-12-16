@@ -41,7 +41,7 @@ import {
   WritingSpace,
 } from "@/features/quill";
 import { sidebarStateQuery } from "@/features/sidebar";
-import { TimelinePage, timelineQuery } from "@/features/timelines";
+import { TimelinePage, timelineQuery, timelineSearch } from "@/features/timelines";
 import { relationTypesQuery, TreePage, treeQuery } from "@/features/trees";
 import {
   WikiCardPage,
@@ -263,15 +263,17 @@ const canvasRoute = createRoute({
   component: CanvasPage,
 });
 
-/** A timeline (M11); `?card=` centres it on that card's item (from « Cité dans »). */
+/**
+ * A timeline (M11); `?card=` centres it on that card's item (from « Cité
+ * dans »); `?view=calendar&scale=month&at=<days>` shows its calendar (ADR 0022).
+ */
 const timelineRoute = createRoute({
   getParentRoute: () => worldTabRoute,
   path: "timeline/$timelineId",
   loader: ({ context, params }) =>
     ready(context.queryClient, timelineQuery(params.timelineId), cardListQuery(false)),
   component: TimelinePage,
-  validateSearch: (search: Record<string, unknown>): { card?: string } =>
-    typeof search.card === "string" && search.card !== "" ? { card: search.card } : {},
+  validateSearch: timelineSearch,
 });
 
 const wikiRoute = createRoute({

@@ -52,6 +52,8 @@ type Props = {
   onClose: () => void;
   /** Where the card floats: away from the item it shows. */
   side?: "left" | "right";
+  /** Below the calendar's own bar (ADR 0022), instead of at the top. */
+  low?: boolean;
   /** The lives covering the item's date (its cards' ages then), oldest first. */
   lives?: { id: string; name: string; imageAssetId: string | null; age: number }[];
   /** Selects another item (a life, an item it leads to…). */
@@ -124,6 +126,7 @@ export function ItemEditor({
   onDelete,
   onClose,
   side = "right",
+  low = false,
   lives = [],
   onSelectItem,
   leadsTo = [],
@@ -231,7 +234,8 @@ export function ItemEditor({
     <aside
       aria-label={t("timelines.editor.label")}
       className={cn(
-        "glass-float float-in absolute top-3 z-30 flex max-h-[calc(100%-5rem)] w-[min(22rem,38%)] min-w-64 flex-col gap-3 overflow-y-auto rounded-2xl p-3 shadow-xl",
+        "glass-float float-in absolute z-30 flex w-[min(22rem,38%)] min-w-64 flex-col gap-3 overflow-y-auto rounded-2xl p-3 shadow-xl",
+        low ? "top-12 max-h-[calc(100%-8rem)]" : "top-3 max-h-[calc(100%-5rem)]",
         side === "left" ? "left-3" : "right-3",
       )}
     >

@@ -4,7 +4,8 @@
  * - the world's calendar set (an era, a renamed weekday, ADR 0022);
  * - a timeline made with an earliest date, two cards placed on it, one made a period;
  * - « Cité dans » of a card opens the timeline on its item;
- * - an item moved a year later, kept after reopening the world.
+ * - an item moved a year later, kept after reopening the world;
+ * - the timeline shown as a calendar, its year items in « Toute l'année » (ADR 0022).
  */
 
 import {
@@ -206,5 +207,42 @@ describe("M11: the timeline", () => {
       timeoutMsg: "the move was not kept",
     });
     await itemOf("Robert Baratheon", (item) => item.start === 284 * YEAR, "the move was lost");
+  });
+
+  it("shows the timeline as a calendar, year items in « Toute l'année »", async () => {
+    await $('//*[@role="radio"][normalize-space()="Calendrier"]').click();
+    await $('//*[@role="grid"][starts-with(@aria-label, "Calendrier de ")]').waitForDisplayed({
+      timeoutMsg: "the calendar did not show",
+    });
+    // To the year 284 AC: its first month, Robert dated to the year in the band.
+    await $("button=Aller à une date").click();
+    const year = await $('[role="dialog"]').$("aria/Année");
+    await year.clearValue();
+    await year.setValue("284");
+    await $('[role="dialog"]').$("button=Y aller").click();
+    await $(`aria/Calendrier de ${TIMELINE} : 1er mois 284 AC`).waitForDisplayed({
+      timeoutMsg: "the calendar did not go to 284 AC",
+    });
+    const band = await $("aria/Toute l'année");
+    const robert = await band.$("aria/Robert Baratheon, 284 AC");
+    await robert.waitForDisplayed({ timeoutMsg: "Robert was not in « Toute l'année »" });
+    // Never on the first day of the year: its cell has no item.
+    await $(
+      '//*[@role="gridcell"][starts-with(@aria-label, "1 du 1er mois 284 AC, ")]',
+    ).waitForExist();
+    const first = await $(
+      '//*[@role="gridcell"][starts-with(@aria-label, "1 du 1er mois 284 AC, ")]',
+    ).getAttribute("aria-label");
+    expect(first).not.toContain("élément");
+    await robert.click();
+    await $("aria/Élément sélectionné").waitForDisplayed({
+      timeoutMsg: "the band's item did not open in its card",
+    });
+    await $("aria/Fermer le détail").click();
+
+    await $('//*[@role="radio"][normalize-space()="Frise"]').click();
+    await $("aria/Robert Baratheon, 284 AC").waitForDisplayed({
+      timeoutMsg: "the timeline did not come back",
+    });
   });
 });

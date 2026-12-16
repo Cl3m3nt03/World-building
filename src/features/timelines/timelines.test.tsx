@@ -984,3 +984,157 @@ test("an item deleted from its card while its name is typed stays deleted (#614)
   expect(stored?.items.some((item) => item.id === "rebellion")).toBe(false);
   expect(calls.filter((call) => call.command === "save_timeline_item")).toHaveLength(0);
 });
+
+// --- The calendar view (ADR 0022) -------------------------------------------
+
+/** The 1st of the 3rd month, 283 AC: a Sunday (101 940 days after a Monday). */
+const MONTH3 = 283 * YEAR + 60;
+
+function withDayItems() {
+  stored = {
+    ...HISTORY,
+    items: [
+      ...HISTORY.items,
+      {
+        id: "tourney",
+        trackId: "kings",
+        cardId: null,
+        title: "Tournoi",
+        color: "amber",
+        description: "",
+        start: MONTH3 + 9,
+        end: null,
+        precision: "day",
+      },
+      {
+        id: "siege",
+        trackId: "wars",
+        cardId: null,
+        title: "Siège",
+        color: "red",
+        description: "",
+        start: MONTH3 + 5,
+        end: MONTH3 + 12,
+        precision: "day",
+      },
+    ],
+  };
+}
+
+test("the calendar shows a month: day items in their cells, month and year items in bands", async () => {
+  withDayItems();
+  await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3}`);
+
+  const grid = await screen.findByRole("grid", {
+    name: "Calendrier de Histoire de Westeros : 3e mois 283 AC",
+  });
+  // Monday to Sunday by default, the full name for the screen reader.
+  const headers = within(grid).getAllByRole("columnheader");
+  expect(headers.map((header) => header.getAttribute("aria-label"))).toEqual([
+    "Lundi",
+    "Mardi",
+    "Mercredi",
+    "Jeudi",
+    "Vendredi",
+    "Samedi",
+    "Dimanche",
+  ]);
+  // The 1st is a Sunday: six empty cells before it.
+  const first = within(grid).getByRole("gridcell", { name: "1 du 3e mois 283 AC, Dimanche" });
+  expect(first.getAttribute("tabindex")).toBe("0");
+  // Dated to the month or the year: in the bands, never on the 1st.
+  const month = screen.getByRole("group", { name: "Tout le mois" });
+  expect(within(month).getByRole("button", { name: /^Robert Baratheon, / })).toBeTruthy();
+  const year = screen.getByRole("group", { name: "Toute l'année" });
+  expect(within(year).getByRole("button", { name: /^Rébellion de Robert, / })).toBeTruthy();
+  // Dated to the day: in their cells, named in the cell's label.
+  expect(
+    within(grid).getByRole("gridcell", {
+      name: "10 du 3e mois 283 AC, Mardi, 2 éléments : Siège, Tournoi",
+    }),
+  ).toBeTruthy();
+  expect(
+    within(grid).getByRole("gridcell", {
+      name: "6 du 3e mois 283 AC, Vendredi, 1 élément : Siège",
+    }),
+  ).toBeTruthy();
+
+  // A band's item opens in the item's card.
+  fireEvent.click(within(month).getByRole("button", { name: /^Robert Baratheon, / }));
+  expect(await screen.findByRole("complementary", { name: "Élément sélectionné" })).toBeTruthy();
+});
+
+test("the calendar's grid is driven by the keyboard, and the address follows", async () => {
+  withDayItems();
+  const router = await renderAt(`/world/demo/world/timeline/tl1?view=calendar&at=${MONTH3}`);
+  const grid = await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  const first = within(grid).getByRole("gridcell", { name: /^1 du 3e mois/ });
+  act(() => first.focus());
+
+  fireEvent.keyDown(first, { key: "ArrowRight" });
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ at: MONTH3 + 1 }));
+  expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^2 du 3e mois 283 AC, Lundi/);
+  // Up a week: back into the 2nd month.
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
+  await screen.findByRole("grid", { name: /2e mois 283 AC$/ });
+  // Page down: the next month, the same day (the 25th).
+  fireEvent.keyDown(document.activeElement as Element, { key: "PageDown" });
+  await screen.findByRole("grid", { name: /3e mois 283 AC$/ });
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ at: MONTH3 + 24 }));
+  // End: the last day of the week (a Sunday).
+  fireEvent.keyDown(document.activeElement as Element, { key: "End" });
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/Dimanche/),
+  );
+
+  // Enter on a day with items lists them.
+  fireEvent.click(screen.getByRole("button", { name: "Mois suivant" }));
+  await screen.findByRole("grid", { name: /4e mois 283 AC$/ });
+  fireEvent.click(screen.getByRole("button", { name: "Mois précédent" }));
+  const tenth = within(await screen.findByRole("grid", { name: /3e mois 283 AC$/ })).getByRole(
+    "gridcell",
+    { name: /^10 du 3e mois/ },
+  );
+  act(() => tenth.focus());
+  fireEvent.keyDown(tenth, { key: "Enter" });
+  const list = await screen.findByRole("dialog");
+  fireEvent.click(within(list).getByRole("button", { name: /Tournoi/ }));
+  expect(await screen.findByRole("complementary", { name: "Élément sélectionné" })).toBeTruthy();
+});
+
+test("Frise / Calendrier switches the view; week and year views", async () => {
+  withDayItems();
+  const router = await renderAt("/world/demo/world/timeline/tl1");
+  fireEvent.click(await screen.findByRole("radio", { name: "Calendrier" }));
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ view: "calendar" }));
+  expect(
+    await screen.findByRole("grid", { name: /^Calendrier de Histoire de Westeros/ }),
+  ).toBeTruthy();
+  // The timeline's tools that make no sense here are gone.
+  expect(screen.queryByRole("button", { name: "Zoomer" })).toBeNull();
+
+  // The week of the 10th: one column per day, each named in full.
+  router.navigate({
+    to: "/world/$worldId/world/timeline/$timelineId",
+    params: { worldId: "demo", timelineId: "tl1" },
+    search: { view: "calendar", at: MONTH3 + 9 },
+  });
+  fireEvent.click(await screen.findByRole("radio", { name: "Semaine" }));
+  const week = await screen.findByRole("grid", {
+    name: "Calendrier de Histoire de Westeros : Du 9 du 3e mois 283 AC au 15 du 3e mois 283 AC",
+  });
+  expect(within(week).getByRole("columnheader", { name: "Mardi" }).textContent).toBe("Mardi");
+
+  // The year: one small grid per month; a day opens its month.
+  fireEvent.click(screen.getByRole("radio", { name: "Année" }));
+  const third = await screen.findByRole("table", { name: "3e mois 283 AC" });
+  expect(screen.getAllByRole("table")).toHaveLength(12);
+  fireEvent.click(within(third).getByRole("cell", { name: /^10 du 3e mois 283 AC, Mardi, 2/ }));
+  await screen.findByRole("grid", { name: /: 3e mois 283 AC$/ });
+  expect(router.state.location.search).toMatchObject({ scale: "month", at: MONTH3 + 9 });
+
+  // Back to the timeline.
+  fireEvent.click(screen.getByRole("radio", { name: "Frise" }));
+  expect(await screen.findByRole("application")).toBeTruthy();
+  expect(router.state.location.search).not.toHaveProperty("view");
+});

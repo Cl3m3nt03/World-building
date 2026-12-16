@@ -101,6 +101,11 @@ type Props = {
   onOpen?: (item: TimelineItem) => void;
   /** The item the view centres on, at first and whenever it changes. */
   focusId?: string | null;
+  /**
+   * The day the view opens centred on, zoomed to see its months (back from
+   * the calendar, ADR 0022); `focusId` wins.
+   */
+  openAt?: number | null;
   /** Inside a card: the wheel scrolls the card, Ctrl + wheel zooms. */
   embedded?: boolean;
   /**
@@ -265,6 +270,7 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     onDelete,
     onOpen,
     focusId = null,
+    openAt = null,
     embedded = false,
     mode = "axis",
     dimmedIds,
@@ -346,8 +352,11 @@ export const TimelineView = forwardRef<TimelineViewHandle, Props>(function Timel
     if (view !== null && (!item || focused.current === focusId)) return;
     focused.current = focusId;
     const base = view ?? initialView(calendar, timeline, width);
-    setView(item ? centerOn(base, (item.start + itemEnd(calendar, item) + 1) / 2, width) : base);
-  }, [width, view, calendar, timeline, focusId, setView]);
+    if (item) setView(centerOn(base, (item.start + itemEnd(calendar, item) + 1) / 2, width));
+    else if (view === null && openAt !== null) {
+      setView(centerOn({ ...base, scale: clampScale(Math.max(base.scale, 2)) }, openAt, width));
+    } else setView(base);
+  }, [width, view, calendar, timeline, focusId, openAt, setView]);
 
   const fitAll = useCallback(() => {
     if (width > 0) setView(initialView(calendar, timeline, width));
