@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useToasts } from "@/app/stores/toasts";
+import { closeTrashedTab, restoreTrashedTab } from "@/features/document-tabs";
 import { propertyKeys } from "@/features/properties";
 import { type Card, commands, type ImageFocus } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
@@ -109,6 +110,8 @@ export function useTrashDocument() {
     mutationFn: ({ id }: TrashRequest) => unwrap(commands.trashDocument(id)),
     onSuccess: ({ document, undo }, { id, onUndone }) => {
       const title = document.title;
+      // Its tab closes, kept for « Annuler » (ADR 0021).
+      closeTrashedTab(id);
       show({
         message: t("trash.toast.moved", { title }),
         action: {
@@ -117,6 +120,7 @@ export function useTrashDocument() {
           run: () => {
             unwrap(commands.undoTrashDocument(id, undo))
               .then(() => changed(id))
+              .then(() => restoreTrashedTab(id))
               .then(
                 () => onUndone?.(),
                 () => show({ tone: "error", message: t("trash.toast.undoFailed", { title }) }),

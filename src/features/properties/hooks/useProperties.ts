@@ -193,6 +193,9 @@ export function usePropertyValueCount(id: string | null) {
 export function useSetPropertyValue(cardId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // One after the other, in the order they were typed: the latest is the one
+    // kept, and the list a save returns never misses one that came back before.
+    scope: { id: `property-values:${cardId}` },
     mutationFn: ({ propertyId, value }: { propertyId: string; value: PropertyValue | null }) =>
       unwrap(commands.setPropertyValue(cardId, propertyId, value)),
     onSuccess: (properties) => {

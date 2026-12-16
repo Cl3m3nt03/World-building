@@ -9,6 +9,7 @@ import { FontPicker } from "@/features/fonts";
 import { AssetImage, ImagePickerDialog } from "@/features/media";
 import { usePreviewWorldTheme, useSetWorldTheme } from "@/features/world";
 import type { Material, WorldInfo, WorldTheme } from "@/lib/bindings";
+import { useSaveOnLeave } from "@/lib/pendingSaves";
 import { isHexColor, type Mode } from "../accent";
 import {
   HEADING_FALLBACK,
@@ -290,7 +291,8 @@ function EditTab({
   onPreview,
 }: {
   world: WorldInfo;
-  onChange: (theme: WorldTheme) => void;
+  /** Saves the theme; resolves once it is done (or has failed). */
+  onChange: (theme: WorldTheme) => Promise<unknown>;
   onPreview: (theme: WorldTheme) => void;
 }) {
   const { t } = useTranslation();
@@ -298,6 +300,7 @@ function EditTab({
   const colorId = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pending = useRef<WorldTheme | null>(null);
+  const saving = useRef<Promise<unknown> | undefined>(undefined);
 
   // Starts from what is shown: the current accent (both of an ambiance that
   // has one per mode), its material, ornament and heading font, the main
@@ -316,14 +319,15 @@ function EditTab({
   const isCustom = world.theme.kind === "custom";
   const background = current.background ?? world.mainImage;
 
+  // Returns the save in progress, awaited before the world or the window
+  // closes. Also saved when the tab is left or the screen closes.
   const flush = () => {
     clearTimeout(timer.current);
-    if (pending.current) onChange(pending.current);
+    if (pending.current) saving.current = onChange(pending.current);
     pending.current = null;
+    return saving.current;
   };
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  useEffect(() => () => flushRef.current(), []);
+  useSaveOnLeave(flush);
 
   const set = (changes: Partial<Omit<typeof current, "kind">>) =>
     onChange({ ...current, ...changes });
@@ -475,7 +479,12 @@ export function ThemeSection({ world }: { world: WorldInfo }) {
           <ExploreTab world={world} onApply={(theme) => setTheme.mutate(theme)} />
         </TabsContent>
         <TabsContent value="edit">
-          <EditTab world={world} onChange={(theme) => setTheme.mutate(theme)} onPreview={preview} />
+          <EditTab
+            world={world}
+            // A failure is shown under the tabs (`setTheme.error`).
+            onChange={(theme) => setTheme.mutateAsync(theme).catch(() => {})}
+            onPreview={preview}
+          />
         </TabsContent>
       </Tabs>
       {setTheme.error && <AppErrorMessage error={setTheme.error} />}

@@ -6,8 +6,12 @@ import {
   activate,
   activeTab,
   addEmptyTab,
+  closeOthers as closeOthersOf,
   closeTab,
+  cycleTab,
   type DocumentTab,
+  moveTab,
+  reopenTab,
   tabsState,
   useDocumentTabs,
 } from "@/features/document-tabs";
@@ -66,12 +70,67 @@ export function useTabActions() {
    */
   const close = useCallback(
     (id: string, { inWorld }: { inWorld: boolean }) => {
+      const store = useDocumentTabs.getState();
       const before = tabsState();
-      useDocumentTabs.getState().update((state) => closeTab(state, id));
+      const index = before.tabs.findIndex((tab) => tab.id === id);
+      const tab = before.tabs[index];
+      if (!tab) return;
+      store.rememberClosed({ tab, index });
+      store.update((state) => closeTab(state, id));
       if (inWorld && before.active === id) show(activeTab(tabsState()));
     },
     [show],
   );
+
+  /** « Fermer les autres onglets »: only `id` stays, shown; the others can be reopened. */
+  const closeOthers = useCallback(
+    (id: string) => {
+      const store = useDocumentTabs.getState();
+      const before = tabsState();
+      before.tabs.forEach((tab, index) => {
+        if (tab.id !== id) store.rememberClosed({ tab, index });
+      });
+      store.update((state) => closeOthersOf(state, id));
+      show(activeTab(tabsState()));
+    },
+    [show],
+  );
+
+  /** Ctrl+Shift+T: the latest closed tab again, at its place; ten per session. */
+  const reopen = useCallback(() => {
+    const store = useDocumentTabs.getState();
+    const closed = store.takeClosed();
+    if (!closed) {
+      useToasts.getState().show({ message: t("documentTabs.nothingToReopen") });
+      return;
+    }
+    let full = false;
+    store.update((state) => {
+      const opened = reopenTab(state, closed);
+      full = opened.full;
+      return opened.state;
+    });
+    if (full) {
+      store.rememberClosed(closed);
+      useToasts.getState().show({ message: t("documentTabs.fullAdd") });
+      return;
+    }
+    show(activeTab(tabsState()));
+  }, [show, t]);
+
+  /** Ctrl+Tab (1) and Ctrl+Shift+Tab (-1): the next or previous tab, round. */
+  const cycle = useCallback(
+    (step: number) => {
+      const id = cycleTab(tabsState(), step);
+      if (id) activateTab(id);
+    },
+    [activateTab],
+  );
+
+  /** Moves a tab to `index` (drag, Ctrl+Shift+arrows); nothing is shown anew. */
+  const move = useCallback((id: string, index: number) => {
+    useDocumentTabs.getState().update((state) => moveTab(state, id, index));
+  }, []);
 
   /** « + »: an empty tab, made active, shows World's home; none past the limit. */
   const add = useCallback(() => {
@@ -91,5 +150,5 @@ export function useTabActions() {
   /** Back to World from another space: its active tab, or its home. */
   const showActive = useCallback(() => show(activeTab(tabsState())), [show]);
 
-  return { activateTab, close, add, showActive, documents };
+  return { activateTab, close, closeOthers, reopen, cycle, move, add, showActive, documents };
 }

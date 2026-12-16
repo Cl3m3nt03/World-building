@@ -815,6 +815,8 @@ test("a « Fiches d'un type » block is added with its type, and its properties 
   expect(await screen.findByRole("region", { name: "Station" })).toBeTruthy();
   // A subtype has no card yet: the block says so.
   expect(await screen.findByText("Aucune fiche « Station » pour l'instant.")).toBeTruthy();
+  // The new block's handle takes the focus a frame later, which would close a menu opened before.
+  await waitFor(() => expect(document.activeElement?.hasAttribute("data-home-handle")).toBe(true));
 
   await openMenu(screen.getByRole("button", { name: "Disposition du bloc « Station »" }));
   await act(async () => {

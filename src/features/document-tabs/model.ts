@@ -106,6 +106,60 @@ export function closeTab(state: TabsState, id: string): TabsState {
   return { tabs, active: (tabs[at] ?? tabs[at - 1])?.id ?? null };
 }
 
+/** A tab moved to `index` in the strip (dragged, Ctrl+Shift+arrows); the active one stays. */
+export function moveTab(state: TabsState, id: string, index: number): TabsState {
+  const from = state.tabs.findIndex((tab) => tab.id === id);
+  const to = Math.min(Math.max(index, 0), state.tabs.length - 1);
+  if (from < 0 || from === to) return state;
+  const tabs = [...state.tabs];
+  const [tab] = tabs.splice(from, 1);
+  if (tab) tabs.splice(to, 0, tab);
+  return { ...state, tabs };
+}
+
+/** Every tab but `id` closed (« Fermer les autres onglets »); `id` becomes active. */
+export function closeOthers(state: TabsState, id: string): TabsState {
+  const tab = state.tabs.find((item) => item.id === id);
+  return tab ? { tabs: [tab], active: id } : state;
+}
+
+/**
+ * The tab `step` places after the active one, in the strip's order and
+ * round (Ctrl+Tab: 1, Ctrl+Shift+Tab: -1). With none active, the first (or
+ * the last going back).
+ */
+export function cycleTab(state: TabsState, step: number): string | undefined {
+  const count = state.tabs.length;
+  if (count === 0) return undefined;
+  const at = state.tabs.findIndex((tab) => tab.id === state.active);
+  if (at < 0) return state.tabs[step > 0 ? 0 : count - 1]?.id;
+  return state.tabs[(((at + step) % count) + count) % count]?.id;
+}
+
+/** A closed tab, kept to be reopened (Ctrl+Shift+T): itself and where it was. */
+export type ClosedTab = { tab: DocumentTab; index: number };
+
+/** Most closed tabs kept during the session (ADR 0021, rule 7). */
+export const MAX_CLOSED = 10;
+
+/**
+ * A closed tab reopened at its place, made active. Its document opened
+ * again meanwhile: that tab is activated. At the limit: nothing (`full`).
+ */
+export function reopenTab(state: TabsState, closed: ClosedTab): Opened {
+  const document = closed.tab.document;
+  const existing = document === null ? undefined : tabOf(state, document);
+  if (existing) return { state: { ...state, active: existing.id }, full: false };
+  if (state.tabs.length >= MAX_TABS) return { state, full: true };
+  const tabs = [...state.tabs];
+  // A tab with the same id (reopened already): a new place for it, not a twin.
+  const tab = tabs.some((item) => item.id === closed.tab.id)
+    ? { ...closed.tab, id: newTabId() }
+    : closed.tab;
+  tabs.splice(Math.min(closed.index, tabs.length), 0, tab);
+  return { state: { tabs, active: tab.id }, full: false };
+}
+
 /** A tab made active (a click on it). */
 export function activate(state: TabsState, id: string): TabsState {
   return state.tabs.some((tab) => tab.id === id) ? { ...state, active: id } : state;

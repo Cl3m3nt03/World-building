@@ -22,8 +22,7 @@ function TitleField({ canvas }: { canvas: Canvas }) {
 }
 
 /** A canvas, opened in the World tab (M7). */
-export function CanvasPage() {
-  const { canvasId } = useParams({ from: "/world/$worldId/world/canvas/$canvasId" });
+export function CanvasPage({ canvasId }: { canvasId: string }) {
   const canvas = useCanvas(canvasId);
   useMarkOpened(canvasId);
   if (canvas.error) {
@@ -43,7 +42,7 @@ function CanvasEditor({ canvas }: { canvas: Canvas }) {
   const view = useRef<CanvasViewHandle>(null);
   const editor = useCanvasEditor(canvas);
   const navigate = useNavigate();
-  const { worldId } = useParams({ from: "/world/$worldId/world/canvas/$canvasId" });
+  const { worldId } = useParams({ from: "/world/$worldId" });
   return (
     <article
       aria-label={canvas.title}

@@ -153,10 +153,12 @@ export function TypeDetail({ type, subtypes, parent, allTypes, onSelect }: TypeD
   const sent = useRef<string | null>(null);
   // Deleted: nothing more to save.
   const deleted = useRef(false);
-  // Another type selected, or the name changed elsewhere.
+  // From the first keystroke to the blur, the name saved a moment ago coming
+  // back must not replace what has been typed since (#621).
+  const editing = useRef(false);
   useEffect(() => {
     sent.current = null;
-    setName(type.name);
+    if (!editing.current) setName(type.name);
   }, [type.name]);
 
   // Saved as it is typed (after a pause), on Enter, when the field is left,
@@ -266,11 +268,15 @@ export function TypeDetail({ type, subtypes, parent, allTypes, onSelect }: TypeD
             maxLength={80}
             onChange={(event) => {
               setName(event.target.value);
+              editing.current = true;
               clearTimeout(timer.current);
               const value = event.target.value;
               timer.current = setTimeout(() => void saveName(value), SAVE_DELAY_MS);
             }}
-            onBlur={() => void saveName(name)}
+            onBlur={() => {
+              editing.current = false;
+              void saveName(name);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") void saveName(name);
             }}

@@ -56,7 +56,12 @@ import {
 } from "@/components/ui/context-menu";
 import { useCardTypes } from "@/features/card-types";
 import { CreateCardContextMenu, useTrashDocument } from "@/features/cards";
-import { openInNewTab, wantsNewTab } from "@/features/document-tabs";
+import {
+  openInNewTab,
+  showActiveTab,
+  showsAgainAfterUndo,
+  wantsNewTab,
+} from "@/features/document-tabs";
 import { useSetWikiVisible } from "@/features/wiki";
 import type { CardType, DocumentTree } from "@/lib/bindings";
 import { dragCard, dropCard } from "@/lib/cardDrop";
@@ -530,7 +535,11 @@ export function DocumentTreeView({
         onUndone: () => {
           if (focusIsFree()) pendingFocus.current = node.key;
           setRevealKey(node.key);
-          if (wasOpen && router.state.location.pathname === worldHome) {
+          // Back in its tab (ADR 0021), shown again if nothing else was since.
+          if (
+            wasOpen &&
+            showsAgainAfterUndo(node.document.id, router.state.location.pathname === worldHome)
+          ) {
             void router.navigate(documentRoute(worldId, node.document.kind, node.document.id));
           }
         },
@@ -541,8 +550,11 @@ export function DocumentTreeView({
             pendingFocus.current = next.node.key;
             setActiveKey(next.node.key);
           }
+          // Its tab closed: the one that took its place shows (ADR 0021).
           if (wasOpen) {
-            void navigate({ to: "/world/$worldId/world", params: { worldId } });
+            showActiveTab(
+              () => void navigate({ to: "/world/$worldId/world", params: { worldId } }),
+            );
           }
         },
       },
