@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { documentKeys } from "@/features/cards/hooks/keys";
+import { openInNewTab } from "@/features/document-tabs";
 import { commands, type TimelineBounds } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 
@@ -50,6 +51,8 @@ export function useCreateTimeline() {
     onSuccess: async (timeline, { worldId }) => {
       queryClient.setQueryData(timelineKeys.detail(timeline.id), timeline);
       await queryClient.invalidateQueries({ queryKey: documentKeys.all() });
+      // A new document opens in a new tab (ADR 0021).
+      openInNewTab(timeline.id);
       await navigate({
         to: "/world/$worldId/world/timeline/$timelineId",
         params: { worldId, timelineId: timeline.id },

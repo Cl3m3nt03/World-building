@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { documentKeys } from "@/features/cards/hooks/keys";
+import { openInNewTab } from "@/features/document-tabs";
 import { commands } from "@/lib/bindings";
 import { unwrap } from "@/lib/ipc";
 
@@ -34,6 +35,8 @@ export function useCreateCanvas() {
     onSuccess: async (canvas, worldId) => {
       queryClient.setQueryData(canvasKeys.detail(canvas.id), canvas);
       await queryClient.invalidateQueries({ queryKey: documentKeys.all() });
+      // A new document opens in a new tab (ADR 0021).
+      openInNewTab(canvas.id);
       await navigate({
         to: "/world/$worldId/world/canvas/$canvasId",
         params: { worldId, canvasId: canvas.id },

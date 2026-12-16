@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { openInNewTab } from "@/features/document-tabs";
 import { ImagePickerDialog } from "@/features/media";
 import { useCreateMap } from "../hooks/useMaps";
 import { PreparingMapDialog } from "./PreparingMapDialog";
@@ -43,6 +44,8 @@ export function CreateMapDialog({
             {
               onSuccess: (map) => {
                 if (worldId) {
+                  // A new document opens in a new tab (ADR 0021).
+                  openInNewTab(map.id);
                   void navigate({
                     to: "/world/$worldId/world/map/$mapId",
                     params: { worldId, mapId: map.id },

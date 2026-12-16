@@ -315,6 +315,8 @@
   "sidebar.view.backToManual": "Manual order",
   "sidebar.document.open": "Open",
   "sidebar.document.openKey": "Enter",
+  "sidebar.document.openNewTab": "Open in a new tab",
+  "sidebar.document.openNewTabKey": "Ctrl+Enter",
   "sidebar.document.name": "Document name",
   "sidebar.document.duplicate": "Duplicate",
   "sidebar.document.copyTitle": "{{title}} (copy)",

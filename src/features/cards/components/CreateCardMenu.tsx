@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/context-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
+import { openInNewTab } from "@/features/document-tabs";
 import type { CardType } from "@/lib/bindings";
 import { cn } from "@/lib/utils";
 import { useStartFromTemplate } from "../blocks/useCardContent";
@@ -50,6 +51,8 @@ export function useCreateCardFlow() {
           console.warn("Cannot apply the template to the new card", error),
         );
         setFocusTitle(card.id);
+        // A new document opens in a new tab (ADR 0021).
+        openInNewTab(card.id);
         return navigate({
           to: "/world/$worldId/world/card/$cardId",
           params: { worldId, cardId: card.id },

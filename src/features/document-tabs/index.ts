@@ -12,5 +12,6 @@ export {
   type TabsState,
   tabOf,
 } from "./model";
+export { openInNewTab, useNewTabLink, useOpenDocument, wantsNewTab } from "./open";
 export { documentTabsKey, documentTabsQuery } from "./query";
 export { tabsState, useDocumentTabs } from "./store";

@@ -6,6 +6,7 @@ import { useUiStore } from "@/app/stores/ui";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { Marked } from "@/components/Marked";
 import { typeColor, typeIcon, useCardTypes } from "@/features/card-types";
+import { openInNewTab, wantsNewTab } from "@/features/document-tabs";
 import type { SearchHit } from "@/lib/bindings";
 import { documentRoute } from "@/lib/documentRoute";
 import { cn } from "@/lib/utils";
@@ -46,8 +47,10 @@ export function SidebarSearch({ children, actions }: Props) {
     input.current?.select();
   }, [searchRequest]);
 
-  const open = (hit: SearchHit | undefined) => {
+  /** Opens a result in the active tab, or in a new one (Ctrl, middle click; ADR 0021). */
+  const open = (hit: SearchHit | undefined, newTab = false) => {
     if (!hit) return;
+    if (newTab) openInNewTab(hit.id);
     void navigate(documentRoute(worldId, hit.kind, hit.id));
   };
   const optionId = (index: number) => `${listId}-${index}`;
@@ -66,7 +69,13 @@ export function SidebarSearch({ children, actions }: Props) {
         tabIndex={-1}
         aria-selected={index === activeIndex}
         onMouseMove={() => setActive(index)}
-        onClick={() => open(hit)}
+        onClick={(event) => open(hit, wantsNewTab(event))}
+        onAuxClick={(event) => {
+          if (event.button === 1) open(hit, true);
+        }}
+        onMouseDown={(event) => {
+          if (event.button === 1) event.preventDefault();
+        }}
         className={cn(
           "flex cursor-default flex-col gap-0.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground",
           index === activeIndex && "bg-accent text-foreground",
@@ -125,7 +134,8 @@ export function SidebarSearch({ children, actions }: Props) {
             onKeyDown={(event) => {
               if (event.key === "ArrowDown") setActive(Math.min(activeIndex + 1, hits.length - 1));
               else if (event.key === "ArrowUp") setActive(Math.max(activeIndex - 1, 0));
-              else if (event.key === "Enter") open(hits[activeIndex]);
+              else if (event.key === "Enter")
+                open(hits[activeIndex], event.ctrlKey || event.metaKey);
               else if (event.key === "Escape" && query !== "") setQuery("");
               else if (event.key === "Escape") event.currentTarget.blur();
               else return;

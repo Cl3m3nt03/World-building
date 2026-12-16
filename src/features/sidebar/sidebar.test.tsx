@@ -504,6 +504,7 @@ test("a folder's right click offers its own actions; elsewhere, card creation an
   // A document's own actions, then card creation in a submenu, New folder, New map.
   expect(names()).toEqual([
     "OuvrirEntrée",
+    "Ouvrir dans un nouvel ongletCtrl+Entrée",
     "RenommerF2",
     "Épingler",
     "Dupliquer",
