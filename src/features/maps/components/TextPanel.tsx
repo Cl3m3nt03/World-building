@@ -62,11 +62,11 @@ export function TextPanel({
           className="h-8"
         />
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_4rem] gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor={`${id}-font`}>{t("maps.zones.font")}</Label>
           <Select value={text.style.font} onValueChange={(font) => style({ font })}>
-            <SelectTrigger id={`${id}-font`} size="sm">
+            <SelectTrigger id={`${id}-font`} size="sm" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
