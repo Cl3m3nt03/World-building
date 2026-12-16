@@ -132,8 +132,13 @@ export function sortItems(
   const days: TimelineItem[] = [];
   const months: TimelineItem[] = [];
   const years: TimelineItem[] = [];
+  // By start, the longer first, then by name: the same order at each opening.
   const ordered = [...items].sort(
-    (a, b) => a.start - b.start || itemEnd(calendar, b) - itemEnd(calendar, a),
+    (a, b) =>
+      a.start - b.start ||
+      itemEnd(calendar, b) - itemEnd(calendar, a) ||
+      a.title.localeCompare(b.title) ||
+      a.id.localeCompare(b.id),
   );
   for (const item of ordered) {
     if (!overlaps(itemSpan(calendar, item), span)) continue;
