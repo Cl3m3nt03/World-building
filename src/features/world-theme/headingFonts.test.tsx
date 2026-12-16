@@ -5,7 +5,8 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { WorldInfo, WorldTheme } from "@/lib/bindings";
 import { createQueryClient } from "@/lib/query";
-import { loadHeadingFont, themeHeadingFont } from "./headingFonts";
+import { loadHeadingFont, themeHeadingFont, themeHeadingRef } from "./headingFonts";
+import { themeScope } from "./themeScope";
 import { useWorldHeadingFont } from "./useWorldHeadingFont";
 
 const CUSTOM: WorldTheme = { kind: "custom", background: null, accent: "#5fcdc0" };
@@ -51,6 +52,33 @@ test("a world waits for its heading font, never longer than a moment", async () 
   }
 });
 
+test("a font of the world or of this PC is kept by its reference (ADR 0020)", () => {
+  expect(themeHeadingRef({ ...CUSTOM, headingFont: "world:Runes" })).toBe("world:Runes");
+  expect(themeHeadingRef({ ...CUSTOM, headingFont: "system:Segoe UI" })).toBe("system:Segoe UI");
+  expect(themeHeadingRef({ ...CUSTOM, headingFont: "cinzel" })).toBe("cinzel");
+  expect(themeHeadingRef({ ...CUSTOM, headingFont: "comicSans" })).toBe("alegreya");
+  expect(themeHeadingRef({ kind: "preset", id: "station" })).toBe("oxanium");
+  // The gallery's preview shows it on its own subtree.
+  expect(themeScope({ ...CUSTOM, headingFont: "world:Runes" }).style).toMatchObject({
+    "--bz-font-heading": expect.stringMatching(/^"world:Runes", "Alegreya Variable"/),
+  });
+  expect(themeScope({ ...CUSTOM, headingFont: "cinzel" }).style).not.toHaveProperty(
+    "--bz-font-heading",
+  );
+});
+
+test("a world waits for a font of its own too, and a failure does not stop it", async () => {
+  Object.defineProperty(document, "fonts", { value: {}, configurable: true });
+  try {
+    const load = vi.fn(async () => undefined);
+    await loadHeadingFont("world:Runes", load);
+    expect(load).toHaveBeenCalledExactlyOnceWith("world:Runes");
+    await loadHeadingFont("world:Runes", () => Promise.reject(new Error("no file")));
+  } finally {
+    Reflect.deleteProperty(document, "fonts");
+  }
+});
+
 // --- On <html> -------------------------------------------------------------
 
 function Probe() {
@@ -84,6 +112,15 @@ test("a world in Cinzel marks <html>, and leaving it clears the mark", async () 
   await waitFor(() => expect(root.dataset.headingFont).toBe("cinzel"));
   view.unmount();
   expect(root.dataset.headingFont).toBeUndefined();
+});
+
+test("a font of the world is set on <html> with Alegreya behind it", async () => {
+  const view = await renderWith({ ...CUSTOM, headingFont: "world:Runes" });
+  const family = () => root.style.getPropertyValue("--bz-font-heading");
+  await waitFor(() => expect(family()).toMatch(/^"world:Runes", "Alegreya Variable"/));
+  expect(root.dataset.headingFont).toBeUndefined();
+  view.unmount();
+  expect(family()).toBe("");
 });
 
 test("Alegreya, an unknown font or no world sets nothing", async () => {

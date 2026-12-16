@@ -5,6 +5,7 @@ export {
   loadHeadingFont,
   type ShippedHeadingFont,
   themeHeadingFont,
+  themeHeadingRef,
 } from "./headingFonts";
 export { PRESETS, resolveTheme } from "./presets";
 export { useWorldAccent } from "./useWorldAccent";

@@ -1,7 +1,12 @@
 import type { CSSProperties } from "react";
 import type { Material, Ornament, WorldTheme } from "@/lib/bindings";
 import { accentFor, foregroundOn } from "./accent";
-import { type ShippedHeadingFont, themeHeadingFont } from "./headingFonts";
+import {
+  customHeadingStack,
+  type ShippedHeadingFont,
+  themeHeadingFont,
+  themeHeadingRef,
+} from "./headingFonts";
 import { materialAccent } from "./materials";
 import { accentOf, resolveTheme } from "./presets";
 import { themeLook } from "./useWorldMaterial";
@@ -45,6 +50,8 @@ export function themeScope(theme: WorldTheme): ThemeScope {
       style[`--bz-material-accent-foreground-${mode}`] = shown.foreground;
     }
   }
+  const heading = customHeadingStack(themeHeadingRef(theme));
+  if (heading !== null) style["--bz-font-heading"] = heading;
   return {
     "data-theme-preview": "",
     "data-material": material,

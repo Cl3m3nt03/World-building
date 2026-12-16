@@ -5,12 +5,20 @@ import { useTranslation } from "react-i18next";
 import { AppErrorMessage } from "@/components/AppErrorMessage";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FontPicker } from "@/features/fonts";
 import { AssetImage, ImagePickerDialog } from "@/features/media";
 import { usePreviewWorldTheme, useSetWorldTheme } from "@/features/world";
 import type { Material, WorldInfo, WorldTheme } from "@/lib/bindings";
 import { useSaveOnLeave } from "@/lib/pendingSaves";
 import { isHexColor, type Mode } from "../accent";
-import { themeHeadingFont } from "../headingFonts";
+import {
+  HEADING_FALLBACK,
+  HEADING_FONT_NAMES,
+  HEADING_FONTS,
+  type ShippedHeadingFont,
+  themeHeadingFont,
+  themeHeadingRef,
+} from "../headingFonts";
 import {
   ACCENT_SWATCHES,
   accentOf,
@@ -266,7 +274,17 @@ function presetLook(
   };
 }
 
-/** "Edit": the world's own theme, background from the media library and accent color. */
+/** The heading fonts shipped with the app, for the font picker. */
+const SHIPPED_FONTS = (Object.keys(HEADING_FONTS) as ShippedHeadingFont[]).map((key) => ({
+  value: key,
+  name: HEADING_FONT_NAMES[key],
+  family: `"${HEADING_FONTS[key]}", ${HEADING_FALLBACK}`,
+}));
+
+/**
+ * "Edit": the world's own theme, background from the media library, accent
+ * color and heading font.
+ */
 function EditTab({
   world,
   onChange,
@@ -408,6 +426,18 @@ function EditTab({
             <code className="font-mono text-xs text-muted-foreground">{current.accent}</code>
           </label>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <FontPicker
+          label={t("worldTheme.headingFont")}
+          value={themeHeadingRef(current)}
+          shipped={SHIPPED_FONTS}
+          fallback={HEADING_FALLBACK}
+          onChange={(headingFont) => set({ headingFont })}
+          className="max-w-84"
+        />
+        <p className="text-xs text-muted-foreground">{t("worldTheme.headingFontHint")}</p>
       </section>
 
       <ImagePickerDialog

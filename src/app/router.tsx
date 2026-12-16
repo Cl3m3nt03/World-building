@@ -19,6 +19,7 @@ import { WorldRail } from "@/app/shell/WorldRail";
 import { useUiStore } from "@/app/stores/ui";
 import { DesignSystemPage } from "@/features/design-system";
 import { documentTabsQuery } from "@/features/document-tabs";
+import { loadFontOf, useWorldFontFaces } from "@/features/fonts";
 import { HomeScreen, homeLayoutQuery } from "@/features/home";
 import { MediaLibraryScreen } from "@/features/media";
 import {
@@ -45,7 +46,7 @@ import {
 import { CreateWorldDialog, currentWorldQuery, WorldListScreen } from "@/features/world";
 import {
   loadHeadingFont,
-  themeHeadingFont,
+  themeHeadingRef,
   useWorldHeadingFont,
   useWorldMaterial,
   useWorldScheme,
@@ -90,6 +91,7 @@ type RouterContext = { queryClient: QueryClient };
  */
 function Root() {
   useWorldMaterial();
+  useWorldFontFaces();
   useWorldHeadingFont();
   useWorldScheme();
   const createOpen = useUiStore((state) => state.createWorldOpen);
@@ -148,7 +150,9 @@ const worldRoute = createRoute({
       throw redirect({ to: "/" });
     }
     // Its first frame is in its heading font, never swapped after (ADR 0015).
-    await loadHeadingFont(themeHeadingFont(world.theme));
+    await loadHeadingFont(themeHeadingRef(world.theme), (font) =>
+      loadFontOf(context.queryClient, font),
+    );
   },
   // Its document tabs are in the top bar from its first frame (ADR 0021).
   loader: ({ context }) =>

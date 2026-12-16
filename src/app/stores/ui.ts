@@ -21,6 +21,7 @@ export const WORLD_SETTINGS_SECTIONS = [
   "general",
   "types",
   "media",
+  "fonts",
   "theme",
   "calendar",
   "preferences",
