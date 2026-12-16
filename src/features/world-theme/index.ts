@@ -3,6 +3,7 @@ export {
   HEADING_FONT_NAMES,
   HEADING_FONTS,
   loadHeadingFont,
+  type ShippedHeadingFont,
   themeHeadingFont,
 } from "./headingFonts";
 export { PRESETS, resolveTheme } from "./presets";

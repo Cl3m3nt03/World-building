@@ -8,6 +8,7 @@ pub mod content;
 pub mod document_tabs;
 pub mod documents;
 pub mod focus;
+pub mod fonts;
 pub mod graphs;
 pub mod links;
 pub mod maps;

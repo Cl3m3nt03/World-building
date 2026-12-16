@@ -11,6 +11,7 @@ use sqlx::SqlitePool;
 use crate::db::wiki::{self as queries, SettingsRow};
 use crate::domain::documents::DocumentKind;
 use crate::domain::focus::ImageFocus;
+use crate::domain::fonts::FontRef;
 use crate::error::{AppError, AppResult};
 
 /// Longest wiki title and description.
@@ -50,7 +51,7 @@ pub struct WikiTheme {
     pub preset: String,
     /// Colours changed from the preset's; `None`: the preset's.
     pub palette: Option<WikiPalette>,
-    /// Font keys (the front knows them); `None`: the preset's.
+    /// Font references (ADR 0020); `None`: the preset's.
     pub heading_font: Option<String>,
     pub body_font: Option<String>,
     pub saved_palettes: Vec<NamedPalette>,
@@ -170,7 +171,9 @@ pub fn check(settings: &WikiSettings) -> AppResult<()> {
         .into_iter()
         .flatten()
     {
-        check_key("font", font)?;
+        if FontRef::parse(font).is_none() {
+            return Err(invalid(format!("bad wiki font: {font:?}")));
+        }
     }
     if let Some(palette) = &theme.palette {
         check_palette(palette)?;

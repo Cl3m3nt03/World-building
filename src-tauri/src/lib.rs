@@ -34,6 +34,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::assets::rename_asset,
         commands::assets::delete_asset,
         commands::assets::asset_usages,
+        commands::fonts::list_world_fonts,
+        commands::fonts::import_world_font,
         commands::library::list_library_assets,
         commands::library::import_library_asset,
         commands::library::add_assets_to_library,

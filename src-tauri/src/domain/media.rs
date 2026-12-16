@@ -143,6 +143,26 @@ pub enum AssetUsage {
         chapter_title: String,
         story_title: String,
     },
+    /// The font of the titles of the open world's theme (ADR 0020).
+    WorldHeadingFont {
+        #[serde(rename = "worldName")]
+        world_name: String,
+    },
+    /// A font of the wiki (ADR 0020).
+    WikiFont,
+    /// The reading font of a story (ADR 0020).
+    #[serde(rename_all = "camelCase")]
+    StoryFont {
+        story_id: String,
+        story_title: String,
+    },
+    /// The font of a text or of a zone label on a map (ADR 0020).
+    #[serde(rename_all = "camelCase")]
+    MapFont {
+        map_id: String,
+        map_title: String,
+        in_trash: bool,
+    },
     /// An image on a canvas (M7).
     #[serde(rename_all = "camelCase")]
     CanvasImage {
@@ -352,9 +372,13 @@ pub(crate) async fn import_named(
     name: Option<String>,
 ) -> AppResult<ImportedAsset> {
     let (dir, path) = (assets_dir.to_path_buf(), source.to_path_buf());
-    let file = tokio::task::spawn_blocking(move || files::import(&dir, &path))
-        .await
-        .map_err(|error| AppError::Internal(format!("import task failed: {error}")))??;
+    let file = tokio::task::spawn_blocking(move || {
+        // A font enters the world only once read (ADR 0020).
+        crate::domain::fonts::check_if_font(&path)?;
+        files::import(&dir, &path)
+    })
+    .await
+    .map_err(|error| AppError::Internal(format!("import task failed: {error}")))??;
 
     let row = describe(
         assets_dir,

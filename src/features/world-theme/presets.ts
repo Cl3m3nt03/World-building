@@ -1,6 +1,7 @@
 import type { TranslationKey } from "@/i18n";
-import type { HeadingFont, Material, Ornament, WorldTheme } from "@/lib/bindings";
+import type { Material, Ornament, WorldTheme } from "@/lib/bindings";
 import type { Mode } from "./accent";
+import type { ShippedHeadingFont } from "./headingFonts";
 import blossom from "./illustrations/blossom.svg";
 import crypt from "./illustrations/crypt.svg";
 import dawn from "./illustrations/dawn.svg";
@@ -32,7 +33,7 @@ export function accentOf(accent: ThemeAccent, mode: Mode): string {
 export type PresetLook = {
   material: Material;
   ornament: Ornament;
-  headingFont: HeadingFont;
+  headingFont: ShippedHeadingFont;
   /** The mode imposed while the world is open; none: the app's. */
   scheme?: Mode;
 };

@@ -5,6 +5,8 @@ use tauri::State;
 
 use std::path::Path;
 
+use crate::commands::assets::open_world;
+use crate::domain::fonts;
 use crate::domain::wiki::{self, WikiPage, WikiSettings};
 use crate::domain::wiki_export::{self, SiteFile};
 use crate::error::{AppError, AppResult};
@@ -34,7 +36,17 @@ pub async fn save_wiki_settings(
     state: State<'_, AppState>,
     settings: WikiSettings,
 ) -> AppResult<()> {
-    wiki::save_settings(&pool(&state, "save_wiki_settings").await?, &settings).await
+    let (pool, assets_dir) = open_world(&state, "save_wiki_settings").await?;
+    let saved = wiki::settings(&pool).await?.theme;
+    for (font, saved) in [
+        (&settings.theme.heading_font, &saved.heading_font),
+        (&settings.theme.body_font, &saved.body_font),
+    ] {
+        if let Some(font) = font {
+            fonts::check_choice(&pool, &assets_dir, &state.fonts, font, saved.as_deref()).await?;
+        }
+    }
+    wiki::save_settings(&pool, &settings).await
 }
 
 /// Marks a card or a map « Visible dans le wiki », or not.

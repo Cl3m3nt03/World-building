@@ -42,6 +42,15 @@ pub enum AppError {
     /// The world reached the storage limit chosen for it: imports are refused.
     #[error("storage limit reached: {0}")]
     StorageLimitReached(String),
+    /// The font file is of a kind the app does not take (WOFF, TTC…, ADR 0020).
+    #[error("font format not supported: {0}")]
+    FontFormatUnsupported(String),
+    /// The font file is damaged, or is not a font.
+    #[error("unreadable font: {0}")]
+    FontUnreadable(String),
+    /// The font file is over the size limit.
+    #[error("font too large: {0}")]
+    FontTooLarge(String),
     /// Anything that should not happen; always a bug.
     #[error("internal error: {0}")]
     Internal(String),

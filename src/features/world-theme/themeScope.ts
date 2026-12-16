@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
-import type { HeadingFont, Material, Ornament, WorldTheme } from "@/lib/bindings";
+import type { Material, Ornament, WorldTheme } from "@/lib/bindings";
 import { accentFor, foregroundOn } from "./accent";
-import { themeHeadingFont } from "./headingFonts";
+import { type ShippedHeadingFont, themeHeadingFont } from "./headingFonts";
 import { materialAccent } from "./materials";
 import { accentOf, resolveTheme } from "./presets";
 import { themeLook } from "./useWorldMaterial";
@@ -18,7 +18,7 @@ export type ThemeScope = {
   "data-theme-preview": "";
   "data-material": Material;
   "data-ornament": Ornament;
-  "data-heading-font": HeadingFont;
+  "data-heading-font": ShippedHeadingFont;
   style: CSSProperties;
 };
 

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"count!: i64\" FROM wiki_settings\n           WHERE json_extract(theme, '$.headingFont') = ?1\n              OR json_extract(theme, '$.bodyFont') = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "count!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f8c1402f33bfc3ab3c5e7682e6a560ac8f70de7040b261e4d5eda01d2d6cc14b"
+}

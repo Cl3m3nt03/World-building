@@ -81,6 +81,19 @@ pub async fn pages(pool: &SqlitePool) -> AppResult<Vec<PageRow>> {
     .await?)
 }
 
+/// Whether `font` is the wiki's font of the titles or of the text.
+pub async fn uses_font(pool: &SqlitePool, font: &str) -> AppResult<bool> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!: i64" FROM wiki_settings
+           WHERE json_extract(theme, '$.headingFont') = ?1
+              OR json_extract(theme, '$.bodyFont') = ?1"#,
+        font
+    )
+    .fetch_one(pool)
+    .await?
+        > 0)
+}
+
 /// Whether the wiki's banner is the asset `asset_id`.
 pub async fn is_banner(pool: &SqlitePool, asset_id: &str) -> AppResult<bool> {
     Ok(sqlx::query_scalar!(

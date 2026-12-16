@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.id AS \"id!\", d.title, d.trashed_at IS NOT NULL AS \"in_trash!: bool\"\n           FROM maps m JOIN documents d ON d.id = m.document_id\n           WHERE EXISTS (SELECT 1 FROM map_texts t\n                         WHERE t.map_id = d.id AND json_extract(t.style, '$.font') = ?1)\n              OR EXISTS (SELECT 1 FROM map_zones z\n                         WHERE z.map_id = d.id AND json_extract(z.label_style, '$.font') = ?1)\n           ORDER BY d.title COLLATE NOCASE",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "in_trash!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "779196fefa5030678dcd8ff341979220af4d1f190248fe4550e25968872cc3d6"
+}

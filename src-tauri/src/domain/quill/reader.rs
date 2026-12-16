@@ -9,6 +9,7 @@ use sqlx::SqlitePool;
 
 use super::{invalid, to_json};
 use crate::db::quill as queries;
+use crate::domain::fonts::FontRef;
 use crate::error::AppResult;
 
 /// Slowest and fastest reading speeds, in words per minute.
@@ -60,7 +61,7 @@ pub struct ReaderSettings {
     pub mode: ReadingMode,
     /// CSS `#rrggbb`, or None for the theme's own page colour.
     pub background: Option<String>,
-    /// A font key of the app's free fonts (as for the wiki).
+    /// A font reference (ADR 0020), as for the wiki.
     pub font: String,
     pub text_size: TextSize,
     pub chapter_layout: ChapterLayout,
@@ -88,12 +89,18 @@ fn is_color(value: &str) -> bool {
         .is_some_and(|hex| hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
-fn is_font_key(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 40
-        && value
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+/// A font key of the app, or a font of the world or of this PC (ADR 0020).
+fn is_font(value: &str) -> bool {
+    match FontRef::parse(value) {
+        Some(FontRef::Shipped(key)) => {
+            key.len() <= 40
+                && key
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        }
+        Some(FontRef::World(_) | FontRef::System(_)) => true,
+        None => false,
+    }
 }
 
 /// Stored settings, read with tolerance.
@@ -110,7 +117,7 @@ pub fn read_settings(json: &str) -> ReaderSettings {
         mode: field(&value, "mode").unwrap_or(default.mode),
         background: field::<String>(&value, "background").filter(|color| is_color(color)),
         font: field::<String>(&value, "font")
-            .filter(|font| is_font_key(font))
+            .filter(|font| is_font(font))
             .unwrap_or(default.font),
         text_size: field(&value, "textSize").unwrap_or(default.text_size),
         chapter_layout: field(&value, "chapterLayout").unwrap_or(default.chapter_layout),
@@ -126,7 +133,7 @@ fn check(settings: &ReaderSettings) -> AppResult<()> {
     {
         return Err(invalid(format!("a page background is #rrggbb: {color}")));
     }
-    if !is_font_key(&settings.font) {
+    if !is_font(&settings.font) {
         return Err(invalid(format!("invalid font key: {:?}", settings.font)));
     }
     if !(MIN_WORDS_PER_MINUTE..=MAX_WORDS_PER_MINUTE).contains(&settings.words_per_minute) {
