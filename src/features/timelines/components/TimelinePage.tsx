@@ -61,8 +61,7 @@ function TitleField({ timeline }: { timeline: Timeline }) {
 }
 
 /** A timeline, opened in the World tab (M11). */
-export function TimelinePage() {
-  const { timelineId } = useParams({ from: "/world/$worldId/world/timeline/$timelineId" });
+export function TimelinePage({ timelineId }: { timelineId: string }) {
   const timeline = useTimeline(timelineId);
   const cards = useCardList(false);
   useMarkOpened(timelineId);
@@ -87,7 +86,7 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
   const editor = useTimelineEditor(timeline.id);
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const navigate = useNavigate();
-  const { worldId } = useParams({ from: "/world/$worldId/world/timeline/$timelineId" });
+  const { worldId } = useParams({ from: "/world/$worldId" });
   // « Cité dans » asks for a card: its first item is shown, centred and selected.
   const { card: focusCard } = useSearch({ from: "/world/$worldId/world/timeline/$timelineId" });
   const focusId = focusCard

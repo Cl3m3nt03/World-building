@@ -196,7 +196,14 @@ describe("V2-M3: the cards", () => {
     await $('input[aria-label="Devise"]').setValue("Vivre libre");
 
     await addCardProperty("Convives", () => popover().$("button=Nombre").click());
-    await $('input[aria-label="Convives"]').setValue("300");
+    const guests = $('input[aria-label="Convives"]');
+    // Saved while typing, rewritten only once the field is left (#621).
+    await guests.setValue("12,5");
+    await browser.pause(1000);
+    await expect(guests).toHaveValue("12,5");
+    await browser.keys("Tab");
+    await expect(guests).toHaveValue("12.5");
+    await guests.setValue("300");
 
     // Saved without a button: they are there after coming back.
     await $("button=Nouvelle fiche").click();

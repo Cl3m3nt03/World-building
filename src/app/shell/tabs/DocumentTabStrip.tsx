@@ -1,9 +1,27 @@
+import {
+  closestCenter,
+  DndContext,
+  type Modifier,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
-import { Compass, Layers, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Compass, CopyX, Layers, Plus, X } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -102,7 +120,9 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
   const tabs = useDocumentTabs((state) => state.tabs);
   const storedActive = useDocumentTabs((state) => state.active);
   const active = inWorld ? storedActive : null;
-  const { activateTab, close, add, documents } = useTabActions();
+  const { activateTab, close, closeOthers, move, add, documents } = useTabActions();
+  // A press that moves the pointer drags the tab; a plain click still shows it.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const visual = useTabVisual(documents);
   const list = useRef<HTMLDivElement>(null);
   const { mode } = layout;
@@ -124,6 +144,15 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
     list.current?.querySelector<HTMLElement>(`[data-tab-id="${id}"]`)?.focus();
   };
 
+  /** Moves a tab one place left (-1) or right (1) in the strip, keeping its focus. */
+  const moveTab = (id: string, step: number) => {
+    const at = tabs.findIndex((tab) => tab.id === id);
+    if (at < 0 || at + step < 0 || at + step >= tabs.length) return;
+    const hadFocus = list.current?.contains(document.activeElement) ?? false;
+    move(id, at + step);
+    if (hadFocus) requestAnimationFrame(() => focusTab(id));
+  };
+
   const closeTab = (id: string) => {
     const at = shown.findIndex((tab) => tab.id === id);
     const hadFocus = list.current?.contains(document.activeElement) ?? false;
@@ -137,14 +166,22 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>, tab: DocumentTab) => {
     const at = shown.findIndex((item) => item.id === tab.id);
-    const move: Record<string, number | undefined> = {
+    const steps: Record<string, number | undefined> = {
       ArrowRight: (at + 1) % shown.length,
       ArrowLeft: (at - 1 + shown.length) % shown.length,
       Home: 0,
       End: shown.length - 1,
     };
-    const target = move[event.key];
-    if (target !== undefined && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    const target = steps[event.key];
+    if (
+      (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey
+    ) {
+      // Ctrl+Shift+arrows: the tab moves, and keeps the focus.
+      event.preventDefault();
+      moveTab(tab.id, event.key === "ArrowLeft" ? -1 : 1);
+    } else if (target !== undefined && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault();
       focusTab(shown[target]?.id);
     } else if (event.key === "Enter" || event.key === " ") {
@@ -173,77 +210,47 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
           aria-orientation="horizontal"
           className="flex min-w-0 items-center gap-0.5"
         >
-          {shown.map((tab) => {
-            const { title, icon, thumbnail } = visual(tab);
-            const isActive = tab.id === active;
-            const named = mode === "full" || isActive;
-            const item = (
-              <div
-                key={tab.id}
-                role="tab"
-                aria-selected={isActive}
-                aria-label={title}
-                aria-keyshortcuts="Delete"
-                tabIndex={tab.id === stop ? 0 : -1}
-                data-tab-id={tab.id}
-                data-active={isActive || undefined}
-                onClick={() => activateTab(tab.id)}
-                onKeyDown={(event) => onKeyDown(event, tab)}
-                onFocus={() => setFocusId(tab.id)}
-                className={cn(
-                  "group/tab relative flex h-8 cursor-default items-center gap-1.5 rounded-md text-sm outline-none select-none",
-                  "transition-colors duration-(--bz-duration-fast) ease-atlas hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50",
-                  // The active one: the stronger ink and an accent underline.
-                  "after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity after:duration-(--bz-duration-fast) data-active:after:opacity-100",
-                  named ? "w-full min-w-0 px-2" : "w-8 shrink-0 justify-center",
-                  isActive ? "font-medium text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {named ? icon : (thumbnail ?? icon)}
-                {named && (
-                  // Under the cross, the name fades out rather than being cut by it.
-                  <span className="min-w-0 flex-1 truncate group-focus-visible/tab:[mask-image:linear-gradient(to_left,transparent_1.5rem,currentColor_2.5rem)] group-hover/tab:[mask-image:linear-gradient(to_left,transparent_1.5rem,currentColor_2.5rem)]">
-                    {title}
-                  </span>
-                )}
-                {named && (
-                  <button
-                    type="button"
-                    aria-hidden
-                    tabIndex={-1}
-                    onClick={(event: MouseEvent) => {
-                      event.stopPropagation();
-                      closeTab(tab.id);
-                    }}
-                    className={cn(
-                      "absolute right-1.5 grid size-5 place-items-center rounded-sm text-muted-foreground",
-                      "opacity-0 transition-opacity duration-(--bz-duration-fast) ease-atlas hover:bg-muted hover:text-foreground",
-                      "group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100",
-                    )}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-            return named ? (
-              <div
-                key={tab.id}
-                role="presentation"
-                className={cn(
-                  "flex max-w-48 shrink",
-                  isActive && mode !== "full" ? "min-w-28" : "min-w-18",
-                )}
-              >
-                {item}
-              </div>
-            ) : (
-              <Tooltip key={tab.id}>
-                <TooltipTrigger asChild>{item}</TooltipTrigger>
-                <TooltipContent>{title}</TooltipContent>
-              </Tooltip>
-            );
-          })}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={[alongTheStrip]}
+            onDragEnd={({ active: dragged, over }) => {
+              if (!over || dragged.id === over.id) return;
+              move(
+                String(dragged.id),
+                tabs.findIndex((tab) => tab.id === over.id),
+              );
+            }}
+          >
+            <SortableContext
+              items={shown.map((tab) => tab.id)}
+              strategy={horizontalListSortingStrategy}
+            >
+              {shown.map((tab) => {
+                const index = tabs.indexOf(tab);
+                return (
+                  <TabItem
+                    key={tab.id}
+                    tab={tab}
+                    visual={visual(tab)}
+                    isActive={tab.id === active}
+                    named={mode === "full" || tab.id === active}
+                    full={mode === "full"}
+                    focusable={tab.id === stop}
+                    first={index === 0}
+                    last={index === tabs.length - 1}
+                    alone={tabs.length === 1}
+                    onActivate={() => activateTab(tab.id)}
+                    onClose={() => closeTab(tab.id)}
+                    onCloseOthers={() => closeOthers(tab.id)}
+                    onMove={(step) => moveTab(tab.id, step)}
+                    onKeyDown={(event) => onKeyDown(event, tab)}
+                    onFocus={() => setFocusId(tab.id)}
+                  />
+                );
+              })}
+            </SortableContext>
+          </DndContext>
         </div>
       )}
       {listed && tabs.length > 0 && (
@@ -270,6 +277,171 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
         <TooltipContent>{t("documentTabs.add")}</TooltipContent>
       </Tooltip>
     </div>
+  );
+}
+
+/** The tabs only slide along the strip. */
+const alongTheStrip: Modifier = ({ transform }) => ({ ...transform, y: 0 });
+
+type TabItemProps = {
+  tab: DocumentTab;
+  visual: Visual;
+  isActive: boolean;
+  /** Shows its name (else its icon or thumbnail, the name in a tooltip). */
+  named: boolean;
+  /** Every tab shows its name: the strip's widest layout. */
+  full: boolean;
+  /** The list's one tab stop. */
+  focusable: boolean;
+  first: boolean;
+  last: boolean;
+  alone: boolean;
+  onActivate: () => void;
+  onClose: () => void;
+  onCloseOthers: () => void;
+  onMove: (step: number) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  onFocus: () => void;
+};
+
+/**
+ * One tab: shown on a click, closed by its cross, a middle click or Delete,
+ * dragged along the strip (dnd-kit), and its menu on a right click, Shift+F10
+ * or the Menu key.
+ */
+function TabItem({
+  tab,
+  visual: { title, icon, thumbnail },
+  isActive,
+  named,
+  full,
+  focusable,
+  first,
+  last,
+  alone,
+  onActivate,
+  onClose,
+  onCloseOthers,
+  onMove,
+  onKeyDown,
+  onFocus,
+}: TabItemProps) {
+  const { t } = useTranslation();
+  // Only the pointer listener: the tab keeps its role and its keys.
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id: tab.id });
+  const style = { transform: CSS.Translate.toString(transform), transition };
+  const element = (
+    <div
+      ref={named ? undefined : setNodeRef}
+      style={named ? undefined : style}
+      {...listeners}
+      role="tab"
+      aria-selected={isActive}
+      aria-label={title}
+      aria-keyshortcuts="Delete Control+Shift+ArrowLeft Control+Shift+ArrowRight"
+      tabIndex={focusable ? 0 : -1}
+      data-tab-id={tab.id}
+      data-active={isActive || undefined}
+      data-dragging={isDragging || undefined}
+      onClick={onActivate}
+      onAuxClick={(event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // No autoscroll on a middle press.
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      className={cn(
+        "group/tab relative flex h-8 cursor-default items-center gap-1.5 rounded-md text-sm outline-none select-none",
+        "transition-colors duration-(--bz-duration-fast) ease-atlas hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-dragging:z-10 data-dragging:bg-muted/70",
+        // The active one: the stronger ink and an accent underline.
+        "after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity after:duration-(--bz-duration-fast) data-active:after:opacity-100",
+        named ? "w-full min-w-0 px-2" : "w-8 shrink-0 justify-center",
+        isActive ? "font-medium text-foreground" : "text-muted-foreground",
+      )}
+    >
+      {named ? icon : (thumbnail ?? icon)}
+      {named && (
+        // Under the cross, the name fades out rather than being cut by it.
+        <span className="min-w-0 flex-1 truncate group-focus-visible/tab:[mask-image:linear-gradient(to_left,transparent_1.5rem,currentColor_2.5rem)] group-hover/tab:[mask-image:linear-gradient(to_left,transparent_1.5rem,currentColor_2.5rem)]">
+          {title}
+        </span>
+      )}
+      {named && (
+        <button
+          type="button"
+          aria-hidden
+          tabIndex={-1}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event: MouseEvent) => {
+            event.stopPropagation();
+            onClose();
+          }}
+          className={cn(
+            "absolute right-1.5 grid size-5 place-items-center rounded-sm text-muted-foreground",
+            "opacity-0 transition-opacity duration-(--bz-duration-fast) ease-atlas hover:bg-muted hover:text-foreground",
+            "group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100",
+          )}
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+  const menu = (
+    <ContextMenuContent>
+      <ContextMenuItem onSelect={onClose}>
+        <X />
+        {t("documentTabs.menu.close")}
+        <ContextMenuShortcut>{t("documentTabs.menu.closeKey")}</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem disabled={alone} onSelect={onCloseOthers}>
+        <CopyX />
+        {t("documentTabs.menu.closeOthers")}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem disabled={first} onSelect={() => onMove(-1)}>
+        <ArrowLeft />
+        {t("documentTabs.menu.moveLeft")}
+        <ContextMenuShortcut>{t("documentTabs.menu.moveLeftKey")}</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem disabled={last} onSelect={() => onMove(1)}>
+        <ArrowRight />
+        {t("documentTabs.menu.moveRight")}
+        <ContextMenuShortcut>{t("documentTabs.menu.moveRightKey")}</ContextMenuShortcut>
+      </ContextMenuItem>
+    </ContextMenuContent>
+  );
+  if (named) {
+    return (
+      <div
+        ref={setNodeRef}
+        style={style}
+        role="presentation"
+        // As wide as its name, 12 rem at most, shrinking evenly to 4.5 rem.
+        className={cn("flex max-w-48 shrink", isActive && !full ? "min-w-28" : "min-w-18")}
+      >
+        <ContextMenu>
+          <ContextMenuTrigger asChild>{element}</ContextMenuTrigger>
+          {menu}
+        </ContextMenu>
+      </div>
+    );
+  }
+  return (
+    <ContextMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ContextMenuTrigger asChild>{element}</ContextMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{title}</TooltipContent>
+      </Tooltip>
+      {menu}
+    </ContextMenu>
   );
 }
 
