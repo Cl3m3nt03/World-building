@@ -685,6 +685,15 @@ export default function CanvasView({ canvas, label, onChange, onOpenDocument, re
 
   useHistoryKeys(container);
 
+  // Its pane resized (side by side, ADR 0021): Excalidraw measures its box
+  // again, so pointer and drawing stay where they are shown.
+  useEffect(() => {
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => api.current?.refresh());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [container]);
+
   // The images of the scene as it opens.
   useEffect(() => {
     if (ready && api.current) loadImages(api.current.getSceneElements());

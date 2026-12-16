@@ -160,6 +160,24 @@ export function reopenTab(state: TabsState, closed: ClosedTab): Opened {
   return { state: { tabs, active: tab.id }, full: false };
 }
 
+/**
+ * A tab for `document` right of `after`, without making it active (dropped
+ * beside a pane); none at the limit (`id` is `null`).
+ */
+export function insertTab(
+  state: TabsState,
+  document: string,
+  after: string,
+  makeId: () => string = newTabId,
+): { state: TabsState; id: string | null } {
+  if (state.tabs.length >= MAX_TABS) return { state, id: null };
+  const id = makeId();
+  const at = state.tabs.findIndex((tab) => tab.id === after);
+  const tabs = [...state.tabs];
+  tabs.splice(at < 0 ? tabs.length : at + 1, 0, { id, document });
+  return { state: { ...state, tabs }, id };
+}
+
 /** A tab made active (a click on it). */
 export function activate(state: TabsState, id: string): TabsState {
   return state.tabs.some((tab) => tab.id === id) ? { ...state, active: id } : state;

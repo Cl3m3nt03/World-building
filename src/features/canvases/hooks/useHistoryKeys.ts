@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useIsActivePane } from "@/features/document-tabs";
 
 /**
  * Excalidraw reads the keyboard on its container, through React: with the
@@ -8,9 +9,12 @@ import { useEffect } from "react";
  * Excalidraw handled stops before the window; fields and dialogs keep theirs.
  */
 export function useHistoryKeys(container: HTMLElement | null) {
+  const isActivePane = useIsActivePane();
   useEffect(() => {
     if (!container) return;
     const onKey = (event: KeyboardEvent) => {
+      // Only the active pane's editor acts on the keys (ADR 0021).
+      if (!isActivePane()) return;
       if (!(event.ctrlKey || event.metaKey)) return;
       if (!["z", "y"].includes(event.key.toLowerCase())) return;
       const target = event.target;
@@ -37,5 +41,5 @@ export function useHistoryKeys(container: HTMLElement | null) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [container]);
+  }, [container, isActivePane]);
 }

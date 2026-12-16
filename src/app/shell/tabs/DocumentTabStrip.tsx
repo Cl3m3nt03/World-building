@@ -1,6 +1,7 @@
 import {
   closestCenter,
   DndContext,
+  type DragMoveEvent,
   type Modifier,
   PointerSensor,
   useSensor,
@@ -261,7 +262,26 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
             sensors={sensors}
             collisionDetection={closestCenter}
             modifiers={[alongTheStrip]}
-            onDragEnd={({ active: dragged, over }) => {
+            // Dragged down onto the document area: a pane's sides light up,
+            // and a drop there shows the tab beside that pane (step 2).
+            onDragMove={(event) => {
+              const pointer = pointerOf(event);
+              const onStrip = list.current?.closest("[data-tab-strip]")?.getBoundingClientRect();
+              useDocumentTabs
+                .getState()
+                .setPaneDrag(
+                  pointer && onStrip && pointer.y > onStrip.bottom
+                    ? { tab: String(event.active.id), ...pointer }
+                    : null,
+                );
+            }}
+            onDragCancel={() => useDocumentTabs.getState().setPaneDrag(null)}
+            onDragEnd={(event) => {
+              const { active: dragged, over } = event;
+              const store = useDocumentTabs.getState();
+              const drag = store.paneDrag;
+              store.setPaneDrag(null);
+              if (drag && store.paneDrop?.(drag)) return;
               if (!over || dragged.id === over.id) return;
               move(
                 String(dragged.id),
@@ -329,6 +349,13 @@ export function DocumentTabStrip({ layout, inWorld }: StripProps) {
       </Tooltip>
     </div>
   );
+}
+
+/** Where the pointer is during a drag: where it started, moved by the drag. */
+function pointerOf(event: DragMoveEvent): { x: number; y: number } | null {
+  const start = event.activatorEvent;
+  if (!(start instanceof MouseEvent)) return null;
+  return { x: start.clientX + event.delta.x, y: start.clientY + event.delta.y };
 }
 
 /** The tabs only slide along the strip. */
@@ -403,6 +430,7 @@ function TabItem({
       tabIndex={focusable ? 0 : -1}
       data-tab-id={tab.id}
       data-active={isActive || undefined}
+      data-in-pane={(inPane && !isActive) || undefined}
       data-dragging={isDragging || undefined}
       onClick={onActivate}
       onAuxClick={(event) => {
@@ -421,6 +449,8 @@ function TabItem({
         "transition-colors duration-(--bz-duration-fast) ease-atlas hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-dragging:z-10 data-dragging:bg-muted/70",
         // The active one: the stronger ink and an accent underline.
         "after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity after:duration-(--bz-duration-fast) data-active:after:opacity-100",
+        // Shown in another pane of the side by side: a lighter mark, a thin line.
+        "data-in-pane:after:h-px data-in-pane:after:opacity-60",
         named ? "w-full min-w-0 px-2" : "w-8 shrink-0 justify-center",
         isActive ? "font-medium text-foreground" : "text-muted-foreground",
       )}

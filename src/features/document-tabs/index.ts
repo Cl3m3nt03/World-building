@@ -7,6 +7,7 @@ export {
   closeTab,
   cycleTab,
   type DocumentTab,
+  insertTab,
   MAX_CLOSED,
   MAX_TABS,
   moveTab,
@@ -19,6 +20,7 @@ export {
   tabOf,
 } from "./model";
 export { openInNewTab, useNewTabLink, useOpenDocument, wantsNewTab } from "./open";
+export { PaneActiveContext, useIsActivePane } from "./paneFocus";
 export {
   MAX_PANES,
   NO_PANES,
@@ -31,5 +33,5 @@ export {
   showBeside,
 } from "./panes";
 export { documentTabsKey, documentTabsQuery } from "./query";
-export { type TrashedTab, tabsState, useDocumentTabs } from "./store";
+export { type PaneDrag, type TrashedTab, tabsState, useDocumentTabs } from "./store";
 export { closeTrashedTab, restoreTrashedTab, showActiveTab, showsAgainAfterUndo } from "./trash";

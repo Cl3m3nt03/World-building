@@ -3,6 +3,9 @@ import type { DocumentKind } from "@/lib/bindings";
 import { type ClosedTab, MAX_CLOSED, NO_TABS, type TabsState } from "./model";
 import { NO_PANES, type Pane, type PanesState, reconcile } from "./panes";
 
+/** What is dragged towards the panes: a document of the sidebar, or a tab. */
+export type PaneDrag = { document?: string; tab?: string; x: number; y: number };
+
 /** The tab of a document put in the trash, kept for its « Annuler » (#604). */
 export type TrashedTab = ClosedTab & {
   /** It was active, and this tab took its place (`null`: World's home did). */
@@ -29,6 +32,18 @@ type DocumentTabsStore = TabsState & {
    */
   views: Record<string, Record<string, unknown>>;
   rememberView: (document: string, view: Record<string, unknown>) => void;
+  /**
+   * A document (from the sidebar) or a tab dragged over World's document
+   * area, and where the pointer is: its pane zones light up (step 2).
+   */
+  paneDrag: PaneDrag | null;
+  setPaneDrag: (drag: PaneDrag | null) => void;
+  /**
+   * Drops it beside a pane, if the pointer is on a pane's side; whether it
+   * was (then the drag's own drop does nothing). Registered by the shell.
+   */
+  paneDrop: ((drag: PaneDrag) => boolean) | null;
+  setPaneDrop: (drop: ((drag: PaneDrag) => boolean) | null) => void;
   /** The document area's width, in rem (ui only): whether one more pane fits. */
   areaWidth: number;
   setAreaWidth: (width: number) => void;
@@ -90,6 +105,21 @@ export const useDocumentTabs = create<DocumentTabsStore>()((set, get) => ({
     set((state) =>
       state.views[document] === view ? {} : { views: { ...state.views, [document]: view } },
     ),
+  paneDrag: null,
+  setPaneDrag: (paneDrag) =>
+    set((state) =>
+      state.paneDrag === paneDrag ||
+      (state.paneDrag &&
+        paneDrag &&
+        state.paneDrag.x === paneDrag.x &&
+        state.paneDrag.y === paneDrag.y &&
+        state.paneDrag.document === paneDrag.document &&
+        state.paneDrag.tab === paneDrag.tab)
+        ? {}
+        : { paneDrag },
+    ),
+  paneDrop: null,
+  setPaneDrop: (paneDrop) => set({ paneDrop }),
   areaWidth: 0,
   setAreaWidth: (areaWidth) => set({ areaWidth }),
   worldId: null,

@@ -60,6 +60,7 @@ import {
   openInNewTab,
   showActiveTab,
   showsAgainAfterUndo,
+  useDocumentTabs,
   wantsNewTab,
 } from "@/features/document-tabs";
 import { useSetWikiVisible } from "@/features/wiki";
@@ -674,6 +675,16 @@ export function DocumentTreeView({
   const onDragMove = (event: DragMoveEvent) => {
     // A card outside the tree: what is under the pointer may show where it lands.
     const moved = dragKey ? nodeOf.get(dragKey) : undefined;
+    // Over the document area, a pane's sides light up (ADR 0021, step 2).
+    if (moved?.kind === "document") {
+      useDocumentTabs
+        .getState()
+        .setPaneDrag(
+          overTree()
+            ? null
+            : { document: moved.document.id, x: pointerX.current, y: pointerY.current },
+        );
+    }
     if (moved?.kind === "document" && moved.document.kind === "card") {
       dragCard(
         overTree()
@@ -724,6 +735,7 @@ export function DocumentTreeView({
 
   const endDrag = () => {
     dragCard(null);
+    useDocumentTabs.getState().setPaneDrag(null);
     setDragKey(null);
     setDrop(null);
     clearHover();
@@ -740,7 +752,19 @@ export function DocumentTreeView({
     window.setTimeout(() => {
       justDropped.current = false;
     }, 0);
-    if (drop?.move && drop.move !== "refused") {
+    // Dropped on a pane's side: it opens there, beside the pane.
+    const besidePane =
+      dragged?.kind === "document" &&
+      !overTree() &&
+      (useDocumentTabs.getState().paneDrop?.({
+        document: dragged.document.id,
+        x: pointerX.current,
+        y: pointerY.current,
+      }) ??
+        false);
+    if (besidePane) {
+      // Nothing else: neither filed in the tree nor dropped on a map.
+    } else if (drop?.move && drop.move !== "refused") {
       // Filed inside: open it, so the dropped row stays in sight.
       if (drop.position === "inside") setOpen(drop.key, true);
       move.mutate(drop.move);

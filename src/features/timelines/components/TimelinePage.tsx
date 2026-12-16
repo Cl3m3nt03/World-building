@@ -35,7 +35,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCardList } from "@/features/cards";
 import { useMarkOpened } from "@/features/cards/hooks/useCards";
-import { useDocumentTabs } from "@/features/document-tabs";
+import { useDocumentTabs, useIsActivePane } from "@/features/document-tabs";
 import { useSetWikiVisible, useWikiPages } from "@/features/wiki/hooks/useWiki";
 import type { Card, DatePrecision, Timeline, TimelineItem, WorldCalendar } from "@/lib/bindings";
 import { documentRoute, wikiTimelineRoute } from "@/lib/documentRoute";
@@ -180,9 +180,12 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
 
   // Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for the timeline; fields keep their own.
   const history = useRef(editor);
+  const isActivePane = useIsActivePane();
   history.current = editor;
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
+      // Only the active pane's editor acts on the keys (ADR 0021).
+      if (!isActivePane()) return;
       if (!(event.ctrlKey || event.metaKey)) return;
       const target = event.target;
       if (
@@ -203,7 +206,7 @@ function TimelineScreen({ timeline, cards }: { timeline: Timeline; cards: Card[]
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [isActivePane]);
 
   /** A new item on `trackId` at `day`, selected to be named. */
   const create = (

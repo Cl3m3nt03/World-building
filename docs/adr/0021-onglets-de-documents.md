@@ -221,3 +221,9 @@ Décision de Clément après avoir vu l'étape 1 (#675) : la bande d'onglets, un
    - enfin « Tous les onglets » et « + » seuls.
    « Tous les onglets » n'apparaît que lorsqu'un onglet n'est plus lisible (icônes ou onglets cachés).
 
+## Addendum (2026-12-16) — étape 2 : la vue d'une frise, le glisser depuis la sidebar
+
+1. **La vue d'un document hors de la route.** La frise garde sa vue (frise ou calendrier, échelle, jour, la fiche demandée par « Cité dans ») dans l'adresse (ADR 0022). Le panneau actif la garde dans l'adresse comme avant. En plus, chaque document retient sa vue pour la session, par document (un document n'a qu'un onglet) : une frise dans un panneau non actif lit et écrit cette vue retenue, et la remet dans l'adresse quand son onglet redevient actif. Rien n'est enregistré dans le monde.
+2. **Glisser depuis la sidebar** (retour de test : des fiches glissées de la sidebar à gauche ou à droite de la fiche ouverte). Un document de la sidebar, comme un onglet, glissé sur le bord gauche ou droit d'un panneau (ou du document affiché seul) ouvre un panneau de ce côté, avec un aperçu de dépôt. Les zones ne s'éclairent que sur la zone de document : sur la sidebar, le glisser range l'arborescence comme avant. Le centre d'un panneau n'est pas une zone (une fiche lâchée sur une map y reste une épingle). Les voies du menu restent.
+3. **Raccourcis des éditeurs.** Dès cette étape, les touches qu'un éditeur écoute sur `window` n'agissent que dans le panneau actif (`PaneActiveContext`). F6, Ctrl+1 à 3 et le reste du clavier des panneaux viennent ensuite.
+

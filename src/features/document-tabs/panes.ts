@@ -75,8 +75,10 @@ export function showBeside(
   tabs: TabsState,
   tab: string,
   side: "left" | "right",
+  /** The pane's tab to stand beside: the active one unless dropped on another. */
+  anchor: string | null = tabs.active,
 ): PanesState | null {
-  const active = tabs.active;
+  const active = anchor;
   if (active === null || active === tab) return null;
   const current: Pane[] = state.panes.length >= 2 ? state.panes : [{ tab: active, size: 100 }];
   const others = current.filter((pane) => pane.tab !== tab);

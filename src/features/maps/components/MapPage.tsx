@@ -4,6 +4,7 @@ import {
   Globe,
   Image as ImageIcon,
   ImageOff,
+  Layers,
   MapPinPlus,
   Maximize,
   Pentagon,
@@ -26,6 +27,7 @@ import {
 import { useCardTypes } from "@/features/card-types";
 import { CardPicker, useCardList } from "@/features/cards";
 import { useMarkOpened } from "@/features/cards/hooks/useCards";
+import { useIsActivePane } from "@/features/document-tabs";
 import { ImagePickerDialog } from "@/features/media";
 import { useSetWikiVisible, useWikiPages } from "@/features/wiki/hooks/useWiki";
 import type { MapPin, MapZone, Map as WorldMap } from "@/lib/bindings";
@@ -126,6 +128,7 @@ function MapEditor({ map }: { map: WorldMap }) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [pickingCard, setPickingCard] = useState(false);
   const [pickingBackground, setPickingBackground] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
   const setBackground = useSetMapBackground(map.id);
   const data = map;
   const wikiPages = useWikiPages();
@@ -162,10 +165,13 @@ function MapEditor({ map }: { map: WorldMap }) {
     setNewTextId(text.id);
   };
   // Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) in the map; text fields keep their own.
+  const isActivePane = useIsActivePane();
   const historyKeys = useRef({ undo: editor.undo, redo: editor.redo });
   historyKeys.current = { undo: editor.undo, redo: editor.redo };
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
+      // Only the active pane's editor acts on the keys (ADR 0021).
+      if (!isActivePane()) return;
       if (!(event.ctrlKey || event.metaKey)) return;
       const target = event.target;
       if (
@@ -186,17 +192,19 @@ function MapEditor({ map }: { map: WorldMap }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [isActivePane]);
 
   // Escape gives up placing a text.
   useEffect(() => {
     if (!placingText) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
+      // Only the active pane's editor acts on the keys (ADR 0021).
+      if (!isActivePane()) return;
       if (event.key === "Escape") setPlacingText(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [placingText]);
+  }, [placingText, isActivePane]);
   const onTextKey = (id: string, event: KeyboardEvent) => {
     const steps: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
@@ -246,6 +254,8 @@ function MapEditor({ map }: { map: WorldMap }) {
   useEffect(() => {
     if (!tracingNow) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
+      // Only the active pane's editor acts on the keys (ADR 0021).
+      if (!isActivePane()) return;
       if (event.key === "Escape") {
         event.preventDefault();
         setTrace(null);
@@ -259,7 +269,7 @@ function MapEditor({ map }: { map: WorldMap }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tracingNow]);
+  }, [tracingNow, isActivePane]);
   const zoneHandlers = useMemo(
     () => ({
       onZoneClick: (id: string) => {
@@ -361,7 +371,12 @@ function MapEditor({ map }: { map: WorldMap }) {
   };
 
   return (
-    <article aria-label={data.title} className="glass flex h-full flex-col gap-3 rounded-lg p-3">
+    // In a narrow place (a pane beside another document, ADR 0021), the tools
+    // keep their icons only and the layers fold behind a button.
+    <article
+      aria-label={data.title}
+      className="glass @container/map flex h-full flex-col gap-3 rounded-lg p-3"
+    >
       <header className="flex flex-wrap items-center gap-2">
         <TitleField map={data} />
         <Button
@@ -371,9 +386,10 @@ function MapEditor({ map }: { map: WorldMap }) {
             const center = view.current?.center() ?? { x: 0.5, y: 0.5 };
             place(center.x, center.y, null);
           }}
+          title={t("maps.pins.add")}
         >
           <MapPinPlus />
-          {t("maps.pins.add")}
+          <span className="@max-[40rem]/map:sr-only">{t("maps.pins.add")}</span>
         </Button>
         <CardPicker
           label={t("maps.pins.searchCard")}
@@ -385,27 +401,29 @@ function MapEditor({ map }: { map: WorldMap }) {
             place(center.x, center.y, cardId);
           }}
         >
-          <Button variant="secondary" size="sm">
+          <Button variant="secondary" size="sm" title={t("maps.pins.addCard")}>
             <SquareUser />
-            {t("maps.pins.addCard")}
+            <span className="@max-[40rem]/map:sr-only">{t("maps.pins.addCard")}</span>
           </Button>
         </CardPicker>
         <Button
           variant="secondary"
           size="sm"
           aria-pressed={placingText}
+          title={t("maps.texts.tool")}
           onClick={() => {
             setPlacingText((current) => !current);
             setTrace(null);
           }}
         >
           <TypeIcon />
-          {t("maps.texts.tool")}
+          <span className="@max-[40rem]/map:sr-only">{t("maps.texts.tool")}</span>
         </Button>
         <Button
           variant="secondary"
           size="sm"
           aria-pressed={trace !== null}
+          title={t("maps.zones.tool")}
           onClick={() => {
             setTrace((current) => (current === null ? [] : null));
             setPlacingText(false);
@@ -413,7 +431,7 @@ function MapEditor({ map }: { map: WorldMap }) {
           }}
         >
           <Pentagon />
-          {t("maps.zones.tool")}
+          <span className="@max-[40rem]/map:sr-only">{t("maps.zones.tool")}</span>
         </Button>
         <Button
           variant="ghost"
@@ -437,29 +455,40 @@ function MapEditor({ map }: { map: WorldMap }) {
         >
           <Redo2 />
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => setPickingBackground(true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setPickingBackground(true)}
+          title={t("maps.background.button")}
+        >
           <ImageIcon />
-          {t("maps.background.button")}
+          <span className="@max-[40rem]/map:sr-only">{t("maps.background.button")}</span>
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => view.current?.recenter()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => view.current?.recenter()}
+          title={t("maps.recenter")}
+        >
           <Maximize />
-          {t("maps.recenter")}
+          <span className="@max-[40rem]/map:sr-only">{t("maps.recenter")}</span>
         </Button>
         <Button
           variant="ghost"
           size="sm"
           aria-pressed={inWiki}
+          title={t("sidebar.document.wiki")}
           className="aria-pressed:bg-secondary"
           onClick={() => setWikiVisible.mutate({ id: map.id, visible: !inWiki })}
         >
           <Globe />
-          {t("sidebar.document.wiki")}
+          <span className="@max-[40rem]/map:sr-only">{t("sidebar.document.wiki")}</span>
         </Button>
         {inWiki && (
           <Button asChild variant="ghost" size="sm">
             <Link {...wikiMapRoute(worldId, map.id)}>
               <BookOpen />
-              {t("wiki.openInWiki")}
+              <span className="@max-[40rem]/map:sr-only">{t("wiki.openInWiki")}</span>
             </Link>
           </Button>
         )}
@@ -494,7 +523,7 @@ function MapEditor({ map }: { map: WorldMap }) {
           {t("maps.saveError")}
         </p>
       )}
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="relative flex min-h-0 flex-1 gap-3">
         <div className="relative min-w-0 flex-1">
           <MapView
             ref={view}
@@ -562,7 +591,22 @@ function MapEditor({ map }: { map: WorldMap }) {
             }
           />
         </div>
-        <aside className="flex w-60 shrink-0 flex-col gap-3 overflow-x-hidden overflow-y-auto">
+        {/* Narrow: the layers fold behind a button, and open over the map. */}
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          aria-label={t("maps.layers.title")}
+          aria-expanded={layersOpen}
+          title={t("maps.layers.title")}
+          onClick={() => setLayersOpen((open) => !open)}
+          className="glass absolute top-2 right-2 z-20 @[40rem]/map:hidden"
+        >
+          <Layers />
+        </Button>
+        <aside
+          data-open={layersOpen || undefined}
+          className="flex w-60 shrink-0 flex-col gap-3 overflow-x-hidden overflow-y-auto @max-[40rem]/map:glass-float @max-[40rem]/map:absolute @max-[40rem]/map:top-12 @max-[40rem]/map:right-2 @max-[40rem]/map:bottom-2 @max-[40rem]/map:z-20 @max-[40rem]/map:hidden @max-[40rem]/map:rounded-lg @max-[40rem]/map:p-2 @max-[40rem]/map:data-open:flex"
+        >
           <LayersPanel
             content={content}
             update={update}

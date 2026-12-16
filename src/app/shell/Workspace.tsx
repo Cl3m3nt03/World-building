@@ -24,6 +24,7 @@ import { useSidebarState, WorldSidebar } from "@/features/sidebar";
 import { CreateTimelineDialog } from "@/features/timelines";
 import { useCreateTree } from "@/features/trees";
 import { usePageTransition } from "./navigation";
+import { PaneDropZones } from "./panes/PaneDropZones";
 import { PaneLayout } from "./panes/PaneLayout";
 import { slideLayout } from "./useSlideCollapse";
 
@@ -279,7 +280,12 @@ export function WorldWorkspace() {
         className="w-1 rounded-full bg-transparent hover:bg-border-strong focus-visible:bg-primary"
       />
       <ResizablePanel>
-        <main ref={page} className="relative h-full">
+        <main
+          ref={page}
+          // Where a dragged document opens a pane beside the one shown (ADR 0021).
+          data-document-area={(!sideBySide && shownDocument !== undefined) || undefined}
+          className="relative h-full"
+        >
           {collapsed && (
             <Button
               ref={expandButton}
@@ -294,6 +300,7 @@ export function WorldWorkspace() {
             </Button>
           )}
           <AreaMeter />
+          <PaneDropZones />
           {sideBySide ? <PaneLayout /> : <Outlet />}
         </main>
       </ResizablePanel>

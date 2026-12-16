@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   type DocumentTab,
   PANE_MIN_REM,
+  PaneActiveContext,
   removePane,
   resize,
   useDocumentTabs,
@@ -48,9 +49,11 @@ type PaneProps = {
 };
 
 /**
- * One pane: its tab's document, or World's home for an empty tab. A press or
- * the focus in it makes it the active pane; the active one has a discreet
- * outline. « Retirer du côte à côte » shows on hover and focus.
+ * One pane: a slim bar of its own (its document's name, « Retirer du côte à
+ * côte »), then its tab's document, or World's home for an empty tab. A press
+ * or the focus in it makes it the active pane: its bar takes the strong ink
+ * and an accent line, the pane an accent outline. Only its editor acts on
+ * the keys it listens to on `window` (`PaneActiveContext`).
  */
 function Pane({ tab, active, onActivate, onRemove }: PaneProps) {
   const { t } = useTranslation();
@@ -60,6 +63,7 @@ function Pane({ tab, active, onActivate, onRemove }: PaneProps) {
   return (
     <section
       aria-label={t("panes.pane", { title })}
+      aria-current={active || undefined}
       data-pane={tab.id}
       data-active={active || undefined}
       onPointerDownCapture={() => {
@@ -69,30 +73,45 @@ function Pane({ tab, active, onActivate, onRemove }: PaneProps) {
         if (!active) onActivate();
       }}
       className={cn(
-        "group/pane relative h-full min-w-0 rounded-lg",
-        "outline-offset-2 transition-[outline-color] duration-(--bz-duration-fast) ease-atlas",
-        active ? "outline-2 outline-ring/40" : "outline-2 outline-transparent",
+        "group/pane relative flex h-full min-w-0 flex-col overflow-hidden rounded-lg",
+        "outline-2 -outline-offset-2 transition-[outline-color] duration-(--bz-duration-fast) ease-atlas",
+        active ? "outline-primary/45" : "outline-transparent",
       )}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={t("panes.remove", { title })}
-            onClick={onRemove}
-            className="glass absolute top-2 right-2 z-20 opacity-0 transition-opacity duration-(--bz-duration-fast) group-focus-within/pane:opacity-100 group-hover/pane:opacity-100"
-          >
-            <PanelRightClose />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{t("panes.removeShort")}</TooltipContent>
-      </Tooltip>
-      {tab.document === null ? (
-        <StartWith />
-      ) : document ? (
-        <PaneDocument kind={document.kind} id={document.id} />
-      ) : null}
+      <div
+        className={cn(
+          "on-backdrop relative flex h-7 shrink-0 items-center gap-1.5 pr-1 pl-3 text-xs",
+          "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary after:transition-opacity after:duration-(--bz-duration-fast)",
+          active
+            ? "font-medium text-foreground after:opacity-100"
+            : "text-muted-foreground after:opacity-0",
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("panes.remove", { title })}
+              onClick={onRemove}
+              className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+            >
+              <PanelRightClose />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t("panes.removeShort")}</TooltipContent>
+        </Tooltip>
+      </div>
+      <div className="min-h-0 flex-1">
+        <PaneActiveContext value={active}>
+          {tab.document === null ? (
+            <StartWith />
+          ) : document ? (
+            <PaneDocument kind={document.kind} id={document.id} />
+          ) : null}
+        </PaneActiveContext>
+      </div>
     </section>
   );
 }
