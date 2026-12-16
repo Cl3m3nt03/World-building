@@ -7,7 +7,6 @@ import {
   type DragMoveEvent,
   DragOverlay,
   type KeyboardCoordinateGetter,
-  KeyboardSensor,
   type Over,
   PointerSensor,
   pointerWithin,
@@ -85,6 +84,7 @@ import {
   setRows,
   sortOf,
 } from "../layout/model";
+import { PromptKeyboardSensor } from "../layout/promptKeyboardSensor";
 import { BLOCK_LOOKS, SORT_LABELS, useBlockTitle } from "./HomeBlocks";
 import { AddTypeCardsItem, PropertiesDialog, TypeCardsOptions } from "./TypeMenus";
 
@@ -102,10 +102,14 @@ const collision: CollisionDetection = (args) => {
  * free place that way, centred on it (so that it is the one under it). The
  * sortable getter aimed at the target's corner, which could leave the block
  * over itself, at the end of a line above a free place for instance.
+ * `onTarget` is told that target at once, before dnd-kit reports it.
  */
-const homeKeyboardCoordinates: KeyboardCoordinateGetter = (
-  event,
-  { context: { active, collisionRect, droppableRects, droppableContainers } },
+const homeKeyboardCoordinates = (
+  event: Parameters<KeyboardCoordinateGetter>[0],
+  {
+    context: { active, collisionRect, droppableRects, droppableContainers },
+  }: Parameters<KeyboardCoordinateGetter>[1],
+  onTarget: (id: string) => void,
 ) => {
   if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.code)) return undefined;
   event.preventDefault();
@@ -119,7 +123,8 @@ const homeKeyboardCoordinates: KeyboardCoordinateGetter = (
     });
   const id = keyboardTarget(collisionRect, targets, event.code);
   const rect = id === null ? undefined : droppableRects.get(id);
-  if (!rect) return undefined;
+  if (id === null || !rect) return undefined;
+  onTarget(id);
   return {
     x: rect.left + rect.width / 2 - collisionRect.width / 2,
     y: rect.top + rect.height / 2 - collisionRect.height / 2,
@@ -171,9 +176,20 @@ export function HomeLayoutView({
   /** The block being dragged: a label follows the pointer, the block stays in place. */
   const [dragged, setDragged] = useState<HomeBlock | null>(null);
   const lastOver = useRef<UniqueIdentifier | null>(null);
+  /**
+   * The target the last arrow led to (`null` with the pointer). dnd-kit
+   * reports it a little after the key: the preview and the drop use this one,
+   * so a drop pressed at once lands there too (#699).
+   */
+  const keyboardOver = useRef<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: homeKeyboardCoordinates }),
+    useSensor(PromptKeyboardSensor, {
+      coordinateGetter: (event, args) =>
+        homeKeyboardCoordinates(event, args, (id) => {
+          keyboardOver.current = id;
+        }),
+    }),
   );
   const blocks = flat(layout);
   const title = useBlockTitle();
@@ -204,6 +220,20 @@ export function HomeLayoutView({
     },
   };
 
+  /** Where the block `id` carried with the keyboard lands over `target`. */
+  const keyboardDrop = (id: string, target: UniqueIdentifier): Drop | null => {
+    const freeAt = freeLine(target);
+    if (freeAt !== null) return { kind: "free", lineIndex: freeAt };
+    const from = find(layout, id);
+    const to = find(layout, String(target));
+    if (!from || !to) return null;
+    return {
+      kind: "line",
+      lineIndex: to.lineIndex,
+      where: from.lineIndex < to.lineIndex ? "after" : "before",
+    };
+  };
+
   /**
    * With the pointer (#657), over another block: its left or right quarter
    * puts the dragged one beside it (unless that line is full), its upper or
@@ -214,10 +244,11 @@ export function HomeLayoutView({
    */
   const onDragMove = ({ active, over, activatorEvent, delta }: DragMoveEvent) => {
     const next = (() => {
-      if (!over || over.id === active.id) return null;
       const id = String(active.id);
-      const line = freeLine(over.id);
-      if (line !== null) return { kind: "free", lineIndex: line } as const;
+      if (keyboardOver.current !== null) return keyboardDrop(id, keyboardOver.current);
+      if (!over || over.id === active.id) return null;
+      // A free place is taken the same way with the pointer and the keyboard.
+      if (freeLine(over.id) !== null) return keyboardDrop(id, over.id);
       const pointer = activatorEvent as Partial<MouseEvent>;
       if (typeof pointer.clientX === "number" && typeof pointer.clientY === "number")
         return dropAt(
@@ -228,24 +259,18 @@ export function HomeLayoutView({
           pointer.clientX + delta.x,
           pointer.clientY + delta.y,
         );
-      const from = find(layout, id);
-      const target = find(layout, String(over.id));
-      if (!from || !target) return null;
-      return {
-        kind: "line",
-        lineIndex: target.lineIndex,
-        where: from.lineIndex < target.lineIndex ? "after" : "before",
-      } as const;
+      return keyboardDrop(id, over.id);
     })();
     // A drop that changes nothing shows nothing.
     setDrop(next && ghostOf(layout, String(active.id), next) ? next : null);
   };
   const onDragEnd = ({ active }: DragEndEvent) => {
-    const hint = drop;
+    const id = String(active.id);
+    const hint = keyboardOver.current === null ? drop : keyboardDrop(id, keyboardOver.current);
+    keyboardOver.current = null;
     setDrop(null);
     setDragged(null);
-    if (!hint) return;
-    const id = String(active.id);
+    if (!hint || !ghostOf(layout, id, hint)) return;
     onChange((previous) => applyDrop(previous, id, hint));
     focusLater(`[data-home-handle="${id}"]`);
   };
@@ -255,14 +280,16 @@ export function HomeLayoutView({
     <DndContext
       sensors={sensors}
       collisionDetection={collision}
-      onDragStart={({ active }) =>
-        setDragged(blocks.find((block) => block.id === active.id) ?? null)
-      }
+      onDragStart={({ active }) => {
+        keyboardOver.current = null;
+        setDragged(blocks.find((block) => block.id === active.id) ?? null);
+      }}
       onDragMove={onDragMove}
       // The target can change without a move (the keyboard's), and a move can come before it.
       onDragOver={onDragMove}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
+        keyboardOver.current = null;
         setDrop(null);
         setDragged(null);
       }}

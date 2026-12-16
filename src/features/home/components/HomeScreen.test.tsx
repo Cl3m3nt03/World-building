@@ -475,6 +475,95 @@ test("in the layout mode, the whole header carries a block; the keyboard still g
   await waitFor(() => expect(handle.getAttribute("aria-pressed")).not.toBe("true"));
 });
 
+/**
+ * jsdom has no layout: gives the blocks and the free place the boxes of the
+ * Home of before (the graph and « Gérer » on a line, the recent documents
+ * under the graph, the free place under « Gérer »).
+ */
+function layOut() {
+  const boxes: Record<string, [number, number, number, number]> = {
+    graph: [0, 0, 900, 300],
+    manage: [920, 0, 300, 300],
+    recent: [0, 320, 900, 300],
+  };
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    // The label of the carried block: dnd-kit places its parent over the block.
+    const { position, left, top, width: w, height: h } = (this.parentElement ?? this).style;
+    if (position === "fixed" && left !== "")
+      return DOMRect.fromRect({
+        x: Number.parseFloat(left),
+        y: Number.parseFloat(top),
+        width: Number.parseFloat(w),
+        height: Number.parseFloat(h),
+      });
+    const id = this.dataset.homeBlock;
+    const free = this.classList.contains("border-dashed") && this.closest("[data-home-line='1']");
+    const [x, y, width, height] = (id && boxes[id]) ||
+      (free && [920, 320, 300, 300]) || [0, 0, 0, 0];
+    return DOMRect.fromRect({ x, y, width, height });
+  });
+}
+
+const pressKey = (code: string) =>
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    code,
+    key: code === "Space" ? " " : code,
+  });
+/** Lets dnd-kit's timers run: it listens to the keys from one. */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+/** The layout mode, the handle of « Gérer » focused. */
+async function focusManageHandle() {
+  await renderHome();
+  await editLayout();
+  layOut();
+  const handle = screen.getByRole("button", { name: /^Déplacer le bloc « Gérer »/ });
+  act(() => handle.focus());
+  return handle;
+}
+
+test("a block carried with the keyboard is dropped where the arrow led, the drop pressed at once (#699)", async () => {
+  const handle = await focusManageHandle();
+  pressKey("Space");
+  await settle();
+  expect(handle.getAttribute("aria-pressed")).toBe("true");
+
+  // In one go: dnd-kit has not reported the target when the drag ends.
+  act(() => {
+    pressKey("ArrowDown");
+    pressKey("Space");
+  });
+  await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:9", "recent:9 manage:3"]));
+  expect(handle.getAttribute("aria-pressed")).not.toBe("true");
+});
+
+test("an arrow pressed right after picking a block up is not lost (#699)", async () => {
+  const handle = await focusManageHandle();
+  // No time between the keys: dnd-kit does not listen to them yet.
+  pressKey("Space");
+  pressKey("ArrowDown");
+  pressKey("Space");
+  await settle();
+  await waitFor(() => expect(lines(savedLayouts.at(-1))).toEqual(["graph:9", "recent:9 manage:3"]));
+  expect(handle.getAttribute("aria-pressed")).not.toBe("true");
+
+  // Nothing listens once it is dropped: the keys are the page's again.
+  expect(pressKey("ArrowDown")).toBe(true);
+});
+
+test("Escape pressed right after picking a block up puts it back (#699)", async () => {
+  const handle = await focusManageHandle();
+  pressKey("Space");
+  pressKey("ArrowDown");
+  pressKey("Escape");
+  await settle();
+  expect(handle.getAttribute("aria-pressed")).not.toBe("true");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  expect(savedLayouts).toEqual([]);
+});
+
 test("the border of a block sets its width with the arrow keys", async () => {
   await renderHome();
   await editLayout();
