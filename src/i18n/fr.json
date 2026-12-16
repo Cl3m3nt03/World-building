@@ -1852,6 +1852,7 @@
   "home.sort.newest": "Plus récents",
   "home.sort.oldest": "Plus anciens",
   "home.count.title": "Nombre affiché",
+  "home.count.control": "Nombre affiché dans « {{name}} » : {{count}}",
   "home.count.value_one": "{{count}} élément",
   "home.count.value_other": "{{count}} éléments",
   "home.typeCards.title": "Fiches d'un type",

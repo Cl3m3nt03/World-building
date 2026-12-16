@@ -55,6 +55,8 @@ describe("V2-M2: home and navigation", () => {
     await $("button=Ajouter un bloc").click();
     await $(`//*[@role="menuitem"][normalize-space()="Fiches d'un type"]`).click();
     await $('//*[@role="menuitem"][normalize-space()="Personnage"]').click();
+    // Its count shows on the block (#659).
+    await expect($('[aria-label="Nombre affiché dans « Personnage » : 8"]')).toBeDisplayed();
     // Its properties are picked in a dialog (#654); Escape leaves it unchanged.
     await $('[aria-label="Disposition du bloc « Personnage »"]').click();
     await $('//*[@role="menuitem"][normalize-space()="Propriétés montrées…"]').click();

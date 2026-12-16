@@ -51,6 +51,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -404,6 +405,9 @@ function LayoutBlock({
           </span>
           {editing && (
             <>
+              {list && (
+                <CountControl block={block} name={name} counts={list.counts} onChange={onChange} />
+              )}
               <Button
                 ref={setActivatorNodeRef}
                 variant="ghost"
@@ -542,20 +546,7 @@ function LayoutBlock({
                           {t("home.count.title")}
                         </DropdownMenuSubTrigger>
                         <DropdownMenuSubContent>
-                          <DropdownMenuRadioGroup
-                            value={String(countOf(block))}
-                            onValueChange={(value) =>
-                              onChange((layout) =>
-                                setOptions(layout, block.id, { count: Number(value) }),
-                              )
-                            }
-                          >
-                            {list.counts.map((option) => (
-                              <DropdownMenuRadioItem key={option} value={String(option)}>
-                                {t("home.count.value", { count: option })}
-                              </DropdownMenuRadioItem>
-                            ))}
-                          </DropdownMenuRadioGroup>
+                          <CountItems block={block} counts={list.counts} onChange={onChange} />
                         </DropdownMenuSubContent>
                       </DropdownMenuSub>
                     </>
@@ -601,6 +592,74 @@ function LayoutBlock({
         />
       )}
     </div>
+  );
+}
+
+/** The counts a list block offers, as radio items (its menu and its count control). */
+function CountItems({
+  block,
+  counts,
+  onChange,
+}: {
+  block: HomeBlock;
+  counts: readonly number[];
+  onChange: Props["onChange"];
+}) {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenuRadioGroup
+      value={String(countOf(block))}
+      onValueChange={(value) =>
+        onChange((layout) => setOptions(layout, block.id, { count: Number(value) }))
+      }
+    >
+      {counts.map((option) => (
+        <DropdownMenuRadioItem key={option} value={String(option)}>
+          {t("home.count.value", { count: option })}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
+
+/**
+ * How many items a list block shows, on the block itself in the layout mode
+ * (#659): the number, which opens the counts it offers. The same choice is
+ * in the block's menu.
+ */
+function CountControl({
+  block,
+  name,
+  counts,
+  onChange,
+}: {
+  block: HomeBlock;
+  name: string;
+  counts: readonly number[];
+  onChange: Props["onChange"];
+}) {
+  const { t } = useTranslation();
+  const count = countOf(block);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="xs"
+          data-home-count={block.id}
+          aria-label={t("home.count.control", { name, count })}
+          title={t("home.count.title")}
+          className="tabular-nums text-muted-foreground"
+        >
+          <ListOrdered />
+          {count}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>{t("home.count.title")}</DropdownMenuLabel>
+        <CountItems block={block} counts={counts} onChange={onChange} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
