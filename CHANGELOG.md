@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.10.0](https://github.com/Cl3m3nt03/World-building/compare/v1.9.0...v1.10.0) (2026-12-16)
+
+
+### Fonctionnalités
+
+* **home:** drag a Home block from anywhere on its header, with a drop preview ([#678](https://github.com/Cl3m3nt03/World-building/issues/678)) ([b1bab94](https://github.com/Cl3m3nt03/World-building/commit/b1bab9422cac27e7c30d4452ae1d7145d4ff2939))
+* **home:** pick the shown properties of a type's cards in a dialog ([#656](https://github.com/Cl3m3nt03/World-building/issues/656)) ([41ffe1b](https://github.com/Cl3m3nt03/World-building/commit/41ffe1b42e5f3ad4fb2a543ee4460dcdbabcdb4f))
+* **home:** set a block's height in rows with its bottom border ([#670](https://github.com/Cl3m3nt03/World-building/issues/670)) ([1f4c603](https://github.com/Cl3m3nt03/World-building/commit/1f4c6032bee47d22bb2d370ee1b51baf3668dcd8))
+* **home:** show a list block's count on the block in the layout mode ([#673](https://github.com/Cl3m3nt03/World-building/issues/673)) ([ff0bffa](https://github.com/Cl3m3nt03/World-building/commit/ff0bffa474564c41b4356305aa93868584948699))
+* **home:** sort the recent documents by change or creation ([#653](https://github.com/Cl3m3nt03/World-building/issues/653)) ([579fc4f](https://github.com/Cl3m3nt03/World-building/commit/579fc4f85dea537b13e6fc09d96bc028cb47822e))
+* **quill:** embed the book's font in the PDF and the ePub ([#705](https://github.com/Cl3m3nt03/World-building/issues/705)) ([0f53748](https://github.com/Cl3m3nt03/World-building/commit/0f53748df1c2bc617f122002c1d3775ced99e1ad))
+* **quill:** read a story in a font of the world ([542e526](https://github.com/Cl3m3nt03/World-building/commit/542e526b622cc9dfde987035370ceb359c3e80ab))
+* **timelines:** add the world's week to the calendar ([#672](https://github.com/Cl3m3nt03/World-building/issues/672)) ([d5cc598](https://github.com/Cl3m3nt03/World-building/commit/d5cc59863a1f3209588afa7fb622edaa75452a3d))
+* **timelines:** place and move events from the calendar ([#679](https://github.com/Cl3m3nt03/World-building/issues/679)) ([36cb99b](https://github.com/Cl3m3nt03/World-building/commit/36cb99b1171b99c0d34aa5326918f6b05b6a6663))
+* **timelines:** show a timeline as a calendar ([#674](https://github.com/Cl3m3nt03/World-building/issues/674)) ([15afdab](https://github.com/Cl3m3nt03/World-building/commit/15afdabe074a5f321e9ca1900ca448939f05dc2f))
+* **timelines:** show the cards' dates on the calendar ([#687](https://github.com/Cl3m3nt03/World-building/issues/687)) ([984f852](https://github.com/Cl3m3nt03/World-building/commit/984f852bc3a57c92ca31aac214cbecbb8bb595e7))
+* **world:** close a trashed document's tab and keep its saves visible (ADR 0021) ([#693](https://github.com/Cl3m3nt03/World-building/issues/693)) ([bf5d2b3](https://github.com/Cl3m3nt03/World-building/commit/bf5d2b33f9b02186734cb98de1d34e0b2cf0e54b))
+* **world:** close, reopen, reorder and cycle document tabs (ADR 0021) ([#691](https://github.com/Cl3m3nt03/World-building/issues/691)) ([232162a](https://github.com/Cl3m3nt03/World-building/commit/232162a668649a4953cab122de8ae0847c8daf40))
+* **world:** import font files and read what they declare ([#688](https://github.com/Cl3m3nt03/World-building/issues/688)) ([954d058](https://github.com/Cl3m3nt03/World-building/commit/954d05855408326e818bac928e5aa82dd7623056))
+* **world:** load, choose and manage the world's fonts ([#694](https://github.com/Cl3m3nt03/World-building/issues/694)) ([77b656f](https://github.com/Cl3m3nt03/World-building/commit/77b656f03b97060cf123c50315a6f1b5100c39fc))
+* **world:** one top bar row with flat document tabs (ADR 0021 addendum) ([#684](https://github.com/Cl3m3nt03/World-building/issues/684)) ([c61995c](https://github.com/Cl3m3nt03/World-building/commit/c61995cbc26ad5c10de14e16e5f7c8ed94050481))
+* **world:** open documents in a new tab (ADR 0021) ([#677](https://github.com/Cl3m3nt03/World-building/issues/677)) ([dde53c1](https://github.com/Cl3m3nt03/World-building/commit/dde53c1028aa57e5fe85edf3d4d351f7987b1665))
+* **world:** save the document tabs per world (ADR 0021) ([#671](https://github.com/Cl3m3nt03/World-building/issues/671)) ([009a27c](https://github.com/Cl3m3nt03/World-building/commit/009a27cfcadad96eb297b610e30257b0216d8c0e))
+* **world:** show the document tabs in the top bar (ADR 0021) ([#675](https://github.com/Cl3m3nt03/World-building/issues/675)) ([8cb6d00](https://github.com/Cl3m3nt03/World-building/commit/8cb6d00eab56eec3bae2e64ab3e1685f8378247c))
+
+
+### Corrections
+
+* **cards:** never replace typed text when a save returns ([#621](https://github.com/Cl3m3nt03/World-building/issues/621)) ([#697](https://github.com/Cl3m3nt03/World-building/issues/697)) ([191c183](https://github.com/Cl3m3nt03/World-building/commit/191c1836386d554df10a4534eb920fbe19fc5e07))
+* **home:** keep the keys pressed right after picking a block up ([#699](https://github.com/Cl3m3nt03/World-building/issues/699)) ([#701](https://github.com/Cl3m3nt03/World-building/issues/701)) ([33b39da](https://github.com/Cl3m3nt03/World-building/commit/33b39da9aea3571aa9f734a2c9b2cee8fe5f5089))
+* **maps:** keep the label font beside its size in the map panels ([#645](https://github.com/Cl3m3nt03/World-building/issues/645)) ([#702](https://github.com/Cl3m3nt03/World-building/issues/702)) ([5584ffc](https://github.com/Cl3m3nt03/World-building/commit/5584ffc64403de5289c390ba4a6ee7aa58ca9c33))
+* **quill:** count the pages again when the text size or the font changes, so the last ones can be reached ([542e526](https://github.com/Cl3m3nt03/World-building/commit/542e526b622cc9dfde987035370ceb359c3e80ab))
+
 ## [1.9.0](https://github.com/Cl3m3nt03/World-building/compare/v1.8.1...v1.9.0) (2026-11-28)
 
 
